@@ -21,14 +21,14 @@ export interface RunEntry {
   /** id stage lúc thua */
   st: string;
   /** chế độ */
-  m: 'normal' | 'daily' | 'challenge';
+  m: 'normal' | 'daily' | 'challenge' | 'quest';
   /** thời gian bay (ms) */
   d: number;
   /** vật phẩm */
   k: number;
 }
 
-const MODES = ['normal', 'daily', 'challenge'] as const;
+const MODES = ['normal', 'daily', 'challenge', 'quest'] as const;
 const num = (v: unknown, max = 1e9): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
 
 function clean(raw: unknown): RunEntry | null {

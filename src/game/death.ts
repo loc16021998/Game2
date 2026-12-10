@@ -33,7 +33,7 @@ export interface DeathRecord {
   /** Phase 7: thời gian chơi (ms, không tính tạm dừng) và số ống đã vượt — máy chủ dùng để kiểm tra điểm hợp lý */
   durationMs: number;
   pipes: number;
-  mode: 'normal' | 'daily' | 'challenge';
+  mode: 'normal' | 'daily' | 'challenge' | 'quest';
   /** Phase 9: seed của ván + cách tính độ khó → link thách đấu cùng chuỗi ống */
   seed?: number;
   diffBy?: 'score' | 'pipes';

@@ -2235,3 +2235,98 @@ textarea {
     display: inline;
   }
 }
+
+/* ───── Phase 16: Ải thử thách ───── */
+#app[data-mode='quest'] #btn-quest {
+  background: #ffe58a;
+}
+.quest-chip {
+  background: rgba(176, 108, 18, 0.95);
+}
+.quest-chip .vs-row {
+  gap: 0;
+}
+.ready-bottom:has(.quest-chip:not([hidden])) .event-chip {
+  display: none;
+}
+.quest-total {
+  margin: 0;
+  font-weight: 900;
+  font-size: 3.6cqw;
+  text-align: center;
+}
+.quest-total b {
+  color: #b06c12;
+}
+.quest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.8cqw;
+}
+.quest-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4cqw;
+  min-height: 44px;
+  padding: 1.6cqw 0.8cqw 1.4cqw;
+  font: inherit;
+  color: var(--ink);
+  background: #f1e3b5;
+  border: 0.5cqw solid transparent;
+  border-radius: 2.6cqw;
+  cursor: pointer;
+}
+.quest-card .qn {
+  position: absolute;
+  top: 0.8cqw;
+  left: 1.6cqw;
+  font-size: 2.6cqw;
+  font-weight: 900;
+  opacity: 0.6;
+}
+.quest-card .qi {
+  font-size: 7cqw;
+  line-height: 1.1;
+}
+.quest-card b {
+  font-size: 2.9cqw;
+  line-height: 1.15;
+  text-align: center;
+}
+.quest-card .qs {
+  font-size: 3.8cqw;
+  letter-spacing: 0.3cqw;
+  color: #c98a00;
+  line-height: 1;
+}
+.quest-card small {
+  font-size: 2.3cqw;
+  font-weight: 700;
+  opacity: 0.7;
+  text-align: center;
+  line-height: 1.15;
+}
+.quest-card.full {
+  background: #ffe9a3;
+}
+.quest-card.on {
+  background: #fff;
+  border-color: var(--ink);
+  box-shadow: 0 0.8cqw 0 var(--ink);
+}
+.quest-card:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.quest-card:disabled .qi {
+  filter: grayscale(1);
+}
+#app[data-mode='quest'] .scores > div:last-child b {
+  color: #c98a00;
+  letter-spacing: 0.4cqw;
+}
+.ribbon.quest {
+  background: #ffe58a;
+}

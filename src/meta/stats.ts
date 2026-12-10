@@ -60,7 +60,7 @@ export function resetStats(): void {
   storage.remove(STORAGE_KEYS.MODE);
   storage.remove(STORAGE_KEYS.GHOST);
   storage.remove(STORAGE_KEYS.SETTINGS);
-  for (const k of ['flapRoast.history', 'flapRoast.lbOutbox', 'flapRoast.lbConfirmed', 'flapRoast.profile', 'flapRoast.practice', 'flapRoast.wallet', 'flapRoast.runlog', MISSIONS_KEY, CHALLENGE_KEY]) storage.remove(k);
+  for (const k of ['flapRoast.history', 'flapRoast.lbOutbox', 'flapRoast.lbConfirmed', 'flapRoast.profile', 'flapRoast.practice', 'flapRoast.wallet', 'flapRoast.runlog', 'flapRoast.campaign', MISSIONS_KEY, CHALLENGE_KEY]) storage.remove(k);
   resetProgress();
 }
 

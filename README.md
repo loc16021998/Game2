@@ -77,6 +77,8 @@ src/
   game/decor.ts            cờ trang trí ống (tuyết trên nắp, ruy băng vàng)
   meta/runlog.ts           nhật ký 200 ván gần nhất (chỉ ván được tính) cho phân tích
   meta/insights.ts         ★ tổng hợp + luật đưa lời khuyên (ngưỡng ở INSIGHTS)
+  data/campaign.ts         ★ 12 ải thử thách: seed cố định, độ khó bắt đầu, mốc sao (số ống), xu thưởng
+  meta/campaign.ts         tiến độ ải: sao / best / lượt, mở khóa tuần tự, thưởng sao mới
 tests/                     test tự động (node:test, chạy thẳng TypeScript — không cần cài thêm gì)
 public/og-image.svg        ★ ảnh xem trước khi gửi link (npm run icons → og-image.png 1200×630)
 server/
@@ -141,6 +143,15 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Ải thử thách (Phase 16, v1.6.0)
+Nút **🗺️** ở màn chờ (cạnh 🐢) mở danh sách **12 ải**:
+- Mỗi ải có **chuỗi ống cố định** (seed riêng) — chơi lại là gặp đúng những ống đó, thuộc đường dần. Ải sau bắt đầu ở độ khó cao hơn (ải 3 vào thẳng ⚡ Tăng tốc, ải 5 vào 🧠 Bẫy tâm lý, ải 8 vào 🌀 Hỗn loạn, ải 11–12 ở tốc độ tối đa).
+- **⭐ theo số ống vượt** (nhặt đồ không tính): 3 mốc mỗi ải, ví dụ ải 1 là 5 / 10 / 15 ống. HUD hiện `★★☆ còn 3 ống` dưới chip stage, đạt sao có chữ + rung.
+- **1 sao mở ải tiếp theo.** Sao đạt lần đầu thưởng xu: 10 / 15 / 25 cho sao 1 / 2 / 3; đủ 36 sao thưởng thêm 150 xu (1 lần).
+- Game Over của ải: ô phải hiện số sao ván này, ruy-băng “⭐ +N SAO” khi có sao mới, chip “🔓 Mở ải N”; nút giữa đổi thành **▶ Ải tiếp** (về màn chờ của ải sau) hoặc **🗺️ Chọn ải**; nút chính là “↻ CHƠI LẠI ẢI”.
+- Ván ải vẫn tính XP, nhiệm vụ, xu, thống kê, nhưng **không** vào phân tích lối chơi, lịch sử kỷ lục hay bảng xếp hạng (bắt đầu ở độ khó khác nên không so được với ván thường). Link thách đấu không tạo từ ván ải.
+- Lưu ở `flapRoast.campaign` (có trong mã sao lưu). Chip ải ở màn chờ: “Đổi ải” / “✕ Thoát” về chế độ thường; 📅 hoặc 🐢 cũng thoát ải.
+
 ## Rà soát trải nghiệm (v1.5.1)
 - **Replay:** mở replay giờ focus vào nút ✕ Đóng — trước đây focus nằm ở 🎬 Lưu clip nên nhấn Space để bỏ qua lại vô tình bắt đầu quay clip.
 - **Nút Back (Android / vuốt lùi)** đóng bảng đang mở thay vì thoát game; bảng mở từ bảng khác (Cài đặt → Sao lưu) chỉ cần 1 lần Back.
@@ -194,7 +205,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 **Trình đọc màn hình** — vùng `#sr-live` (aria-live) đọc: lên stage, vượt điểm thách đấu, tạm dừng / tiếp tục, kết quả ván (nguyên nhân + điểm + câu cà khịa).
 
 ## Phát hành (Phase 10)
-**Test tự động** — `npm test` chạy 47 test logic + 5 test máy chủ (≈1 giây), `npm run build` tự chạy test trước, lỗi là dừng:
+**Test tự động** — `npm test` chạy 52 test logic + 5 test máy chủ (≈1 giây), `npm run build` tự chạy test trước, lỗi là dừng:
 | File | Kiểm tra |
 |---|---|
 | `tests/spawner.test.ts` | cùng seed → cùng chuỗi ống; 300 thế giới × 60 ống: khe luôn ≥ mức tối thiểu, vật phẩm luôn với tới được |
@@ -205,6 +216,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 | `tests/events.test.ts` | ngày bắt đầu/kết thúc, số ngày còn lại, khoảng vắt qua năm mới, Tết theo năm, đồ giới hạn trỏ đúng sự kiện, xu ×1.5 |
 | `tests/wallet.test.ts` | xu mỗi ván, mua / trùng / thiếu xu / id lạ, chỉ dùng vệt đã mua, chặn dữ liệu sửa tay, skin cửa hàng |
 | `tests/replay.test.ts` | lấy mẫu 60 Hz, bộ đệm vòng giữ đúng vạch va chạm, tốc độ chậm/siêu chậm, thời lượng phát |
+| `tests/campaign.test.ts` | 12 ải hợp lệ (seed/id không trùng, mốc sao tăng, độ khó trong thang), sao theo số ống, mở khóa tuần tự, xu chỉ cho sao mới, thưởng trọn bộ 1 lần, dữ liệu sửa tay |
 | `tests/meta.test.ts` | thống kê, câu cà khịa không lặp 10 câu, chuỗi Thử thách ngày, sao lưu ↔ khôi phục |
 Test chạy thẳng mã nguồn `src/` (Node tự bỏ kiểu TS; `tests/ts-hooks.mjs` thêm đuôi `.ts`, `tests/setup.mjs` giả localStorage). Vì vậy trong `src/` **không dùng** parameter property / enum / namespace ở các module logic.
 
@@ -309,5 +321,6 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 13 ✓ (v1.3.0)** ví xu kiếm từ ván chơi + nhiệm vụ, cửa hàng trang trí (6 vệt bay, 3 skin), mua 2 chạm.
 - **Phase 14 ✓ (v1.4.0)** sự kiện theo mùa (Giáng Sinh, Tết): thời tiết, trang trí ống, xu ×1.5, đồ giới hạn.
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
+- **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
 - **v1.5.1** rà soát trải nghiệm: Space khi xem replay, nút Back, xoay ngang, vùng chạm 44px, toast khi chơi, màn chờ trên điện thoại.
 - **Tiếp theo** đặt link production (`config/share.ts`) + URL bảng xếp hạng thật.

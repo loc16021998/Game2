@@ -51,6 +51,8 @@ import { activeEvent, eventOpen, setEventOverride, type ActiveEvent } from './me
 import { BIRD } from './config/balance';
 import { PRACTICE_SPEEDS, loadPractice, practiceLabel, savePractice } from './meta/practice';
 import { CHALLENGE_LINES } from './data/excuses';
+import { MAX_STARS, QUESTS, questById, questIndex, type QuestDef } from './data/campaign';
+import { isUnlocked, loadCampaign, nextQuest, recordQuest, saveCampaign, selectQuest, starText, starsFor, suggestQuest, totalStars, type QuestResult } from './meta/campaign';
 import {
   acceptChallenge,
   clearChallenge,
@@ -78,6 +80,18 @@ const sheetLb = $('sheet-lb');
 const sheetMissions = $('sheet-missions');
 const sheetBackup = $('sheet-backup');
 const sheetPractice = $('sheet-practice');
+const sheetQuest = $('sheet-quest');
+const qEl = {
+  btn: $<HTMLButtonElement>('btn-quest'),
+  chip: $('quest-chip'),
+  num: $('quest-num'),
+  name: $('quest-name'),
+  sub: $('quest-sub'),
+  edit: $<HTMLButtonElement>('btn-quest-edit'),
+  off: $<HTMLButtonElement>('btn-quest-off'),
+  grid: $('quest-grid'),
+  total: $('quest-total'),
+};
 const srLive = $('sr-live');
 const pr = {
   btn: $<HTMLButtonElement>('btn-practice'),
@@ -231,7 +245,7 @@ const el = {
 
 const debug = createDebugState();
 let stats: PlayerStats = loadStats();
-let last: { record: DeathRecord; result: RunResult; roast: Roast; mode: GameMode; daily: DailyResult | null; vs: ChallengeOutcome | null } | null = null;
+let last: { record: DeathRecord; result: RunResult; roast: Roast; mode: GameMode; daily: DailyResult | null; vs: ChallengeOutcome | null; quest: QuestResult | null } | null = null;
 
 // ───────── Phase 5: chế độ ngày · skin · gợi ý ─────────
 const query = new URLSearchParams(location.search);
@@ -245,7 +259,18 @@ if (incomingVs) {
   stripChallengeParams();
 }
 const storedMode = storage.getJSON<string>(STORAGE_KEYS.MODE);
-let mode: GameMode = incomingVs ? 'challenge' : storedMode === 'daily' ? 'daily' : storedMode === 'challenge' && challenge ? 'challenge' : 'normal';
+// Phase 16: ải thử thách đang chọn
+let campaign = loadCampaign();
+let mode: GameMode = incomingVs
+  ? 'challenge'
+  : storedMode === 'daily'
+    ? 'daily'
+    : storedMode === 'challenge' && challenge
+      ? 'challenge'
+      : storedMode === 'quest' && campaign.current
+        ? 'quest'
+        : 'normal';
+const currentQuest = (): QuestDef | null => (campaign.current ? (questById(campaign.current) ?? null) : null);
 
 const hintsSeen = new Set<string>(debug.enabled && query.get('hints') === '1' ? [] : (storage.getJSON<string[]>(STORAGE_KEYS.HINTS) ?? []));
 const hintStore: HintStore = {
@@ -403,6 +428,15 @@ function renderModeUI(): void {
   btnMode.setAttribute('aria-pressed', String(isDaily));
   btnMode.setAttribute('aria-label', isDaily ? 'Về chế độ thường' : 'Thử thách ngày');
   el.dailyChip.hidden = !isDaily;
+  const q = mode === 'quest' ? currentQuest() : null;
+  qEl.chip.hidden = !q;
+  qEl.btn.setAttribute('aria-pressed', String(!!q));
+  if (q) {
+    const got = campaign.stars[q.id] ?? 0;
+    qEl.num.textContent = String(questIndex(q.id) + 1);
+    qEl.name.textContent = q.name;
+    qEl.sub.textContent = `${starText(got)} · ⭐ ở ${q.stars.join(' / ')} ống${campaign.best[q.id] ? ` · best ${campaign.best[q.id]}` : ''}`;
+  }
   const vs = mode === 'challenge' && challenge ? challenge : null;
   vsEl.chip.hidden = !vs;
   if (vs) {
@@ -422,17 +456,21 @@ function renderModeUI(): void {
 }
 
 function setMode(m: GameMode, announce = true): void {
+  const q = m === 'quest' ? currentQuest() : null;
+  if (m === 'quest' && !q) m = 'normal'; // chưa chọn ải → chế độ thường
   mode = m;
+  game.setQuest(q ? { diff: q.diff, stars: q.stars } : null);
   if (m !== 'normal' && practice.on) setPractice(false, false); // Thử thách ngày / thách đấu luôn chơi thật
   storage.setJSON(STORAGE_KEYS.MODE, m);
   const vs = m === 'challenge' ? challenge : null;
-  game.setMode(m, m === 'daily' ? dailySeed() : (vs?.seed ?? 0), vs?.diffBy);
+  game.setMode(m, m === 'daily' ? dailySeed() : q ? q.seed : (vs?.seed ?? 0), q ? 'pipes' : vs?.diffBy);
   game.setTarget(vs ? { score: vs.target, name: vs.name } : null);
   renderModeUI();
   if (!announce) return;
   sfx.unlock();
   sfx.pop();
   if (vs) return toast(`⚔️ ${vs.name} thách bạn vượt ${vs.target} điểm — cùng chuỗi ống!`, 2800);
+  if (q) return toast(`🗺️ Ải ${questIndex(q.id) + 1}: ${q.name} — ⭐ ở ${q.stars.join(' / ')} ống`, 2600);
   toast(m === 'daily' ? `📅 Thử thách ngày ${dateLabel()} — cùng bộ đề cho mọi người` : '🎮 Chế độ thường — ống ngẫu nhiên', 2400);
 }
 
@@ -449,6 +487,13 @@ function onGameOver(record: DeathRecord): void {
   const dres = runMode === 'daily' && !cheated ? recordDaily(daily, record.score) : null;
   const vres = runMode === 'challenge' && !cheated ? recordChallenge(record.score) : null;
   if (vres) challenge = vres.state;
+  // Phase 16: ải thử thách
+  const runQuest = runMode === 'quest' ? currentQuest() : null;
+  const qres = runQuest && !cheated ? recordQuest(campaign, runQuest.id, record.pipes) : null;
+  if (qres) {
+    campaign = qres.state;
+    saveCampaign(campaign);
+  }
   if (dres) {
     daily = dres.state;
     const replaced = offerGhost(game.lastTrace);
@@ -471,15 +516,16 @@ function onGameOver(record: DeathRecord): void {
         allMissions: !!mres?.allDoneNow,
         mult: season?.event.coinMult,
       });
-  if (coinGain && coinGain.total > 0) {
+  const coinTotal = (coinGain?.total ?? 0) + (qres?.coins ?? 0);
+  if (coinTotal > 0) {
     const before = wallet.coins;
-    wallet = earn(wallet, coinGain.total);
+    wallet = earn(wallet, coinTotal);
     saveWallet(wallet);
     const afford = cheapestNewlyAffordable(before, wallet.coins);
     if (afford) setTimeout(() => toast(`🛒 Đủ xu mua “${afford}” rồi đó!`, 2600), 1700);
   }
   const newSkins = cheated ? [] : unlockedSkins(stats, daily).filter((k) => !skinsBefore.has(k.id));
-  last = { record, result, roast: { kind: 'roast', text: '', key: '' }, mode: runMode, daily: dres, vs: vres };
+  last = { record, result, roast: { kind: 'roast', text: '', key: '' }, mode: runMode, daily: dres, vs: vres, quest: qres };
 
   el.overScore.textContent = String(record.score);
   const isDaily = runMode === 'daily';
@@ -496,8 +542,17 @@ function onGameOver(record: DeathRecord): void {
     el.newBest.textContent = '⚔️ THẮNG!';
     el.newBest.classList.add('vs');
   }
+  if (runQuest) {
+    const got = qres?.stars ?? starsFor(runQuest, record.pipes);
+    el.overBestLabel.textContent = `ẢI ${questIndex(runQuest.id) + 1}`;
+    el.overBest.textContent = starText(got);
+    el.newBest.hidden = !qres?.newStars;
+    el.newBest.textContent = `⭐ +${qres?.newStars ?? 0} SAO`;
+    el.newBest.classList.add('quest');
+  } else el.newBest.classList.remove('quest');
   // thua thách đấu → nút đổi thành "Phục thù"
-  btnRetry.firstChild!.textContent = vres && !vres.win ? '↻ PHỤC THÙ' : '↻ CHƠI LẠI';
+  btnRetry.firstChild!.textContent = vres && !vres.win ? '↻ PHỤC THÙ' : runQuest ? '↻ CHƠI LẠI ẢI' : '↻ CHƠI LẠI';
+  renderShareBtn(runQuest);
   el.deathCause.textContent = CAUSE_LABEL[record.cause];
   el.deathGreed.hidden = !record.greed;
   el.deathNet.hidden = true;
@@ -508,20 +563,28 @@ function onGameOver(record: DeathRecord): void {
       ? `📅 ${dateLabel(daily.date)} · lượt ${daily.attempts}${liveStreak(daily) > 1 ? ` · 🔥 ${liveStreak(daily)} ngày` : ''}`
       : vres
         ? `⚔️ lượt ${vres.state.attempts} · best ${vres.state.best}/${vres.state.target}`
-        : `${stage?.label ?? ''} · ván #${stats.totalRuns}`) +
+        : runQuest
+          ? `🗺️ ${record.pipes} ống · best ${campaign.best[runQuest.id] ?? record.pipes} · mốc ${runQuest.stars.join('/')}`
+          : `${stage?.label ?? ''} · ván #${stats.totalRuns}`) +
     ` · 🎁 ${record.pickups} · combo x${record.maxCombo}` +
     (practiceRun ? ` · 🐢 luyện tập ${Math.round(practice.speed * 100)}%` : cheated ? ' · (debug: không lưu)' : '');
   // danh hiệu của ván này vừa mở khóa lần đầu (bỏ qua "Tập Sự" — ai cũng có)
   const rankIsNew = result.newRanks.some((t) => t.min > 0 && t.id === rankFor(record.score).id);
   renderRank(record.score, rankIsNew);
-  renderUnlocks(result, rankIsNew, newSkins, [...(vres?.firstWin ? [`⚔️ Thắng ${vres.state.name}!`] : []), ...progressChips(mres, gain)]);
-  renderOverProg(gain, practiceRun ? '🐢 luyện tập: không tính' : 'debug: không tính XP', coinGain?.total ?? 0);
+  const questChips = [
+    ...(qres?.allStarsNow ? [`👑 Đủ ${MAX_STARS} sao!`] : []),
+    ...(qres?.unlocked ? [`🔓 Mở ải ${questIndex(qres.unlocked.id) + 1}`] : []),
+  ];
+  renderUnlocks(result, rankIsNew, newSkins, [...questChips, ...(vres?.firstWin ? [`⚔️ Thắng ${vres.state.name}!`] : []), ...progressChips(mres, gain)]);
+  renderOverProg(gain, practiceRun ? '🐢 luyện tập: không tính' : 'debug: không tính XP', coinTotal);
   if (mres?.completed.length) setTimeout(() => sfx.badge(), 700);
   if (isDaily ? dres?.isNewDailyBest && record.score > 0 : result.isNewBest) setTimeout(() => haptic('newBest'), 500);
   // thách đấu: không vào kỷ lục / bảng xếp hạng (link có thể bị sửa tay)
-  if (!cheated) appendRun(record); // Phase 15: nhật ký phân tích (cả thách đấu)
-  if (!cheated && runMode !== 'challenge') recordHistory({ score: record.score, context: record.context, at: record.at }, isDaily ? daily.date : null);
-  if (!cheated && runMode !== 'challenge') maybeSubmit(record, isDaily);
+  // Phase 16: ải bắt đầu ở độ khó riêng → không đưa vào phân tích / lịch sử / bảng xếp hạng
+  if (!cheated && runMode !== 'quest') appendRun(record); // Phase 15: nhật ký phân tích (cả thách đấu)
+  if (!cheated && runMode !== 'challenge' && runMode !== 'quest') recordHistory({ score: record.score, context: record.context, at: record.at }, isDaily ? daily.date : null);
+  if (!cheated && runMode !== 'challenge' && runMode !== 'quest') maybeSubmit(record, isDaily);
+  if (qres?.allStarsNow) setTimeout(() => haptic('newBest'), 500);
   if (vres?.firstWin) setTimeout(() => haptic('newBest'), 500);
   if (dres?.streakUp && dres.state.streak > 1) toast(`🔥 Chuỗi ${dres.state.streak} ngày Thử thách liên tiếp!`, 2600);
   showRoast();
@@ -804,7 +867,7 @@ function shareData(): ShareResult | null {
     dailyLabel: last.mode === 'daily' ? `Thử thách ngày ${dateLabel(daily.date)}` : null,
     skin: equippedSkin(stats, daily),
     challengeUrl:
-      r.seed !== undefined
+      r.seed !== undefined && last.mode !== 'quest'
         ? encodeChallenge({ seed: r.seed, diffBy: r.diffBy ?? 'score', score: r.score, skin: equippedSkin(stats, daily).id, name: profile.name })
         : null,
     vs: last.vs && challenge ? { name: challenge.name, target: challenge.target, win: last.vs.state.won } : null,
@@ -1461,7 +1524,9 @@ clipEl.dl.addEventListener('click', () => {
 // ───────── Sheets ─────────
 
 let sheetReturnFocus: HTMLElement | null = null;
-const isSheetOpen = () => !sheetBadges.hidden || !sheetCard.hidden || !sheetSettings.hidden || !sheetLb.hidden || !sheetMissions.hidden || !sheetBackup.hidden || !sheetPractice.hidden || !sheetClip.hidden || !sheetShop.hidden || !sheetAnalysis.hidden;
+/** Mọi bảng (section.sheet) — lấy từ DOM để bảng mới thêm sau không bị sót khi đóng / kiểm tra. */
+const ALL_SHEETS = [...document.querySelectorAll<HTMLElement>('#app > .sheet')];
+const isSheetOpen = () => ALL_SHEETS.some((s) => !s.hidden);
 
 /** Nút Back (Android / vuốt) đóng bảng đang mở thay vì thoát game: mỗi lần mở bảng đẩy 1 mục lịch sử. */
 let sheetInHistory = false;
@@ -1503,16 +1568,7 @@ function closeSheets(restoreFocus = true): void {
 }
 
 function hideSheets(): void {
-  sheetBadges.hidden = true;
-  sheetCard.hidden = true;
-  sheetSettings.hidden = true;
-  sheetLb.hidden = true;
-  sheetMissions.hidden = true;
-  sheetBackup.hidden = true;
-  sheetPractice.hidden = true;
-  sheetClip.hidden = true;
-  sheetShop.hidden = true;
-  sheetAnalysis.hidden = true;
+  for (const s of ALL_SHEETS) s.hidden = true;
 }
 
 function renderBadgesSheet(): void {
@@ -1801,6 +1857,83 @@ pr.stop.addEventListener('click', () => {
   setPractice(false);
 });
 
+// ───────── Ải thử thách (Phase 16) ─────────
+
+const SHARE_BTN_HTML = btnShare.innerHTML;
+
+/** Ở Game Over của ải: nút "Thách bạn" đổi thành "Ải tiếp" (hoặc "Chọn ải" nếu chưa mở). */
+function renderShareBtn(q: QuestDef | null): void {
+  if (!q) {
+    btnShare.innerHTML = SHARE_BTN_HTML;
+    btnShare.removeAttribute('aria-label');
+    return;
+  }
+  const next = nextQuest(campaign, q.id);
+  btnShare.innerHTML = next ? '▶<span>Ải tiếp</span>' : '🗺️<span>Chọn ải</span>';
+  btnShare.setAttribute('aria-label', next ? `Sang ải ${questIndex(next.id) + 1}: ${next.name}` : 'Mở danh sách ải');
+}
+
+function onQuestNext(): void {
+  const cur = currentQuest();
+  const next = cur ? nextQuest(campaign, cur.id) : null;
+  if (!next) return openQuest();
+  chooseQuest(next.id);
+}
+
+/** Chọn ải → vào chế độ ải, về màn chờ để xem mốc sao trước khi bay. */
+function chooseQuest(id: string): void {
+  if (!isUnlocked(campaign, id)) return;
+  campaign = selectQuest(campaign, id);
+  saveCampaign(campaign);
+  closeSheets();
+  setMode('quest');
+  if (game.state === 'over') game.reset();
+}
+
+function renderQuestSheet(): void {
+  const total = totalStars(campaign);
+  qEl.total.innerHTML = `⭐ <b>${total}</b> / ${MAX_STARS} sao${total === MAX_STARS ? ' · 👑 Trọn bộ!' : ''}`;
+  const cur = mode === 'quest' ? campaign.current : null;
+  qEl.grid.replaceChildren(
+    ...QUESTS.map((q, i) => {
+      const open = isUnlocked(campaign, q.id);
+      const got = campaign.stars[q.id] ?? 0;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `quest-card${got === 3 ? ' full' : ''}${q.id === cur ? ' on' : ''}`;
+      b.dataset.q = q.id;
+      b.disabled = !open;
+      if (q.id === cur) b.setAttribute('aria-current', 'true');
+      b.setAttribute('aria-label', open ? `Ải ${i + 1}: ${q.name}, ${got} trên 3 sao. ${q.tip}` : `Ải ${i + 1}: khóa — cần 1 sao ở ải ${i}`);
+      b.innerHTML =
+        `<span class="qn">${i + 1}</span><span class="qi" aria-hidden="true">${open ? q.icon : '🔒'}</span><b>${q.name}</b>` +
+        `<span class="qs" aria-hidden="true">${starText(got)}</span>` +
+        `<small>${open ? (campaign.best[q.id] ? `best ${campaign.best[q.id]} · ` : '') + q.stars.join('/') + ' ống' : `1⭐ ải ${i} để mở`}</small>`;
+      return b;
+    }),
+  );
+}
+
+function openQuest(): void {
+  renderQuestSheet();
+  openSheet(sheetQuest);
+  const focus = qEl.grid.querySelector<HTMLButtonElement>('.quest-card.on') ?? qEl.grid.querySelector<HTMLButtonElement>(`[data-q="${suggestQuest(campaign).id}"]`);
+  focus?.scrollIntoView({ block: 'nearest' });
+}
+
+qEl.btn.addEventListener('click', openQuest);
+qEl.edit.addEventListener('click', openQuest);
+qEl.off.addEventListener('click', () => {
+  setMode('normal', false);
+  sfx.unlock();
+  sfx.pop();
+  toast('🎮 Đã thoát ải — về chế độ thường');
+});
+qEl.grid.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-q]');
+  if (b && !b.disabled) chooseQuest(b.dataset.q!);
+});
+
 // ───────── Sao lưu / khôi phục (Phase 10) ─────────
 
 let backupNow: BackupFile | null = null;
@@ -1898,6 +2031,7 @@ const game = new Game(ctx, sfx, {
     announce(`Stage ${i + 1}: ${STAGES[i]?.label ?? ''}`);
   },
   onBeatTarget: () => announce('Đã vượt điểm mục tiêu!'),
+  onQuestStar: (n) => announce(`Đạt ${n} sao!`),
   onReplay,
 }, debug);
 game.hints = hintStore;
@@ -2104,7 +2238,7 @@ btnRetry.addEventListener('click', () => {
   if (game.canRetry) game.restart();
 });
 btnReroll.addEventListener('click', showRoast);
-btnShare.addEventListener('click', () => void onShare());
+btnShare.addEventListener('click', () => (last?.mode === 'quest' ? onQuestNext() : void onShare()));
 btnCard.addEventListener('click', () => void openCard());
 btnCardShare.addEventListener('click', () => void onCardShare());
 btnCardDl.addEventListener('click', onCardDownload);
@@ -2124,7 +2258,7 @@ btnResetStats.addEventListener('click', () => {
   renderReady();
   toast('🗑 Đã xoá dữ liệu');
 });
-for (const s of [sheetBadges, sheetCard, sheetSettings, sheetLb, sheetMissions, sheetBackup, sheetPractice, sheetClip, sheetShop, sheetAnalysis]) {
+for (const s of ALL_SHEETS) {
   s.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     if (t === s || t.closest('[data-close]')) closeSheets();

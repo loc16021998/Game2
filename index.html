@@ -61,10 +61,15 @@
             <b>🐢 LUYỆN TẬP · <span id="practice-label"></span></b>
             <span class="vs-row"><small>Không tính điểm / kỷ lục</small><button id="btn-practice-edit" class="vs-quit" type="button">Chỉnh</button><button id="btn-practice-off" class="vs-quit" type="button">✕ Tắt</button></span>
           </div>
+          <div id="quest-chip" class="vs-chip quest-chip" hidden>
+            <b>🗺️ ẢI <span id="quest-num"></span> · <span id="quest-name"></span></b>
+            <span class="vs-row"><small id="quest-sub"></small><button id="btn-quest-edit" class="vs-quit" type="button">Đổi ải</button><button id="btn-quest-off" class="vs-quit" type="button">✕ Thoát</button></span>
+          </div>
           <p class="hint pulse">👆 Tap để vỗ cánh</p>
           <p class="hint small">Desktop: Click / Space · M: tắt tiếng</p>
           <div class="ready-row">
             <button id="btn-practice" class="prog-pill round" type="button" aria-label="Chế độ luyện tập" title="Luyện tập">🐢</button>
+            <button id="btn-quest" class="prog-pill round" type="button" aria-label="Ải thử thách" title="Ải thử thách">🗺️</button>
             <button id="ready-prog" class="prog-pill" type="button" aria-label="Cấp độ & nhiệm vụ hôm nay"></button>
             <button id="btn-shop" class="prog-pill coin-pill" type="button" aria-label="Cửa hàng — số xu"><span aria-hidden="true">🪙</span><b id="coin-count">0</b></button>
           </div>
@@ -175,6 +180,16 @@
           </div>
           <button id="practice-go" class="primary-btn" type="button">🐢 Bật luyện tập</button>
           <button id="practice-stop" class="secondary-btn wide" type="button">Tắt luyện tập — về chế độ thường</button>
+        </div>
+      </section>
+
+      <!-- Phase 16: Ải thử thách -->
+      <section id="sheet-quest" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="quest-title">
+        <div class="sheet-card settings">
+          <header><h3 id="quest-title">🗺️ Ải thử thách</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Mỗi ải có chuỗi ống <b>cố định</b> — chơi lại là thuộc đường. Vượt đủ số ống để lấy ⭐; có 1 sao là mở ải tiếp theo. Sao mới đạt được thưởng xu.</p>
+          <p id="quest-total" class="quest-total"></p>
+          <div id="quest-grid" class="quest-grid"></div>
         </div>
       </section>
 

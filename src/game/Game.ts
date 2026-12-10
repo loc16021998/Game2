@@ -39,6 +39,8 @@ export interface GameHooks {
   onStage?(idx: number): void;
   /** Phase 9: vừa vượt điểm mục tiêu thách đấu */
   onBeatTarget?(): void;
+  /** Phase 16: vừa đạt sao thứ n (1..3) trong ải */
+  onQuestStar?(n: number): void;
   /** Phase 12: replay bắt đầu / kết thúc (finished = phát hết, false = bị đóng giữa chừng) */
   onReplay?(on: boolean, finished: boolean): void;
 }
@@ -73,7 +75,13 @@ export interface GhostTrace {
 const TRACE_HZ = 30;
 const TRACE_MAX = TRACE_HZ * 360;
 
-export type GameMode = 'normal' | 'daily' | 'challenge';
+export type GameMode = 'normal' | 'daily' | 'challenge' | 'quest';
+
+/** Phase 16: ải thử thách — độ khó bắt đầu + mốc sao (số ống) */
+export interface QuestRun {
+  diff: number;
+  stars: readonly number[];
+}
 /** Độ khó tính theo điểm (thường) hay số ống (Thử thách ngày — mọi người cùng thế giới). */
 export type DiffBy = 'score' | 'pipes';
 
@@ -136,6 +144,8 @@ export class Game implements DebugControls {
   readonly screen = new ScreenFx();
   mode: GameMode = 'normal';
   private modeSeed = 0;
+  private quest: QuestRun | null = null;
+  private questStars = 0;
   private diffBy: DiffBy = 'score';
   /** seed của ván hiện tại (thường: ngẫu nhiên mỗi ván) → dùng để tạo link thách đấu cùng chuỗi ống */
   runSeed = 0;
@@ -207,6 +217,7 @@ export class Game implements DebugControls {
     this.runSeed = seed;
     this.spawner.setSeeded((i) => createRng(mixSeed(seed, i)), createRng(seed));
     this.targetBeaten = false;
+    this.questStars = 0;
     this.spawner.reset(this.bird.y);
     this.hint = null;
     this.slowT = 0;
@@ -269,6 +280,17 @@ export class Game implements DebugControls {
     this.modeSeed = seed >>> 0;
     this.diffBy = mode === 'normal' ? 'score' : diffBy;
     if (this.state === 'ready') this.reset();
+  }
+
+  /** Phase 16: thông số ải (chỉ dùng khi mode = 'quest'). Áp dụng ngay nếu đang ở màn chờ. */
+  setQuest(q: QuestRun | null): void {
+    this.quest = q;
+    if (this.state === 'ready') this.reset();
+  }
+
+  /** Phase 16: số sao đã đạt trong ván ải hiện tại */
+  get questStarCount(): number {
+    return this.questStars;
   }
 
   /** Phase 9: điểm cần vượt (thách đấu); null = không có */
@@ -588,7 +610,8 @@ export class Game implements DebugControls {
    *  - Thử thách ngày: số ống đã vượt → thế giới diễn ra Y HỆT nhau theo thời gian với mọi người.
    */
   private get diffScore(): number {
-    return this.diffBy === 'pipes' ? this.passed : this.score;
+    if (this.diffBy !== 'pipes') return this.score;
+    return this.passed + (this.mode === 'quest' && this.quest ? this.quest.diff : 0);
   }
 
   private addScore(n: number, pipe = false): void {
@@ -597,8 +620,23 @@ export class Game implements DebugControls {
     if (pipe) this.passed++;
     this.scorePop = 1;
     if (this.target && !this.targetBeaten && this.score > this.target.score) this.onTargetBeaten();
+    if (pipe && this.mode === 'quest' && this.quest) {
+      const s = this.quest.stars.filter((n) => this.passed >= n).length;
+      if (s > this.questStars) this.onQuestStar(s);
+    }
     this.params = stageParams(this.diffScore);
     if (this.params.idx !== stageIndexFor(before)) this.onStageChanged();
+  }
+
+  private onQuestStar(n: number): void {
+    this.questStars = n;
+    const b = this.bird;
+    // y thấp hơn toast stage (cao ~140–185) → không đè khi sao trùng lúc lên stage
+    this.fx.text(WORLD.W / 2, 222, n === 3 ? '⭐⭐⭐ HOÀN HẢO!' : `⭐ ${n} SAO!`, '#ffd23f', n === 3 ? 19 : 17, 1.4);
+    this.fx.burst(b.x, b.y, ['#ffd23f', '#ffffff', '#ffb347'], n === 3 ? 30 : 16);
+    this.sfx.badge();
+    this.hooks.haptic?.(n === 3 ? 'newBest' : 'star');
+    this.hooks.onQuestStar?.(n);
   }
 
   private onTargetBeaten(): void {
@@ -1053,6 +1091,24 @@ export class Game implements DebugControls {
     c.fillRect(0, 0, WORLD.W, WORLD.H);
   }
 
+  /** Phase 16: "★★☆ · 3 ống nữa" dưới chip stage */
+  private renderQuestChip(c: CanvasRenderingContext2D): void {
+    const q = this.quest!;
+    const n = this.questStars;
+    const next = q.stars[n];
+    const label = `${'★'.repeat(n)}${'☆'.repeat(3 - n)}  ${next === undefined ? 'Đủ 3 sao!' : `còn ${next - this.passed} ống`}`;
+    c.font = `800 10px ${FONT}`;
+    const w = c.measureText(label).width + 18;
+    c.fillStyle = n === 3 ? 'rgba(170,120,0,0.8)' : 'rgba(0,0,0,0.35)';
+    c.beginPath();
+    c.roundRect(HUD_CHIP_X, 40, w, 19, 9.5);
+    c.fill();
+    c.fillStyle = '#ffe58a';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(label, HUD_CHIP_X + 9, 50);
+  }
+
   /** "⚔️ còn 3" dưới chip stage (ngắn để không đè số điểm ở giữa); xanh khi đã vượt */
   private renderTargetChip(c: CanvasRenderingContext2D): void {
     const t = this.target!;
@@ -1087,7 +1143,7 @@ export class Game implements DebugControls {
     if (this.state === 'playing') {
       const st = this.params.stage;
       c.font = `800 11px ${FONT}`;
-      const label = this.practiceStart !== null ? `🐢 ${st.label}` : this.mode === 'daily' ? `📅 ${st.label}` : this.mode === 'challenge' ? `⚔️ ${st.label}` : st.label;
+      const label = this.practiceStart !== null ? `🐢 ${st.label}` : this.mode === 'daily' ? `📅 ${st.label}` : this.mode === 'challenge' ? `⚔️ ${st.label}` : this.mode === 'quest' ? `🗺️ ${st.label}` : st.label;
       const w = c.measureText(label).width + 30;
       c.fillStyle = 'rgba(0,0,0,0.35)';
       c.beginPath();
@@ -1101,6 +1157,7 @@ export class Game implements DebugControls {
       c.textBaseline = 'middle';
       c.fillText(label, HUD_CHIP_X + 21, 25.5);
       if (this.target) this.renderTargetChip(c);
+      else if (this.mode === 'quest' && this.quest) this.renderQuestChip(c);
     }
 
     // toast stage mới — nhỏ, ở trên cao, không chặn gì
