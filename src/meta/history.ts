@@ -1,5 +1,6 @@
-import type { DeathContext } from '../game/death';
+import { DEATH_CONTEXTS, type DeathContext } from '../game/death';
 import { storage } from '../utils/storage';
+import { count, finiteNum, isDateKey, isObj } from '../utils/validate';
 
 const KEY = 'flapRoast.history';
 
@@ -15,8 +16,17 @@ export interface History {
 }
 
 export function loadHistory(): History {
-  const h = storage.getJSON<Partial<History>>(KEY);
-  return { top: Array.isArray(h?.top) ? h.top : [], daily: h?.daily && typeof h.daily === 'object' ? h.daily : {} };
+  const h = storage.getJSON<unknown>(KEY);
+  if (!isObj(h)) return { top: [], daily: {} };
+  const top: RunEntry[] = Array.isArray(h.top)
+    ? h.top
+        .filter((e): e is Record<string, unknown> => isObj(e) && finiteNum(e.score) && DEATH_CONTEXTS.includes(e.context as DeathContext))
+        .map((e) => ({ score: count(e.score), context: e.context as DeathContext, at: count(e.at) }))
+        .slice(0, 10)
+    : [];
+  const daily: Record<string, number> = {};
+  if (isObj(h.daily)) for (const [d, v] of Object.entries(h.daily)) if (isDateKey(d) && finiteNum(v)) daily[d] = count(v);
+  return { top, daily };
 }
 
 export function recordHistory(entry: RunEntry, dailyDay: string | null): History {

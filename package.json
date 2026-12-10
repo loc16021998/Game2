@@ -1,11 +1,12 @@
 {
   "name": "flap-roast",
   "private": true,
-  "version": "1.7.2",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && node --import ./tests/setup.mjs --test --test-isolation=none \"tests/*.test.ts\" && vite build",
+    "build:debug": "vite build --mode debug",
     "preview": "vite preview --host",
     "icons": "node scripts/gen-icons.mjs",
     "lb:dev": "node server/dev-server.mjs",

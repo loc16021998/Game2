@@ -6,7 +6,7 @@
 export const SHARE = {
   GAME_NAME: 'Flap Roast',
   GAME_URL: 'https://loc16021998.github.io/Game2/',
-  URL_PLACEHOLDER: 'flaproast.example.com',
+  URL_PLACEHOLDER: 'loc16021998.github.io/Game2',
   HASHTAGS: '#FlapRoast',
   /** Kích thước thẻ ảnh (4:5 — hiển thị đẹp trên Messenger / Zalo / Facebook) */
   CARD_W: 1080,

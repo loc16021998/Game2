@@ -1,4 +1,5 @@
 import { storage } from '../utils/storage';
+import { isObj } from '../utils/validate';
 import { api, ApiError, type SubmitBody, type SubmitResponse } from './api';
 
 const KEY = 'flapRoast.lbOutbox';
@@ -10,8 +11,21 @@ const CONFIRMED = 'flapRoast.lbConfirmed';
  */
 type Outbox = Record<string, SubmitBody>;
 
-const read = (): Outbox => storage.getJSON<Outbox>(KEY) ?? {};
-const confirmed = (): Record<string, number> => storage.getJSON<Record<string, number>>(CONFIRMED) ?? {};
+/** Bỏ mục hỏng (dữ liệu cũ / sửa tay) thay vì để lỗi khi gửi. */
+const read = (): Outbox => {
+  const o = storage.getJSON<unknown>(KEY);
+  if (!isObj(o)) return {};
+  const out: Outbox = {};
+  for (const [k, v] of Object.entries(o)) if (isObj(v) && typeof v.score === 'number' && v.board === k) out[k] = v as unknown as SubmitBody;
+  return out;
+};
+const confirmed = (): Record<string, number> => {
+  const c = storage.getJSON<unknown>(CONFIRMED);
+  if (!isObj(c)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(c)) if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+  return out;
+};
 
 export function alreadyConfirmed(board: string, score: number): boolean {
   return (confirmed()[board] ?? -1) >= score;

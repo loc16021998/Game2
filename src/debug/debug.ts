@@ -3,7 +3,8 @@ import { DEATH_CONTEXTS, type DeathContext } from '../game/death';
 
 /**
  * Chế độ debug/test nhẹ.
- *  - Bật: luôn bật khi `npm run dev`; ở bản build thêm `?debug=1` vào URL.
+ *  - Bật: luôn bật khi `npm run dev`. Bản phát hành (`npm run build`) KHÔNG có debug — `?debug=1` bị bỏ qua.
+ *    Cần test trên máy thật: `npm run build:debug` (ra thư mục dist-debug, không bao giờ được deploy) rồi thêm `?debug=1`.
  *  - Query: ?stage=1..4 | ?score=N | ?force=fakeout_gap | ?variant=jaw | ?pickups=1 | ?god=1 | ?seed=42 | ?slow=0.5 | ?panel=1
  *           ?rm=1 (giả lập prefers-reduced-motion, phím R)
  *           ?day=2026-12-10 (giả lập "hôm nay" cho Thử thách ngày) | ?hints=1 (xem lại gợi ý lần đầu)
@@ -41,9 +42,12 @@ export interface DebugControls {
   debugToggleReduced(): boolean;
 }
 
+/** Hằng lúc build: bản phát hành = false → mọi nhánh debug thành code chết, người chơi không thể bật. */
+export const DEBUG_ALLOWED: boolean = import.meta.env.DEV || import.meta.env.MODE === 'debug';
+
 export function createDebugState(): DebugState {
   const q = new URLSearchParams(location.search);
-  const enabled = import.meta.env.DEV || q.has('debug');
+  const enabled = DEBUG_ALLOWED && (import.meta.env.DEV || q.has('debug'));
   const s: DebugState = {
     enabled,
     panel: false,

@@ -15,7 +15,8 @@ import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareT
 import { BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
 import { canvasToBlob, renderResultCard } from './share/resultCard';
 import { storage } from './utils/storage';
-import { createDebugState, installDebugUI } from './debug/debug';
+import { strList } from './utils/validate';
+import { createDebugState, DEBUG_ALLOWED, installDebugUI } from './debug/debug';
 import { registerServiceWorker } from './pwa/register';
 import { InstallPrompt } from './pwa/install';
 import { dailySeed, dateLabel, liveStreak, loadDaily, recordDaily, setTodayOverride, type DailyResult } from './meta/daily';
@@ -277,7 +278,7 @@ let mode: GameMode = incomingVs
         : 'normal';
 const currentQuest = (): QuestDef | null => (campaign.current ? (questById(campaign.current) ?? null) : null);
 
-const hintsSeen = new Set<string>(debug.enabled && query.get('hints') === '1' ? [] : (storage.getJSON<string[]>(STORAGE_KEYS.HINTS) ?? []));
+const hintsSeen = new Set<string>(debug.enabled && query.get('hints') === '1' ? [] : strList(storage.getJSON<unknown>(STORAGE_KEYS.HINTS), 40));
 const hintStore: HintStore = {
   seen: (id: HintId) => hintsSeen.has(id),
   mark: (id: HintId) => {
@@ -2046,8 +2047,8 @@ function onRestore(): void {
     return;
   }
   clearTimeout(restoreArmed);
-  restoreBackup(restoreCandidate);
-  location.reload();
+  if (restoreBackup(restoreCandidate)) location.reload();
+  else setRestoreCandidate(null, '⚠️ Máy hết dung lượng lưu trữ — dữ liệu cũ vẫn giữ nguyên', true);
 }
 
 bk.open.addEventListener('click', openBackup);
@@ -2110,7 +2111,7 @@ game.setGhost(settings.ghost ? loadGhost() : null);
 renderMute();
 renderReady();
 renderInstallBanner();
-installDebugUI(app, game, debug, (msg) => toast(msg, 1400));
+if (DEBUG_ALLOWED) installDebugUI(app, game, debug, (msg) => toast(msg, 1400)); // bản phát hành: bị loại khỏi bundle
 if (import.meta.env.DEV) {
   // truy cập từ console: meta.stats(), meta.recent(), meta.missions(), meta.xp(500), meta.reset()
   const meta = {

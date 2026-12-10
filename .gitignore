@@ -1,3 +1,4 @@
 node_modules
 dist
+dist-debug
 server/.lb-data.json

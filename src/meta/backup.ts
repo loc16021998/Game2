@@ -112,7 +112,20 @@ export function summarize(b: BackupFile): BackupSummary {
 }
 
 /** Ghi đè dữ liệu hiện tại bằng bản sao lưu (giữ cài đặt theo máy như tắt tiếng). Gọi xong nên tải lại trang. */
-export function restoreBackup(b: BackupFile): void {
-  for (const k of listKeys()) localStorage.removeItem(k);
-  for (const [k, v] of Object.entries(b.data)) localStorage.setItem(k, v);
+export function restoreBackup(b: BackupFile): boolean {
+  const before = createBackup();
+  try {
+    for (const k of listKeys()) localStorage.removeItem(k);
+    for (const [k, v] of Object.entries(b.data)) localStorage.setItem(k, v);
+    return true;
+  } catch {
+    // hết dung lượng / bị chặn giữa chừng → trả lại dữ liệu cũ, không để nửa nọ nửa kia
+    try {
+      for (const k of listKeys()) localStorage.removeItem(k);
+      for (const [k, v] of Object.entries(before.data)) localStorage.setItem(k, v);
+    } catch {
+      /* bỏ qua */
+    }
+    return false;
+  }
 }

@@ -1,6 +1,7 @@
 import type { DiffBy } from '../game/Game';
 import { storage } from '../utils/storage';
 import { gameUrl } from '../config/share';
+import { count, finiteNum, isObj, shortStr } from '../utils/validate';
 
 /**
  * Phase 9 — Thách đấu bạn bè qua link.
@@ -53,8 +54,23 @@ export function parseChallenge(search: string): Challenge | null {
 }
 
 export function loadChallenge(): Challenge | null {
-  const c = storage.getJSON<Challenge>(CHALLENGE_KEY);
-  return c && typeof c.seed === 'number' && typeof c.target === 'number' ? c : null;
+  const c = storage.getJSON<unknown>(CHALLENGE_KEY);
+  if (!isObj(c) || !finiteNum(c.seed) || !finiteNum(c.target)) return null;
+  const seed = c.seed >>> 0;
+  const diffBy: DiffBy = c.diffBy === 'pipes' ? 'pipes' : 'score';
+  const target = count(c.target, 0, 9999);
+  const name = shortStr(c.name, 'Bạn bí ẩn', NAME_MAX);
+  return {
+    seed,
+    diffBy,
+    target,
+    name,
+    skin: shortStr(c.skin, 'classic', 20),
+    attempts: count(c.attempts),
+    best: count(c.best),
+    won: c.won === true,
+    key: shortStr(c.key, keyOf(seed, diffBy, target, name), 80),
+  };
 }
 
 /** Mở link mới: nếu là cùng thách đấu đang chơi → giữ tiến độ. */

@@ -2,6 +2,7 @@ import { STORAGE_KEYS } from '../game/config';
 import type { GhostTrace } from '../game/Game';
 import { storage } from '../utils/storage';
 import { dateKey } from './daily';
+import { finiteNum, isObj } from '../utils/validate';
 
 /** Đường bay best Thử thách ngày hôm nay — localStorage['flapRoast.dailyGhost'], tự bỏ khi sang ngày mới. */
 interface StoredGhost extends GhostTrace {
@@ -10,7 +11,7 @@ interface StoredGhost extends GhostTrace {
 
 export function loadGhost(): GhostTrace | null {
   const g = storage.getJSON<StoredGhost>(STORAGE_KEYS.GHOST);
-  if (!g || g.date !== dateKey() || !Array.isArray(g.ys)) return null;
+  if (!isObj(g) || g.date !== dateKey() || !Array.isArray(g.ys) || !g.ys.every(finiteNum) || !finiteNum(g.hz) || g.hz <= 0 || !finiteNum(g.score)) return null;
   return { hz: g.hz, ys: g.ys, score: g.score };
 }
 

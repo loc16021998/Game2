@@ -82,7 +82,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return; // bảng xếp hạng (nếu đặt cùng domain) → luôn lấy từ mạng
+  if (url.pathname.includes('/api/')) return; // bảng xếp hạng (nếu đặt cùng domain, kể cả subpath) → luôn lấy từ mạng
   if (url.pathname.endsWith('/sw.js')) return; // luôn lấy SW mới từ mạng
 
   if (req.mode === 'navigate') {

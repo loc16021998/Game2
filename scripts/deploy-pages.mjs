@@ -1,13 +1,19 @@
 // Đưa bản build (dist/) lên nhánh gh-pages → GitHub Pages.
 // Dùng: npm run deploy   (đã build trước đó bằng npm run build)
 import { execSync } from 'node:child_process';
-import { existsSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 
 const run = (cmd, cwd) => execSync(cmd, { cwd, stdio: 'inherit' });
 const out = (cmd) => execSync(cmd, { encoding: 'utf8' }).trim();
 
 if (!existsSync('dist/index.html')) {
   console.error('Chưa có dist/ — chạy "npm run build" trước.');
+  process.exit(1);
+}
+// Chặn đưa nhầm bản có công cụ debug lên cho người chơi
+const leaked = readdirSync('dist/assets').filter((f) => f.endsWith('.js') && readFileSync(`dist/assets/${f}`, 'utf8').includes('Bảng debug'));
+if (leaked.length) {
+  console.error(`dist/ có công cụ debug (${leaked.join(', ')}) — chạy lại "npm run build" (không dùng build:debug).`);
   process.exit(1);
 }
 const remote = out('git remote get-url origin');

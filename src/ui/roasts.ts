@@ -2,6 +2,7 @@ import { GREED_LINES, LINES, SITUATION_LINES, TRAP_LINES, type LinePool } from '
 import { STORAGE_KEYS } from '../game/config';
 import type { DeathRecord } from '../game/death';
 import { storage } from '../utils/storage';
+import { strList } from '../utils/validate';
 
 /**
  * Context-Aware Excuse / Roast Generator.
@@ -29,7 +30,7 @@ export interface Roast {
   tag?: string;
 }
 
-let recent: string[] = (storage.getJSON<string[]>(STORAGE_KEYS.RECENT_LINES) ?? []).filter((x) => typeof x === 'string');
+let recent: string[] = strList(storage.getJSON<unknown>(STORAGE_KEYS.RECENT_LINES), 1000);
 
 export function recentLines(): readonly string[] {
   return recent;

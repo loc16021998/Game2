@@ -145,6 +145,12 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Bản phát hành đầu tiên (v1.0.0)
+Các bản 1.1–1.7.2 là bản phát triển nội bộ; số phiên bản cho người chơi bắt đầu lại từ **1.0.0** (chỉ để hiển thị — Service Worker cập nhật theo hash nội dung nên không ảnh hưởng máy đã cài).
+- **Không còn công cụ debug trong bản phát hành**: `npm run build` loại bảng 🐞, phím tắt (1–4, G, K, F…) và mọi tham số `?debug=1`/`?god`/`?stage`… khỏi bundle. Cần test trên máy thật → `npm run build:debug` (ra `dist-debug/`, hiện `v1.0.0-debug`). `npm run deploy` từ chối nếu `dist/` có công cụ debug.
+- **Dữ liệu an toàn**: mọi loader localStorage đã được kiểm tra với dữ liệu trống / sai kiểu / hỏng (`tests/storage-fuzz.test.ts`). Sửa 4 chỗ có thể làm game không mở được: lịch sử kỷ lục, hàng đợi gửi điểm, thách đấu cũ, gợi ý đã xem / câu thoại gần đây. Khôi phục sao lưu khi máy hết dung lượng → trả lại dữ liệu cũ thay vì ghi dở.
+- Metadata: mô tả trang = mô tả manifest, thêm `twitter:title/description`, link dự phòng trên thẻ ảnh trỏ về GitHub Pages; SW bỏ qua `/api/` cả khi đặt ở subpath.
+
 ## Sửa lỗi máy thật (v1.7.2)
 - **Khung hình bị khựng** (GC, kéo thanh thông báo, máy yếu): trước đây chạy bù tới 0.25s trong 1 khung → chim tụt / ống lao tới đột ngột. Nay chạy bù tối đa `PHYSICS.MAX_FRAME_DT` = 0.1s, khựng lâu hơn thì game chậm lại một nhịp.
 - **iOS chưa có tiếng ở lần chạm đầu:** iOS chỉ mở âm thanh ở `touchend` / `click` (pointerdown sinh từ touchstart không đủ) → thêm listener mở khoá ở 2 sự kiện đó (tự gỡ khi âm thanh đã chạy), phát 1 mẫu im lặng khi tạo AudioContext, tiếng vỗ cánh đầu được lên lịch trong lúc `resume()` chưa xong thay vì bị bỏ.
@@ -241,6 +247,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 | `tests/daily.test.ts` | dateKey đúng định dạng, PRNG theo seed ngày lặp lại được / khác ngày thì khác, nhiệm vụ đổi đúng lúc sang ngày |
 | `tests/voice.test.ts` | bộ câu thoại: mở theo số ngày, cùng ngày chỉ tính 1 lần, bật/tắt, dữ liệu hỏng, câu thay đủ placeholder + không lặp |
 | `tests/robustness.test.ts` | dữ liệu hỏng / sai kiểu (thống kê, ngày, nhiệm vụ thiếu tiến độ, hồ sơ, ví) không gây NaN / lỗi; xoá dữ liệu theo tiền tố; lọc mảng tại chỗ |
+| `tests/storage-fuzz.test.ts` | lần đầu mở (trống) + 11 kiểu dữ liệu rác ở MỌI khóa `flapRoast.*` → không loader nào ném lỗi; thách đấu / lịch sử cũ được điền giá trị an toàn |
 | `tests/meta.test.ts` | thống kê, câu cà khịa không lặp 10 câu, chuỗi Thử thách ngày, sao lưu ↔ khôi phục |
 Test chạy thẳng mã nguồn `src/` (Node tự bỏ kiểu TS; `tests/ts-hooks.mjs` thêm đuôi `.ts`, `tests/setup.mjs` giả localStorage). Vì vậy trong `src/` **không dùng** parameter property / enum / namespace ở các module logic.
 
@@ -302,7 +309,7 @@ Rồi đặt URL vào `src/config/leaderboard.ts` (`URL`) hoặc build với `VI
 **Chống gian lận — giới hạn thật sự:** game chạy trên máy người chơi nên **không thể chống gian lận tuyệt đối**. Máy chủ chỉ chặn: điểm vượt số ống tối đa theo thời gian chơi, điểm > 7×số ống hoặc < số ống, ngày Thử thách lệch quá ±2 ngày, gửi < 3 giây/lần mỗi người, tên xấu / sai định dạng. Mã người chơi nằm ở localStorage nên có thể bị giả. KV đồng bộ “cuối cùng” (vài giây) và 2 lần gửi cùng lúc có thể ghi đè nhau — ổn cho game nhỏ; đông người → chuyển Durable Objects/D1.
 
 ## Debug / test nhanh
-Luôn bật khi `npm run dev`. Ở bản build, thêm `?debug=1` vào URL. Ván debug (nhảy stage, god) **không** ghi thống kê/huy hiệu, trừ khi thêm `?count=1`.
+Luôn bật khi `npm run dev`. Bản phát hành (`npm run build`) **không** có debug; cần test bản build trên điện thoại thì dùng `npm run build:debug` (thư mục `dist-debug/`) rồi thêm `?debug=1`. Ván debug (nhảy stage, god) **không** ghi thống kê/huy hiệu, trừ khi thêm `?count=1`.
 
 | Query | Ví dụ |
 |---|---|

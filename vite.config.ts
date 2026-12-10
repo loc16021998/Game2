@@ -30,10 +30,11 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // base './' → build chạy được ở mọi subpath (GitHub Pages, Netlify, itch.io...)
 export default defineConfig(({ mode }) => ({
   base: './',
-  build: { target: 'es2020' },
+  // `npm run build:debug` → bản có công cụ test, ra thư mục riêng để không lẫn với bản phát hành
+  build: { target: 'es2020', outDir: mode === 'debug' ? 'dist-debug' : 'dist' },
   plugins: [swPlugin(), ogPlugin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL || SHARE.GAME_URL)],
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_VERSION__: JSON.stringify(pkg.version + (mode === 'debug' ? '-debug' : '')),
     // giờ máy build (không phải UTC)
     __BUILD_TIME__: JSON.stringify(new Date().toLocaleString('sv-SE').slice(0, 16)),
   },
