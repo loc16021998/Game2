@@ -2330,3 +2330,29 @@ textarea {
 .ribbon.quest {
   background: #ffe58a;
 }
+
+/* Điểm cao nhất hôm nay trên nút 📅 */
+.daily-badge {
+  position: absolute;
+  right: -1.2cqw;
+  bottom: -1cqw;
+  min-width: 6cqw;
+  padding: 0.3cqw 1.2cqw;
+  border-radius: 99px;
+  background: #ff6b6b;
+  border: 0.4cqw solid var(--ink);
+  color: #fff;
+  font-size: max(2.6cqw, 10px);
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+.daily-badge.fresh {
+  background: #ffd23f;
+  color: var(--ink);
+}
+#btn-mode[aria-pressed='true'] .daily-badge {
+  background: #fff;
+  color: #d63a3a;
+}

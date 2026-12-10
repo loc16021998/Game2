@@ -236,6 +236,7 @@ const el = {
   deathGrid: $('death-grid'),
   overBestLabel: $('over-best-label'),
   dailyChip: $('daily-chip'),
+  dailyBadge: $('daily-badge'),
   dailyDate: $('daily-date'),
   dailySub: $('daily-sub'),
   skinGrid: $('skin-grid'),
@@ -426,7 +427,11 @@ function renderModeUI(): void {
   pr.label.textContent = practiceLabel(practice);
   pr.btn.setAttribute('aria-pressed', String(practice.on));
   btnMode.setAttribute('aria-pressed', String(isDaily));
-  btnMode.setAttribute('aria-label', isDaily ? 'Về chế độ thường' : 'Thử thách ngày');
+  // điểm cao nhất hôm nay ngay trên nút 📅 (chưa chơi hôm nay → “MỚI”)
+  const today = loadDaily();
+  el.dailyBadge.textContent = today.attempts > 0 ? String(today.best) : 'MỚI';
+  el.dailyBadge.classList.toggle('fresh', today.attempts === 0);
+  btnMode.setAttribute('aria-label', (isDaily ? 'Về chế độ thường' : 'Thử thách ngày') + (today.attempts > 0 ? `, best hôm nay ${today.best}` : ', hôm nay chưa chơi'));
   el.dailyChip.hidden = !isDaily;
   const q = mode === 'quest' ? currentQuest() : null;
   qEl.chip.hidden = !q;
@@ -588,6 +593,7 @@ function onGameOver(record: DeathRecord): void {
   if (vres?.firstWin) setTimeout(() => haptic('newBest'), 500);
   if (dres?.streakUp && dres.state.streak > 1) toast(`🔥 Chuỗi ${dres.state.streak} ngày Thử thách liên tiếp!`, 2600);
   showRoast();
+  renderModeUI(); // cập nhật best hôm nay trên nút 📅
   announce(`Thua: ${CAUSE_LABEL[record.cause].replace(/^\S+\s/, '')}. ${record.score} điểm. ${el.roastText.textContent ?? ''}`);
 }
 

@@ -205,7 +205,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 **Trình đọc màn hình** — vùng `#sr-live` (aria-live) đọc: lên stage, vượt điểm thách đấu, tạm dừng / tiếp tục, kết quả ván (nguyên nhân + điểm + câu cà khịa).
 
 ## Phát hành (Phase 10)
-**Test tự động** — `npm test` chạy 52 test logic + 5 test máy chủ (≈1 giây), `npm run build` tự chạy test trước, lỗi là dừng:
+**Test tự động** — `npm test` chạy 55 test logic + 5 test máy chủ (≈1 giây), `npm run build` tự chạy test trước, lỗi là dừng:
 | File | Kiểm tra |
 |---|---|
 | `tests/spawner.test.ts` | cùng seed → cùng chuỗi ống; 300 thế giới × 60 ống: khe luôn ≥ mức tối thiểu, vật phẩm luôn với tới được |
@@ -217,6 +217,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 | `tests/wallet.test.ts` | xu mỗi ván, mua / trùng / thiếu xu / id lạ, chỉ dùng vệt đã mua, chặn dữ liệu sửa tay, skin cửa hàng |
 | `tests/replay.test.ts` | lấy mẫu 60 Hz, bộ đệm vòng giữ đúng vạch va chạm, tốc độ chậm/siêu chậm, thời lượng phát |
 | `tests/campaign.test.ts` | 12 ải hợp lệ (seed/id không trùng, mốc sao tăng, độ khó trong thang), sao theo số ống, mở khóa tuần tự, xu chỉ cho sao mới, thưởng trọn bộ 1 lần, dữ liệu sửa tay |
+| `tests/daily.test.ts` | dateKey đúng định dạng, PRNG theo seed ngày lặp lại được / khác ngày thì khác, nhiệm vụ đổi đúng lúc sang ngày |
 | `tests/meta.test.ts` | thống kê, câu cà khịa không lặp 10 câu, chuỗi Thử thách ngày, sao lưu ↔ khôi phục |
 Test chạy thẳng mã nguồn `src/` (Node tự bỏ kiểu TS; `tests/ts-hooks.mjs` thêm đuôi `.ts`, `tests/setup.mjs` giả localStorage). Vì vậy trong `src/` **không dùng** parameter property / enum / namespace ở các module logic.
 
