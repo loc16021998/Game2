@@ -1,0 +1,313 @@
+# Flap Roast
+
+Game arcade dọc (9:16) cho mobile — TypeScript + Canvas 2D + Vite, chạy dạng PWA.
+
+```bash
+npm install
+npm run dev       # http://localhost:5173 (đã mở --host để test trên điện thoại cùng mạng LAN)
+npm run build     # type-check + chạy test + build ra dist/
+npm test          # toàn bộ test tự động (cần Node ≥ 23.6)
+npm run preview   # chạy thử bản build (service worker chỉ bật ở bản build)
+npm run lb:dev    # máy chủ bảng xếp hạng thử nghiệm (http://localhost:8787)
+npm run lb:test   # test lõi bảng xếp hạng
+```
+
+## Điều khiển
+| Phím | Tác dụng |
+|---|---|
+| Tap / Click / Space / ↑ | Vỗ cánh · bắt đầu · chơi lại |
+| M | Bật/tắt âm thanh |
+
+## Cấu trúc
+```
+src/
+  config/balance.ts        ★ MỌI thông số cân bằng: vật lý, 4 loại chướng ngại, 4 stage, vật phẩm, an toàn
+  game/
+    Game.ts                state machine + vòng chơi, combo, ghi nhận nguyên nhân thua, HUD
+    stages.ts              tra stage theo điểm + nội suy tốc độ/khe/biên độ trong stage
+    safety.ts              giới hạn vật lý (leo/rơi tối đa, khe tối thiểu, spacing theo tốc độ)
+    death.ts               DeathCause / GreedTag / DeathContext (6 kiểu thua) / DeathRecord
+    obstacles/Obstacle.ts  static · moving_vertical · fakeout_gap (squeeze/jaw/shift) · decoy_bait
+    obstacles/Spawner.ts   chọn loại theo trọng số stage, đặt khe & vật phẩm, kẹp theo safety
+    pickups/Pickup.ts      risk_coin · combo_star (lip / offpath / trap / bait)
+    Bird.ts Particles.ts Background.ts config.ts
+  data/excuses.ts          ★ kho câu thoại theo 6 kiểu thua (+ theo loại bẫy, kiểu tham, tình huống điểm)
+  data/badges.ts           ★ 5 danh hiệu theo điểm + huy hiệu thành tích
+  config/share.ts          ★ tên game, LINK GAME (placeholder), kích thước thẻ ảnh
+  meta/stats.ts            thống kê localStorage: bestScore, totalRuns, bestCombo, unlockedBadges…
+  ui/roasts.ts             bộ sinh câu theo ngữ cảnh + chống lặp 10 câu gần nhất
+  share/share.ts           Web Share API → clipboard → execCommand → copy tay
+  share/resultCard.ts      vẽ thẻ kết quả PNG 1080×1350
+  data/skins.ts            ★ 8 skin chim (màu + phụ kiện) và điều kiện mở khóa
+  data/hints.ts            ★ chữ gợi ý lần đầu
+  meta/daily.ts            Thử thách ngày: seed theo ngày, best hôm nay, chuỗi ngày
+  meta/skins.ts            skin đã mở / đang mặc
+  meta/settings.ts         cài đặt người chơi (âm lượng, rung, chuyển động, bóng ma)
+  meta/ghost.ts            đường bay best Thử thách ngày hôm nay
+  utils/haptics.ts         rung cảm ứng (navigator.vibrate), mẫu rung ở config/effects.ts → HAPTICS
+  config/effects.ts        ★ preset rung / chớp / chuyển cảnh (cường độ, thời lượng, mức giảm cho reduced-motion)
+  config/pwa.ts            ★ ngưỡng gợi ý cài đặt, thời gian ẩn, tần suất kiểm tra cập nhật
+  game/ScreenFx.ts         screenShake (trauma + nhiễu mượt) · screenFlash · fade chuyển cảnh
+  pwa/register.ts          đăng ký SW, báo bản mới; dev tự gỡ SW cũ
+  pwa/install.ts           banner "Cài vào màn hình chính" (Android prompt / hướng dẫn iOS / WebView)
+  debug/debug.ts           query string, phím tắt, bảng 🐞 cho mobile
+  config/leaderboard.ts    ★ URL máy chủ bảng xếp hạng ('' = tắt online), timeout, số dòng top
+  online/api.ts            gọi API (timeout, phân loại lỗi tạm thời / bị từ chối)
+  online/outbox.ts         hàng đợi gửi điểm khi mất mạng + nhớ điểm máy chủ đã nhận
+  meta/profile.ts          mã người chơi ngẫu nhiên + biệt danh
+  meta/history.ts          kỷ lục trên máy: top 10 ván thường, best Thử thách 14 ngày
+  data/missions.ts         ★ kho nhiệm vụ hằng ngày (dễ / vừa / khó), XP thưởng
+  data/levels.ts           ★ công thức XP mỗi ván + đường cong lên cấp
+  meta/missions.ts         chọn 3 nhiệm vụ theo ngày, cộng tiến độ, đổi nhiệm vụ 1 lần/ngày
+  meta/progress.ts         tổng XP / cấp độ
+  meta/challenge.ts        link thách đấu: mã hoá / đọc ?vs=…, tiến độ thắng-thua
+  config/music.ts          ★ nhạc nền: hợp âm, giai điệu, tempo + lớp nhạc theo stage
+  audio/Music.ts           bộ phát nhạc chiptune tự sinh (Web Audio, lên lịch theo đồng hồ audio)
+  meta/backup.ts           mã sao lưu / khôi phục dữ liệu (FR1.…)
+  meta/practice.ts         chế độ luyện tập: tốc độ 60–100%, stage bắt đầu
+  game/a11y.ts             cờ hiển thị tương phản cao (đọc khi vẽ ống / bẫy / vật phẩm)
+  game/Replay.ts           bộ đệm vòng ghi ~3.6s cuối + bộ phát quay chậm (thuần logic, có test)
+  share/clip.ts            quay clip replay (MediaRecorder + canvas.captureStream), chú thích trên clip
+  data/shop.ts             ★ vệt bay bán trong cửa hàng (giá) + luật kiếm xu COIN_RULES
+  meta/wallet.ts           ví xu: kiếm, mua, đồ đã có, vệt bay đang dùng
+  game/trails.ts           vẽ 9 kiểu vệt bay (dùng chung cho game, replay, ô xem trước)
+  data/events.ts           ★ sự kiện theo mùa: ngày diễn ra, thời tiết, trang trí ống, hệ số xu
+  meta/events.ts           tìm sự kiện đang diễn ra theo ngày máy (khoảng lặp hằng năm / năm cụ thể)
+  game/Weather.ts          tuyết / cánh mai rơi
+  game/decor.ts            cờ trang trí ống (tuyết trên nắp, ruy băng vàng)
+  meta/runlog.ts           nhật ký 200 ván gần nhất (chỉ ván được tính) cho phân tích
+  meta/insights.ts         ★ tổng hợp + luật đưa lời khuyên (ngưỡng ở INSIGHTS)
+tests/                     test tự động (node:test, chạy thẳng TypeScript — không cần cài thêm gì)
+public/og-image.svg        ★ ảnh xem trước khi gửi link (npm run icons → og-image.png 1200×630)
+server/
+  lb-core.mjs              lõi API dùng chung: kiểm tra điểm hợp lý, lọc tên, giới hạn tần suất
+  dev-server.mjs           máy chủ Node lưu file JSON (test / tự host)
+  worker.js wrangler.toml  bản Cloudflare Worker + KV (production)
+  lb-core.test.mjs         test lõi (node:test)
+  audio/Sfx.ts  utils/storage.ts  utils/rng.ts
+```
+
+## Hệ thống gameplay
+
+**Chướng ngại vật**
+| Loại | Mô tả |
+|---|---|
+| `static` | ống chuẩn giữ nhịp |
+| `moving_vertical` | màu xanh ngọc, dao động sin (biên độ theo stage, tần số `OBSTACLE.moving.freq`) |
+| `fakeout_gap` | trông như ống thường với khe *dễ*; khi còn `warn+move+react` giây nữa tới chim thì **rung + nhấp nháy đỏ + tia sáng quét + vạch đứt và mũi tên chỉ mép đích** trong 0.42s, sau đó dịch mượt 0.28s. Biến thể: `squeeze` (2 mép khép), `jaw` (1 mép đớp vào), `shift` (cả khe trượt) |
+| `decoy_bait` | đồng xu mồi có "làn gió" hút mắt ở vùng giữa, khe thật nằm sát trần hoặc sát đất |
+
+**Đảm bảo công bằng** (`safety.ts`): tốc độ leo được tính từ vật lý thật (vỗ 4 lần/giây → ~243 px/s, chỉ dùng 80%). Spawner kẹp mọi tâm khe, mồi và vật phẩm sao cho từ *mọi* vị trí của ống trước (kể cả biên độ ống di chuyển) đều tới kịp. Khe tối thiểu là 107.6 px, và spacing tự nới để giữa 2 ống luôn có ≥ 0.8 s.
+
+**Stage** — `KHỞI ĐỘNG NHẸ` (0–4) → `⚡ TĂNG TỐC` (5–11) → `🧠 BẪY TÂM LÝ` (12–19) → `🌀 HỖN LOẠN CÓ KIỂM SOÁT` (20+). Mỗi stage có tốc độ, độ rộng khe, trọng số loại ống, tỉ lệ vật phẩm, bảng màu và nhịp bpm riêng (nền nhún theo nhịp; từ stage 3 có thêm beat âm thanh rất nhỏ). Chuyển stage có toast nhỏ không chặn và âm thanh chuyển nhịp.
+
+**Vật phẩm** — `risk_coin` +2, `combo_star` +3; ăn liên tiếp thì thưởng thêm +1 mỗi bậc, tối đa +3. Bỏ lỡ vật phẩm thì mất combo (né mồi nhử thì không mất).
+
+**Kiểu thua (6)** — `hit_static · hit_moving · hit_trap · fell_bottom · hit_ceiling · greedy_fail`. `greedy_fail` ưu tiên hơn nguyên nhân vật lý khi có cờ tham: `took_bait` (dính bẫy ngay sau khi ăn mồi), `after_grab` (chết trong 0.8 s sau khi nhặt), `chasing` (chết khi đang gần vật phẩm chưa nhặt), `lost_streak` (chết trong 1.5 s sau khi đứt combo ≥ 2). Bản ghi đầy đủ lưu ở `localStorage['flapRoast.lastDeath']`.
+
+## Meta (Phase 3)
+
+**Câu thoại** — mỗi lần thua tự random câu mới theo kiểu thua (65% cà khịa / 35% bào chữa; ~20% câu theo tình huống điểm). 10 câu gần nhất lưu ở `flapRoast.recentLines` và không lặp lại; nút “🎲 Đổi câu cà khịa khác”.
+
+**Danh hiệu** — `Tập Sự Run Tay` 0–4 · `Né Tạm Ổn` 5–11 · `Cứng Đầu Có Tổ Chức` 12–19 · `Bậc Thầy Né Bẫy` 20–34 · `Huyền Thoại Phím Cách` 35+. Game Over hiện danh hiệu của ván; lần đầu đạt thì chip phát sáng + “DANH HIỆU MỚI MỞ KHÓA!” + chuông. Huy hiệu thành tích hiện thành chip nhỏ. Nút 🎖️ (góc trái) mở bảng thống kê & bộ sưu tập.
+
+**localStorage** — `flapRoast.stats` = `{ bestScore, totalRuns, bestCombo, unlockedBadges, totalPickups, deaths }` (tự migrate `flapRoast.best` cũ).
+
+**Chia sẻ** — “Chơi lại” khóa 380 ms (thanh nạp) để không bấm nhầm. “📤 Chia sẻ” dùng `navigator.share`, không có thì copy vào clipboard + toast; copy thất bại thì mở ô copy tay. “🖼️ Thẻ ảnh” tạo PNG 1080×1350: gửi file qua Web Share nếu được, tải PNG, hoặc nhấn giữ ảnh để lưu (Zalo/Messenger). Sửa link ở `src/config/share.ts` → `GAME_URL`.
+
+## PWA & mobile (Phase 4)
+
+**Icon** — nguồn: `public/icons/icon.svg` (thường) và `public/icons/icon-maskable.svg` (tràn viền, hình chính trong ~80% giữa). Thay icon thật: sửa 2 SVG rồi `npm run icons` (cần Chrome/Edge; hoặc `CHROME_PATH=...`), hoặc đặt thẳng PNG cùng tên: `icon-192/512.png`, `icon-maskable-192/512.png`, `apple-touch-icon.png` (180, không trong suốt), `favicon-32.png`.
+
+**Service Worker** — nguồn `pwa/sw.src.js`; khi build, `pwa/vite-plugin-sw.ts` gắn version = hash nội dung bản build và danh sách precache → `dist/sw.js`. HTML network-first (timeout 3s, offline dùng cache), `/assets/*` cache-first, icon/manifest stale-while-revalidate. Mỗi bản build một cache `flap-roast-<hash>`, bản cũ bị xoá khi activate. Trang đang mở nhận banner “🔄 Đã có bản mới — Tải lại” (chỉ hiện ở màn chờ / Game Over). SW chỉ chạy ở bản build (`npm run build && npm run preview`), dev tự gỡ SW cũ.
+
+**Cảm ứng** — vỗ cánh bằng `pointerdown` (không đợi click); chạm vào nút / banner / bảng không tính là vỗ cánh. Khóa cuộn, pull-to-refresh, zoom (pinch & double-tap), chọn chữ, menu nhấn giữ. Khung 9:16 nằm trong vùng `env(safe-area-inset-*)`. Nút tiện ích tối thiểu 44×44px.
+
+**Tạm dừng** — tự dừng khi tab ẩn / chuyển app / khóa màn hình / cửa sổ mất focus (âm thanh cũng tắt). Tiếp tục: chạm / Space → đếm ngược 3-2-1 (0.9s), chim đứng yên trong lúc đếm. Nút ⏸ (góc trái khi đang chơi) hoặc phím `P` / `Esc`.
+
+**Hiệu ứng** — rung + chớp theo kiểu va chạm (trắng: ống, đỏ: bẫy, vàng: tham), chớp nhẹ khi ăn xu/sao, rung nhẹ khi lên stage, “mở màn” mạnh hơn khi vào stage Hỗn loạn. `prefers-reduced-motion`: rung còn 12%, chớp 35%, animation CSS gần như tắt.
+
+## Skin · Thử thách ngày · Gợi ý (Phase 5)
+
+**Skin** — 8 skin, chỉ đổi hình (hitbox/vật lý giữ nguyên). Mở bằng danh hiệu 5/12/20/35đ, huy hiệu Tham Thì Thâm, Chết Đủ Kiểu, và chuỗi 3 ngày Thử thách. Chọn trong 🎖️ → “Skin chim”. Skin mới mở hiện chip “🎨 Skin mới” ở Game Over; thẻ ảnh dùng skin đang mặc.
+
+**Thử thách ngày** — nút 📅 (cạnh 🎖️, ở màn chờ / Game Over) bật/tắt. Ống thứ *i* dùng RNG sinh từ (seed của ngày, *i*) → cùng ngày, mọi người gặp cùng loại ống / biến thể / vị trí vật phẩm. Tốc độ và độ rộng khe vẫn theo điểm, nên ai nhặt đồ nhiều sẽ lên stage nhanh hơn. Lưu `flapRoast.daily`: best hôm nay, số lượt, chuỗi ngày liên tiếp (theo giờ máy). Ván daily vẫn tính vào thống kê và huy hiệu chung.
+
+**Độ khó Thử thách ngày (Phase 6)** — tính theo *số ống đã vượt* thay vì điểm → mọi người gặp thế giới giống hệt nhau theo thời gian, kể cả độ rộng khe và tốc độ; nhặt đồ chỉ cộng điểm. Chế độ thường vẫn tính theo điểm.
+
+**Bóng ma (Phase 6)** — mỗi ván Thử thách ngày ghi đường bay (30 mẫu/giây). Ván tốt nhất hôm nay được lưu ở `flapRoast.dailyGhost` và hiện thành chim trắng mờ “👻 điểm” để đua; tới chỗ nó thua thì hiện “👻 dừng ở N” rồi mờ dần. Sang ngày mới tự bỏ.
+
+**Cài đặt ⚙️ (Phase 6)** — âm lượng, tắt tiếng, rung (Android; iPhone không hỗ trợ rung từ web), rung & chớp màn hình (Tự động theo hệ thống / Giảm / Đầy đủ), bóng ma bật/tắt, xem lại gợi ý, xoá dữ liệu (chạm 2 lần), số phiên bản + thời điểm build.
+
+**Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
+
+## Rà soát trải nghiệm (v1.5.1)
+- **Replay:** mở replay giờ focus vào nút ✕ Đóng — trước đây focus nằm ở 🎬 Lưu clip nên nhấn Space để bỏ qua lại vô tình bắt đầu quay clip.
+- **Nút Back (Android / vuốt lùi)** đóng bảng đang mở thay vì thoát game; bảng mở từ bảng khác (Cài đặt → Sao lưu) chỉ cần 1 lần Back.
+- **Điện thoại xoay ngang** (cao ≤ 500px, cảm ứng): lớp nhắc “Xoay dọc màn hình để chơi”, game tự tạm dừng — trước đây khung dọc co còn ~190px, các nút chồng lên nhau.
+- **Vùng chạm ≥ 44px:** nút chọn tốc độ / stage / tab, nút mua trong cửa hàng, nút gợi ý trong phân tích (40→44px); “🎲 Đổi” nhiệm vụ, “Chỉnh / ✕ Tắt / ✕ Bỏ” trong chip được nới vùng chạm vô hình (không đổi bố cục).
+- **Toast** không còn hiện đè điểm số trong lúc chơi (vd. lời chào sự kiện khi vừa mở game đã bấm chơi).
+- **Máy cảm ứng:** ẩn dòng “Desktop: Click / Space · M” và phần phím tắt trên nút Chơi lại (“Chạm ra ngoài cũng được”) → màn chờ thoáng hơn, chip không còn sát chim.
+- Pill màn chờ không bẻ dòng khi cấp / xu lớn (xu ≥ 100.000 hiện gọn “1,2 Tr”); chip luyện tập nằm cùng vị trí với chip Thử thách ngày / thách đấu; nút “Mua?” trong cửa hàng tự trở về giá sau 3 giây.
+
+## Phân tích lối chơi (Phase 15, v1.5.0)
+🎖️ Bộ sưu tập → **📊 Phân tích lối chơi** (mở khi đã có ≥ 5 ván được ghi):
+- 4 ô số: số ván đã ghi, TB 20 ván gần nhất (▲/▼ so với 20 ván trước), trung vị · best, tổng thời gian bay.
+- **💡 Gợi ý** (tối đa 3, kèm nút hành động): nguyên nhân thua chiếm ≥ 35% (bẫy / ống di động / rơi / đụng trần / tham / ống đứng yên), “bức tường” khi ≥ 50% ván gần đây dừng ở cùng 1 stage, đang lên / xuống tay (±15%), ván quá ngắn. Nút **🐢 Luyện stage N · 75%** bật thẳng chế độ luyện tập ở đúng stage; **📅** chuyển sang Thử thách ngày.
+- Biểu đồ cột điểm 40 ván gần nhất + vạch Best; chạm / rê chuột lên cột để xem lúc chơi, điểm, nguyên nhân.
+- Thanh ngang: thua vì đâu (6 kiểu), hay dừng ở stage nào. Bảng 10 ván gần nhất (cho trình đọc màn hình).
+- Nhật ký `flapRoast.runlog` (~60 byte/ván, 200 ván, có trong mã sao lưu). Ván luyện tập / debug không ghi. Chỉ ghi từ bản 1.5.0 — dữ liệu cũ không có chi tiết từng ván.
+
+## Sự kiện theo mùa (Phase 14, v1.4.0)
+Tự bật theo **ngày trên máy người chơi**, không cần server:
+| Sự kiện | Thời gian | Hiệu ứng | Đồ giới hạn (🛒 tab 🎁 Sự kiện) |
+|---|---|---|---|
+| 🎄 Giáng Sinh Ống Nước | 1–31/12 hằng năm | tuyết rơi, tuyết đọng trên nắp ống | vệt Bông Tuyết (300), skin Chim Ông Già Noel — mũ Noel (600) |
+| 🧧 Tết Bay Lên | ~1 tuần quanh mùng 1 Tết (ghi sẵn 2027–2030) | cánh mai rơi, ruy băng vàng trên ống | vệt Cánh Mai (300), skin Thần Tài Lì Xì (600) |
+
+- Trong sự kiện: **xu ×1.5** mỗi ván; chip sự kiện ở màn chờ (chạm → tab Sự kiện), thông báo 1 lần khi sự kiện bắt đầu.
+- Đồ giới hạn chỉ **mua** được khi sự kiện đang diễn ra; mua rồi giữ mãi (hiện ở tab Vệt bay / Skin). Chưa mua mà hết hạn → ẩn khỏi cửa hàng, trong 🎖️ báo “hẹn mùa sau”.
+- Trang trí chỉ là hình: tuyết nhô ≤3px trên nắp ống, ruy băng màu vàng (tránh đỏ để không lẫn với cảnh báo bẫy), không đổi hitbox. Tương phản cao → tắt hạt rơi; “Giảm chuyển động” → ít hạt hơn. Chip sự kiện tự ẩn khi đang có chip Thử thách ngày / thách đấu / luyện tập (để không che chim).
+- Thêm sự kiện: thêm 1 mục vào `EVENTS` (`src/data/events.ts`) + (tuỳ chọn) đồ có `event: 'id'` trong `TRAILS` / `SKINS`. **Tết đổi ngày mỗi năm → nhớ thêm năm mới vào `windows`.**
+- Debug: `?debug=1&event=xmas` / `tet` / `none`.
+
+## Ví xu & cửa hàng (Phase 13, v1.3.0)
+**🪙 Xu** — mỗi ván được tính: +1/ống, +2/vật phẩm, +5 lượt Thử thách ngày đầu tiên trong ngày, +20 lần đầu thắng 1 thách đấu, nhiệm vụ +10/20/40 (dễ/vừa/khó), xong cả 3 nhiệm vụ +30. Ván luyện tập / debug không có xu. Game Over hiện “+N🪙” cạnh XP; khi vừa đủ tiền mua món rẻ nhất chưa có → toast nhắc. Luật ở `COIN_RULES` (`src/data/shop.ts`).
+
+**🛒 Cửa hàng** — pill 🪙 ở màn chờ (cạnh thanh cấp). Chỉ bán đồ trang trí, **không đổi hitbox / độ khó**:
+- 6 vệt bay: Bong Bóng (150), Pixel (220), Thả Tim (320), Sao Lấp Lánh (450), Đuôi Lửa (650), Cầu Vồng (900). Vệt mua được luôn hiện (vệt mặc định chỉ hiện khi vừa vỗ cánh), dài gấp đôi.
+- 3 skin: Dưa Hấu Giải Nhiệt (250), Ninja Ống Nước (500), Đại Gia Mạ Vàng (1200) — `unlock: { shop: giá }` trong `data/skins.ts`; trong 🎖️ chạm skin còn khoá sẽ mở thẳng tab Skin của cửa hàng.
+- Mua: chạm giá → nút đổi “Mua? −N🪙” (3 giây) → chạm lần nữa để mua, tự dùng luôn. Thiếu xu → báo còn thiếu bao nhiêu.
+
+Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sửa tay sai kiểu bị bỏ qua). Console dev: `meta.coins(500)`.
+
+## Replay pha thua & clip (Phase 12, v1.2.0)
+**📼 Xem lại** — nút đầu tiên ở hàng dưới card Game Over (hoặc phím **R**). Game luôn ghi ~3.6 giây cuối (60 khung/giây, chỉ lúc đang chơi + lúc rơi), phát lại ở 0.6×, **0.25× quanh khoảnh khắc va chạm**, viền đỏ nét đứt quanh cái ống đã "xử" bạn, vòng đỏ + nhãn nguyên nhân tại điểm va chạm, thanh tiến độ có vạch đỏ đánh dấu lúc thua. Chạm / Space / Enter / Esc để đóng; tự đóng sau khi phát hết. Ván quá ngắn (< 0.5s) → nút mờ.
+
+**🎬 Lưu clip** — trong lúc xem lại: phát lại từ đầu và quay thành video dọc 540×960 (≈7–8 giây, ~1 MB) có tên game, điểm, nguyên nhân, câu cà khịa và link game. Xong → bảng xem trước với **📤 Gửi clip** (Web Share có file) / **⬇️ Tải video**. Safari ra MP4, Chrome ra MP4 hoặc WebM tuỳ phiên bản. Trình duyệt không có MediaRecorder → nút tự ẩn. Đang quay thì chạm nhầm không huỷ, chỉ nút **✕ Huỷ**. Thông số ở `REPLAY` (`src/game/Replay.ts`) và `CLIP` (`src/share/clip.ts`).
+
+## Luyện tập & trợ năng (Phase 11, v1.1.0)
+**🐢 Luyện tập** — nút 🐢 cạnh thanh cấp ở màn hình chờ: chọn tốc độ game (60 / 75 / 90 / 100%) và stage bắt đầu (1–4, vào thẳng với điểm đầu stage đó). Thẻ xanh “LUYỆN TẬP” hiện ở màn chờ (Chỉnh / ✕ Tắt), HUD có 🐢. Ván luyện tập **không tính**: kỷ lục, thống kê, huy hiệu, XP, nhiệm vụ, lịch sử, bảng xếp hạng đều không đổi; Game Over ghi “🐢 luyện tập: không tính”. Chỉ dùng được ở chế độ thường — chuyển sang Thử thách ngày / thách đấu tự tắt. Lưu ở `flapRoast.practice`.
+
+**♿ Tương phản cao** — ⚙️ Cài đặt → “Tương phản cao”: nền giảm màu, viền ống/vật phẩm đen dày, ống di chuyển có mũi tên ⇕, đoạn ống sắp đóng (bẫy) có sọc chéo — phân biệt bẫy bằng hình chứ không chỉ bằng màu (hỗ trợ mù màu).
+
+**Trình đọc màn hình** — vùng `#sr-live` (aria-live) đọc: lên stage, vượt điểm thách đấu, tạm dừng / tiếp tục, kết quả ván (nguyên nhân + điểm + câu cà khịa).
+
+## Phát hành (Phase 10)
+**Test tự động** — `npm test` chạy 47 test logic + 5 test máy chủ (≈1 giây), `npm run build` tự chạy test trước, lỗi là dừng:
+| File | Kiểm tra |
+|---|---|
+| `tests/spawner.test.ts` | cùng seed → cùng chuỗi ống; 300 thế giới × 60 ống: khe luôn ≥ mức tối thiểu, vật phẩm luôn với tới được |
+| `tests/missions.test.ts` | 3 nhiệm vụ/ngày đúng độ khó, cộng dồn vs ván tốt nhất, XP nhận 1 lần, đổi 1 lần/ngày, qua ngày mới |
+| `tests/challenge.test.ts` | link thách đấu mã hoá ↔ đọc lại, chặn link độc hại, thắng/hoà/thua, chữ chia sẻ |
+| `tests/levels.test.ts` | đường cong cấp, XP mỗi ván, mốc danh hiệu 0/5/12/20/35 |
+| `tests/insights.test.ts` | nhật ký giữ 200 ván + bỏ dòng hỏng, số liệu cơ bản, lời khuyên theo nguyên nhân / bức tường / xu hướng, không lặp nút |
+| `tests/events.test.ts` | ngày bắt đầu/kết thúc, số ngày còn lại, khoảng vắt qua năm mới, Tết theo năm, đồ giới hạn trỏ đúng sự kiện, xu ×1.5 |
+| `tests/wallet.test.ts` | xu mỗi ván, mua / trùng / thiếu xu / id lạ, chỉ dùng vệt đã mua, chặn dữ liệu sửa tay, skin cửa hàng |
+| `tests/replay.test.ts` | lấy mẫu 60 Hz, bộ đệm vòng giữ đúng vạch va chạm, tốc độ chậm/siêu chậm, thời lượng phát |
+| `tests/meta.test.ts` | thống kê, câu cà khịa không lặp 10 câu, chuỗi Thử thách ngày, sao lưu ↔ khôi phục |
+Test chạy thẳng mã nguồn `src/` (Node tự bỏ kiểu TS; `tests/ts-hooks.mjs` thêm đuôi `.ts`, `tests/setup.mjs` giả localStorage). Vì vậy trong `src/` **không dùng** parameter property / enum / namespace ở các module logic.
+
+**💾 Sao lưu / khôi phục** — ⚙️ Cài đặt → “Sao lưu / khôi phục dữ liệu”: mã `FR1.…` (copy hoặc tải file .json) chứa kỷ lục, cấp, skin, huy hiệu, chuỗi ngày, nhiệm vụ, tên & mã người chơi. Dán mã / chọn file ở máy khác → xem trước “Best · Lv · số ván” → chạm 2 lần để ghi đè. Không sao lưu: bóng ma, điểm đang chờ gửi, tắt tiếng. Lý do: Safari iOS có thể xoá dữ liệu web sau ~7 ngày không mở (trừ khi đã “Thêm vào MH chính”).
+
+**Ảnh xem trước link** — thẻ Open Graph trong `index.html` + `public/og-image.png` (1200×630). Facebook/Zalo cần URL tuyệt đối: build với `VITE_SITE_URL=https://ten-mien-cua-ban npm run build` (hoặc đặt `GAME_URL` trong `src/config/share.ts`); thiếu thì build in cảnh báo. Kiểm tra sau khi deploy: https://developers.facebook.com/tools/debug/
+
+**Checklist phát hành**
+1. Đặt `GAME_URL` trong `src/config/share.ts` (link chia sẻ + link thách đấu).
+2. (Tuỳ chọn) deploy bảng xếp hạng (Phase 7) và đặt `URL` trong `src/config/leaderboard.ts`.
+3. `npm run build` → đưa thư mục `dist/` lên hosting tĩnh có HTTPS (Cloudflare Pages, Netlify, GitHub Pages, Vercel…). Không cần cấu hình gì thêm: `base: './'`, SW tự đổi phiên bản.
+4. Trên điện thoại thật: Thêm vào MH chính (iOS Safari + Android Chrome), chơi offline, thử link thách đấu qua Zalo/Messenger, sao lưu → khôi phục sang máy khác.
+
+## Thách đấu bạn bè & nhạc nền (Phase 9)
+**Thách đấu qua link** — nút **⚔️ Thách bạn** ở Game Over chia sẻ kết quả kèm link `…/?vs=<seed>.<p|s>.<điểm>.<skin>&n=<tên>`.
+- Mỗi ván giờ đều có *seed*; người mở link chơi **cùng chuỗi ống** (loại ống, biến thể bẫy, vị trí vật phẩm). Link từ Thử thách ngày (`p`) còn giữ cả độ khó theo số ống → thế giới giống hệt; link từ ván thường (`s`) thì độ khó vẫn theo điểm như bình thường.
+- Mở link → vào chế độ ⚔️, màn chờ hiện “<tên> thách vượt N”, HUD hiện “⚔️ còn X”; vượt điểm → “VƯỢT MẶT <tên>!”. Game Over: ô phải là điểm người thách, ruy-băng “⚔️ THẮNG!”, câu cà khịa riêng (thắng / thua sát nút / thua xa), thua thì nút thành **PHỤC THÙ**. Chia sẻ lại → link mới với điểm của mình (cùng seed).
+- “✕ Bỏ” để về chế độ thường; nút 📅 chuyển sang Thử thách ngày. Lưu `flapRoast.challenge` (lượt, best, đã thắng).
+- Ván thách đấu vẫn tính thống kê / XP / nhiệm vụ nhưng **không** gửi bảng xếp hạng và không vào “Kỷ lục của tôi” (link có thể bị sửa tay).
+- Test trên máy: link dùng địa chỉ hiện tại nếu chưa đặt `GAME_URL` → mở link đó ở tab ẩn danh / máy khác cùng mạng.
+
+**Nhạc nền** — chiptune tự sinh (không file âm thanh): vòng Am–F–C–G, mỗi stage nhanh hơn và thêm lớp (bass → arpeggio → trống → giai điệu), đổi đúng đầu ô nhịp. Chỉ phát khi đang chơi; tạm dừng / thua / rời tab thì tắt dần. Chỉnh ở ⚙️ Cài đặt → 🎵 Nhạc nền (0 = tắt); nút tắt tiếng tắt cả nhạc. Khi bật nhạc, tiếng “beat” cũ của stage sau được thay bằng trống của nhạc.
+
+## Nhiệm vụ hằng ngày & cấp độ (Phase 8)
+- **3 nhiệm vụ mỗi ngày** — 1 Dễ (+40 XP), 1 Vừa (+80), 1 Khó (+150), chọn theo seed ngày nên mọi người cùng bộ. Xong cả 3: +100 XP. Được **đổi 1 nhiệm vụ chưa xong** mỗi ngày (🎲). Đổi bộ lúc nửa đêm (giờ máy).
+- Nhiệm vụ kiểu *cộng dồn* (tổng ống, số lần đụng trần, số ngôi sao…) hoặc *trong 1 ván* (đạt 12 điểm, combo x3, 10 điểm không nhặt món nào…). Tính cho cả chế độ thường lẫn Thử thách ngày.
+- **XP mỗi ván** = 2 + số ống + số vật phẩm (+3 nếu Thử thách ngày). Cấp L→L+1 cần 40 + 20×(L−1) XP (cấp 10 ≈ 1080 XP).
+- **Phần thưởng**: skin mới ở cấp 3 (Cú Đêm Cày Rank), 6 (DJ Vỗ Cánh — tai nghe), 10 (Phượng Hoàng Lửa — mào lửa). Thêm skin theo cấp: `unlock: { level: N }` trong `data/skins.ts`.
+- Giao diện: viên “Lv · thanh XP · 🎯 n/3” ở màn chờ; dòng XP chạy từ mức cũ lên mức mới ở Game Over (+ chip “⬆️ Lên cấp”, “🎯 Nhiệm vụ Vừa ✓”). Chạm vào → bảng 🎯 Nhiệm vụ.
+- Lưu: `flapRoast.missions`, `flapRoast.progress`. Ván debug gian lận không tính XP / nhiệm vụ.
+
+## Bảng xếp hạng (Phase 7)
+Nút 🏆 (màn chờ / Game Over) mở bảng 3 tab: **Hôm nay** (Thử thách ngày — mọi người cùng bộ đề), **Mọi lúc** (chế độ thường), **Của tôi** (kỷ lục trên máy, luôn có kể cả khi không có mạng / chưa cấu hình máy chủ).
+
+- Mở game lần đầu → tự tạo mã người chơi (UUID) + tên ngẫu nhiên kiểu `Sẻ#1234`; đổi tên ở cuối bảng 🏆 (2–16 ký tự).
+- Thua với điểm **bằng/vượt best trên máy** của bảng đó → tự gửi; Game Over hiện chip `🌐 Hạng 7/120` cạnh nguyên nhân thua.
+- Mất mạng → chip `📡 Chờ mạng`, điểm vào hàng đợi (`flapRoast.lbOutbox`, mỗi bảng giữ 1 điểm cao nhất) và tự gửi khi có mạng lại / mở lại game / quay lại tab.
+- Ván debug (`god`, `score=`, nhảy stage) không được gửi.
+- Chưa cấu hình URL → chỉ còn tab “Của tôi”, không gọi mạng.
+
+**Chạy thử trên máy**
+```bash
+npm run lb:dev                                   # terminal 1 → http://localhost:8787, lưu server/.lb-data.json
+VITE_LB_URL=http://localhost:8787 npm run dev    # terminal 2 (PowerShell: $env:VITE_LB_URL="http://localhost:8787"; npm run dev)
+```
+Test trên điện thoại cùng Wi-Fi: dùng IP LAN, ví dụ `VITE_LB_URL=http://192.168.1.10:8787`.
+
+**Triển khai Cloudflare Worker (miễn phí)**
+```bash
+npm i -g wrangler && wrangler login
+cd server
+wrangler kv namespace create LB          # chép id vào wrangler.toml
+wrangler deploy                          # → https://flap-roast-lb.<tài-khoản>.workers.dev
+```
+Rồi đặt URL vào `src/config/leaderboard.ts` (`URL`) hoặc build với `VITE_LB_URL=https://... npm run build`.
+
+**API** (JSON, CORS mở): `GET /api/health` · `GET /api/leaderboard?board=all|daily:YYYY-MM-DD&limit=20&player=<id>` · `POST /api/scores {player,name,score,pipes,durationMs,board,skin,v}` · `POST /api/name {player,name}`. Muốn đổi nơi lưu (D1, Redis, Postgres…) chỉ cần viết `store.get/put`, lõi giữ nguyên.
+
+**Chống gian lận — giới hạn thật sự:** game chạy trên máy người chơi nên **không thể chống gian lận tuyệt đối**. Máy chủ chỉ chặn: điểm vượt số ống tối đa theo thời gian chơi, điểm > 7×số ống hoặc < số ống, ngày Thử thách lệch quá ±2 ngày, gửi < 3 giây/lần mỗi người, tên xấu / sai định dạng. Mã người chơi nằm ở localStorage nên có thể bị giả. KV đồng bộ “cuối cùng” (vài giây) và 2 lần gửi cùng lúc có thể ghi đè nhau — ổn cho game nhỏ; đông người → chuyển Durable Objects/D1.
+
+## Debug / test nhanh
+Luôn bật khi `npm run dev`. Ở bản build, thêm `?debug=1` vào URL. Ván debug (nhảy stage, god) **không** ghi thống kê/huy hiệu, trừ khi thêm `?count=1`.
+
+| Query | Ví dụ |
+|---|---|
+| `stage=1..4` hoặc id | `?stage=3` |
+| `score=N` | `?score=19` (chạm stage 4 ngay ống đầu) |
+| `force=<kind>` | `?force=decoy_bait` |
+| `variant=squeeze\|jaw\|shift` | `?variant=jaw` (tự bật force fakeout) |
+| `pickups=1` · `god=1` · `slow=0.4` · `seed=42` · `panel=1` | |
+| `die=<kiểu thua>` | `?die=greedy_fail` (K/💀 luôn chết kiểu này) |
+| `share=copy` | ép bỏ qua `navigator.share` để test fallback clipboard |
+| `count=1` | ván debug vẫn lưu thống kê (test mở khóa danh hiệu cao) |
+| `rm=1` | giả lập prefers-reduced-motion (phím `R`) |
+| `install=1` | ép hiện banner cài đặt ở màn chờ |
+| `day=YYYY-MM-DD` | giả lập “hôm nay” (test chuỗi ngày Thử thách) |
+| `hints=1` | hiện lại các gợi ý lần đầu |
+
+| Phím | | Phím | |
+|---|---|---|---|
+| `1`–`4` | nhảy stage | `G` | bất tử (hiện tên lỗi thay vì chết) |
+| `F` | đổi loại ống ép | `H` | hitbox + tầm nhặt đồ |
+| `V` | đổi biến thể fakeout | `T` | slow-mo 0.4× |
+| `C` | ép mọi ống có vật phẩm | `I` | bảng thông số |
+| `K` | chết ngay, xoay vòng 6 kiểu thua | `` ` `` | bảng 🐞 |
+
+Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các chức năng trên. Console (dev): `music.playing`, `meta.stats()`, `meta.recent()`, `meta.missions()`, `meta.xp(500)` (cộng XP để test lên cấp), `meta.reset()`, `game.debugKill('hit_trap')`. Bảng 🎖️ có nút xoá dữ liệu khi bật debug.
+
+## Lộ trình
+- **Phase 1 ✓** vòng chơi lõi, PWA, âm thanh, roast cơ bản.
+- **Phase 2 ✓** hệ thống chướng ngại & bẫy, stage, vật phẩm rủi ro, ghi nhận nguyên nhân thua, công cụ debug.
+- **Phase 3 ✓** câu thoại theo 6 kiểu thua + chống lặp, danh hiệu & huy hiệu, thống kê, chia sẻ văn bản / thẻ ảnh.
+- **Phase 4 ✓** PWA (manifest, icon, SW có version), tối ưu cảm ứng iOS/Android, safe-area, auto-pause, rung/chớp/chuyển cảnh, responsive.
+- **Phase 5 ✓** skin chim, Thử thách ngày (seed theo ngày + chuỗi), gợi ý lần đầu.
+- **Phase 6 ✓** Thử thách ngày công bằng (độ khó theo số ống), bóng ma, cài đặt, rung cảm ứng.
+- **Phase 7 ✓** bảng xếp hạng online (Hôm nay / Mọi lúc / Của tôi), biệt danh, hàng đợi offline, máy chủ Node + Cloudflare Worker dùng chung lõi.
+- **Phase 8 ✓** nhiệm vụ hằng ngày (3 mức + đổi 1 lần/ngày), cấp độ & XP, 3 skin mở theo cấp.
+- **Phase 9 ✓** thách đấu bạn bè qua link (cùng chuỗi ống, phục thù, gửi lại), nhạc nền tự sinh theo stage.
+- **Phase 10 ✓ (v1.0.0)** test tự động (29 test, chặn build khi lỗi), sao lưu / khôi phục dữ liệu, ảnh xem trước link (Open Graph), sửa vật phẩm đôi khi đặt ở chỗ không với tới.
+- **Phase 11 ✓ (v1.1.0)** chế độ luyện tập (chậm lại + chọn stage, không tính điểm), tương phản cao cho người mù màu, thông báo cho trình đọc màn hình.
+- **Phase 12 ✓ (v1.2.0)** replay pha thua quay chậm (đánh dấu ống gây thua), quay clip dọc có chú thích để gửi bạn bè.
+- **Phase 13 ✓ (v1.3.0)** ví xu kiếm từ ván chơi + nhiệm vụ, cửa hàng trang trí (6 vệt bay, 3 skin), mua 2 chạm.
+- **Phase 14 ✓ (v1.4.0)** sự kiện theo mùa (Giáng Sinh, Tết): thời tiết, trang trí ống, xu ×1.5, đồ giới hạn.
+- **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
+- **v1.5.1** rà soát trải nghiệm: Space khi xem replay, nút Back, xoay ngang, vùng chạm 44px, toast khi chơi, màn chờ trên điện thoại.
+- **Tiếp theo** đặt link production (`config/share.ts`) + URL bảng xếp hạng thật.

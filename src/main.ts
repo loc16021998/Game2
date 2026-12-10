@@ -1,0 +1,2186 @@
+import './styles.css';
+import { Game, RETRY_LOCK, type GameState } from './game/Game';
+import { STORAGE_KEYS, WORLD } from './game/config';
+import { PHYSICS, STAGES } from './config/balance';
+import { CAUSE_LABEL, CONTEXT_LABEL, DEATH_CONTEXTS, GREED_LABEL, type DeathRecord } from './game/death';
+import { ACHIEVEMENTS, RANKS, nextRank, rankFor } from './data/badges';
+import { LINE_TAG } from './data/excuses';
+import { SHARE } from './config/share';
+import { Sfx } from './audio/Sfx';
+import { generateRoast, clearRecentLines, recentLines, type Roast } from './ui/roasts';
+import { loadStats, recordRun, resetStats, topRank, type PlayerStats, type RunResult } from './meta/stats';
+import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareText, type ShareResult } from './share/share';
+import { BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
+import { canvasToBlob, renderResultCard } from './share/resultCard';
+import { storage } from './utils/storage';
+import { createDebugState, installDebugUI } from './debug/debug';
+import { registerServiceWorker } from './pwa/register';
+import { InstallPrompt } from './pwa/install';
+import { dailySeed, dateLabel, liveStreak, loadDaily, recordDaily, setTodayOverride, type DailyResult } from './meta/daily';
+import { equipSkin, equippedSkin, isSkinUnlocked, unlockedSkins } from './meta/skins';
+import { SKINS, type Skin } from './data/skins';
+import type { HintId } from './data/hints';
+import { Bird } from './game/Bird';
+import type { GameMode, HintStore } from './game/Game';
+import { loadSettings, saveSettings, type MotionPref } from './meta/settings';
+import { haptic, hapticsSupported, setHapticsEnabled } from './utils/haptics';
+import { loadGhost, offerGhost } from './meta/ghost';
+import { isIOS } from './pwa/platform';
+import { leaderboardEnabled } from './config/leaderboard';
+import { api, ApiError, type BoardResponse } from './online/api';
+import { alreadyConfirmed, flush, pendingCount, submitNow } from './online/outbox';
+import { cleanName, loadProfile, saveProfile } from './meta/profile';
+import { loadHistory, recordHistory } from './meta/history';
+import { dateKey } from './meta/daily';
+import { skinById } from './data/skins';
+import { addXp, currentLevelInfo, xpForRun, type XpGain } from './meta/progress';
+import { applyRun, doneCount, loadMissions, msUntilReset, rerollMission, slots, type MissionResult } from './meta/missions';
+import { ALL_DONE_XP, TIER_LABEL, missionText } from './data/missions';
+import type { LevelInfo } from './data/levels';
+import { Music } from './audio/Music';
+import { A11Y } from './game/a11y';
+import { CLIP, clipExt, clipMime, drawClipCaption, startClip, type ClipRecording } from './share/clip';
+import { FONT, GROUND_Y } from './game/config';
+import { displayUrl } from './config/share';
+import { TRAILS, itemId, type TrailDef } from './data/shop';
+import { buy, coinsForRun, currentTrail, earn, equipTrail, loadWallet, owns, ownsTrail, saveWallet, type WalletState } from './meta/wallet';
+import { drawTrail } from './game/trails';
+import { appendRun, loadRunLog } from './meta/runlog';
+import { INSIGHTS, analyze, stageIndexOf, type TipAction } from './meta/insights';
+import { activeEvent, eventOpen, setEventOverride, type ActiveEvent } from './meta/events';
+import { BIRD } from './config/balance';
+import { PRACTICE_SPEEDS, loadPractice, practiceLabel, savePractice } from './meta/practice';
+import { CHALLENGE_LINES } from './data/excuses';
+import {
+  acceptChallenge,
+  clearChallenge,
+  encodeChallenge,
+  loadChallenge,
+  parseChallenge,
+  recordChallenge,
+  stripChallengeParams,
+  type Challenge,
+  type ChallengeOutcome,
+} from './meta/challenge';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const app = $('app');
+const canvas = $<HTMLCanvasElement>('game');
+const btnMute = $<HTMLButtonElement>('btn-mute');
+const btnBadges = $<HTMLButtonElement>('btn-badges');
+const btnPause = $<HTMLButtonElement>('btn-pause');
+const btnMode = $<HTMLButtonElement>('btn-mode');
+const btnSettings = $<HTMLButtonElement>('btn-settings');
+const sheetSettings = $('sheet-settings');
+const btnLb = $<HTMLButtonElement>('btn-lb');
+const sheetLb = $('sheet-lb');
+const sheetMissions = $('sheet-missions');
+const sheetBackup = $('sheet-backup');
+const sheetPractice = $('sheet-practice');
+const srLive = $('sr-live');
+const pr = {
+  btn: $<HTMLButtonElement>('btn-practice'),
+  chip: $('practice-chip'),
+  label: $('practice-label'),
+  edit: $<HTMLButtonElement>('btn-practice-edit'),
+  off: $<HTMLButtonElement>('btn-practice-off'),
+  speed: $('practice-speed'),
+  stage: $('practice-stage'),
+  stageNote: $('practice-stage-note'),
+  go: $<HTMLButtonElement>('practice-go'),
+  stop: $<HTMLButtonElement>('practice-stop'),
+};
+const bk = {
+  open: $<HTMLButtonElement>('set-backup'),
+  code: $<HTMLTextAreaElement>('backup-code'),
+  info: $('backup-info'),
+  copy: $<HTMLButtonElement>('backup-copy'),
+  file: $<HTMLButtonElement>('backup-file'),
+  input: $<HTMLTextAreaElement>('restore-code'),
+  fileInput: $<HTMLInputElement>('restore-file'),
+  preview: $('restore-preview'),
+  pick: $<HTMLButtonElement>('restore-pick'),
+  go: $<HTMLButtonElement>('restore-go'),
+};
+const vsEl = {
+  chip: $('vs-chip'),
+  name: $('vs-name'),
+  target: $('vs-target'),
+  sub: $('vs-sub'),
+  quit: $<HTMLButtonElement>('btn-vs-quit'),
+};
+const misEl = {
+  readyProg: $<HTMLButtonElement>('ready-prog'),
+  overProg: $<HTMLButtonElement>('over-prog'),
+  lvCard: $('lv-card'),
+  list: $('mission-list'),
+  foot: $('mission-foot'),
+  rewards: $('lv-rewards'),
+};
+const lbEl = {
+  tabs: $('lb-tabs'),
+  body: $('lb-body'),
+  form: $<HTMLFormElement>('lb-name-form'),
+  name: $<HTMLInputElement>('lb-name'),
+  note: $('lb-note'),
+};
+const set = {
+  volume: $<HTMLInputElement>('set-volume'),
+  volumeVal: $('set-volume-val'),
+  music: $<HTMLInputElement>('set-music'),
+  clear: $<HTMLButtonElement>('set-clear'),
+  musicVal: $('set-music-val'),
+  mute: $<HTMLButtonElement>('set-mute'),
+  hapticsRow: $('set-haptics-row'),
+  haptics: $<HTMLButtonElement>('set-haptics'),
+  hapticsNote: $('set-haptics-note'),
+  motion: $('set-motion'),
+  motionNote: $('set-motion-note'),
+  ghost: $<HTMLButtonElement>('set-ghost'),
+  hints: $<HTMLButtonElement>('set-hints'),
+  wipe: $<HTMLButtonElement>('set-wipe'),
+  version: $('set-version'),
+};
+const pwaEl = {
+  installBanner: $('install-banner'),
+  installText: $('install-text'),
+  btnInstall: $<HTMLButtonElement>('btn-install'),
+  btnInstallClose: $<HTMLButtonElement>('btn-install-close'),
+  installRow: $('install-row'),
+  installRowText: $('install-row-text'),
+  btnInstall2: $<HTMLButtonElement>('btn-install-2'),
+  updateBanner: $('update-banner'),
+  btnUpdate: $<HTMLButtonElement>('btn-update'),
+  btnUpdateClose: $<HTMLButtonElement>('btn-update-close'),
+};
+const btnRetry = $<HTMLButtonElement>('btn-retry');
+const btnReroll = $<HTMLButtonElement>('btn-reroll');
+const btnShare = $<HTMLButtonElement>('btn-share');
+const btnCard = $<HTMLButtonElement>('btn-card');
+const btnCardShare = $<HTMLButtonElement>('btn-card-share');
+const btnCardDl = $<HTMLButtonElement>('btn-card-dl');
+const btnResetStats = $<HTMLButtonElement>('btn-reset-stats');
+const screenReady = $('screen-ready');
+const screenOver = $('screen-over');
+const sheetBadges = $('sheet-badges');
+const sheetCard = $('sheet-card');
+const sheetClip = $('sheet-clip');
+const sheetShop = $('sheet-shop');
+const sheetAnalysis = $('sheet-analysis');
+const anBody = $('an-body');
+const btnAnalysis = $<HTMLButtonElement>('btn-analysis');
+const evEl = {
+  chip: $<HTMLButtonElement>('event-chip'),
+  icon: $('event-icon'),
+  name: $('event-name'),
+  sub: $('event-sub'),
+  tab: $<HTMLButtonElement>('shop-tab-event'),
+};
+const shopEl = {
+  pill: $<HTMLButtonElement>('btn-shop'),
+  count: $('coin-count'),
+  bal: $('shop-coins'),
+  tabs: $('shop-tabs'),
+  grid: $('shop-grid'),
+};
+const btnReplay = $<HTMLButtonElement>('btn-replay');
+const replayBar = $('replay-bar');
+const btnClip = $<HTMLButtonElement>('btn-clip');
+const btnReplayClose = $<HTMLButtonElement>('btn-replay-close');
+const clipEl = {
+  video: $<HTMLVideoElement>('clip-video'),
+  note: $('clip-note'),
+  share: $<HTMLButtonElement>('btn-clip-share'),
+  dl: $<HTMLButtonElement>('btn-clip-dl'),
+};
+const toastEl = $('toast');
+const el = {
+  readyBest: $('ready-best'),
+  readyRank: $('ready-rank'),
+  overScore: $('over-score'),
+  overBest: $('over-best'),
+  newBest: $('new-best'),
+  rankChip: $('rank-chip'),
+  rankIcon: $('rank-icon'),
+  rankName: $('rank-name'),
+  rankNext: $('rank-next'),
+  rankLabel: $('rank-label'),
+  unlocks: $('unlocks'),
+  roastTag: $('roast-tag'),
+  roastText: $('roast-text'),
+  deathCause: $('death-cause'),
+  deathGreed: $('death-greed'),
+  deathNet: $('death-net'),
+  runStats: $('run-stats'),
+  cardImg: $<HTMLImageElement>('card-img'),
+  manualCopy: $<HTMLDetailsElement>('manual-copy'),
+  manualText: $<HTMLTextAreaElement>('manual-text'),
+  statsGrid: $('stats-grid'),
+  rankList: $('rank-list'),
+  achList: $('ach-list'),
+  deathGrid: $('death-grid'),
+  overBestLabel: $('over-best-label'),
+  dailyChip: $('daily-chip'),
+  dailyDate: $('daily-date'),
+  dailySub: $('daily-sub'),
+  skinGrid: $('skin-grid'),
+  skinCount: $('skin-count'),
+  dailyGrid: $('daily-grid'),
+};
+
+const debug = createDebugState();
+let stats: PlayerStats = loadStats();
+let last: { record: DeathRecord; result: RunResult; roast: Roast; mode: GameMode; daily: DailyResult | null; vs: ChallengeOutcome | null } | null = null;
+
+// ───────── Phase 5: chế độ ngày · skin · gợi ý ─────────
+const query = new URLSearchParams(location.search);
+if (debug.enabled) setTodayOverride(query.get('day'));
+let daily = loadDaily();
+// Phase 9: mở link thách đấu (?vs=…) → vào chế độ thách đấu
+let challenge: Challenge | null = loadChallenge();
+const incomingVs = parseChallenge(location.search);
+if (incomingVs) {
+  challenge = acceptChallenge(incomingVs);
+  stripChallengeParams();
+}
+const storedMode = storage.getJSON<string>(STORAGE_KEYS.MODE);
+let mode: GameMode = incomingVs ? 'challenge' : storedMode === 'daily' ? 'daily' : storedMode === 'challenge' && challenge ? 'challenge' : 'normal';
+
+const hintsSeen = new Set<string>(debug.enabled && query.get('hints') === '1' ? [] : (storage.getJSON<string[]>(STORAGE_KEYS.HINTS) ?? []));
+const hintStore: HintStore = {
+  seen: (id: HintId) => hintsSeen.has(id),
+  mark: (id: HintId) => {
+    hintsSeen.add(id);
+    storage.setJSON(STORAGE_KEYS.HINTS, [...hintsSeen]);
+  },
+};
+const sfx = new Sfx(storage.getBool(STORAGE_KEYS.MUTED, false));
+let settings = loadSettings();
+let practice = loadPractice();
+// luyện tập chỉ ở chế độ thường
+if (practice.on && mode !== 'normal') practice = { ...practice, on: false };
+const music = new Music(sfx);
+let profile = loadProfile();
+
+// ───────── Toast ─────────
+
+let toastTimer = 0;
+function toast(msg: string, ms = 2200): void {
+  toastEl.textContent = msg;
+  toastEl.hidden = false;
+  // khởi động lại animation
+  toastEl.style.animation = 'none';
+  void toastEl.offsetWidth;
+  toastEl.style.animation = '';
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toastEl.hidden = true), ms);
+}
+
+// ───────── Game Over UI ─────────
+
+function showRoast(): void {
+  if (!last) return;
+  if (last.vs && challenge) return showChallengeRoast(last.vs, challenge.name);
+  const rank = rankFor(last.record.score);
+  last.roast = generateRoast({ record: last.record, best: stats.bestScore, isNewBest: last.result.isNewBest, rankName: rank.name });
+  el.roastTag.textContent = LINE_TAG[last.roast.kind];
+  el.roastTag.dataset.kind = last.roast.kind;
+  el.roastText.textContent = last.roast.text;
+}
+
+/** Câu cà khịa riêng cho thách đấu (không lặp câu vừa hiện khi bấm đổi câu). */
+function showChallengeRoast(v: ChallengeOutcome, name: string): void {
+  const kind = v.win ? 'win' : v.diff >= -2 ? 'close' : 'lose';
+  const gap = Math.max(1, Math.abs(v.diff)); // thắng: hơn bao nhiêu · thua: kém bao nhiêu (hòa = kém 1 để thắng)
+  const pool = CHALLENGE_LINES[kind].filter((t) => t !== last!.roast.key);
+  const key = pool[Math.floor(Math.random() * pool.length)];
+  const text = key.replace(/\{name\}/g, name).replace(/\{gap\}/g, String(gap)).replace(/\{target\}/g, String(v.state.target));
+  last!.roast = { kind: 'roast', text, key };
+  el.roastTag.textContent = v.win ? '⚔️ THẮNG THÁCH ĐẤU' : '⚔️ THÁCH ĐẤU';
+  el.roastTag.dataset.kind = 'roast';
+  el.roastText.textContent = text;
+}
+
+function renderRank(score: number, isNew: boolean): void {
+  const r = rankFor(score);
+  const next = nextRank(score);
+  const top = topRank(stats);
+  el.rankChip.style.setProperty('--rank-color', r.color);
+  el.rankChip.style.setProperty('--rank-bg', r.bg);
+  el.rankIcon.textContent = r.icon;
+  el.rankName.textContent = r.name;
+  el.rankLabel.textContent = isNew ? '🎖️ DANH HIỆU MỚI MỞ KHÓA!' : 'DANH HIỆU VÁN NÀY';
+  el.rankNext.textContent =
+    top.min > r.min
+      ? `Cao nhất từng đạt: ${top.icon} ${top.name}`
+      : next
+        ? `Còn ${next.min - score}đ nữa lên ${next.icon} ${next.name}`
+        : 'Đỉnh cao rồi. Phím Space xin nghỉ hưu.';
+  el.rankChip.classList.toggle('new', isNew);
+  el.rankChip.classList.remove('up');
+  if (isNew) {
+    void el.rankChip.offsetWidth;
+    el.rankChip.classList.add('up');
+  }
+}
+
+/** Thông báo nhẹ khi mở khóa lần đầu: danh hiệu hiện trong rank-chip, huy hiệu thành tích hiện thành chip (tối đa 2 + "+n"). */
+function renderUnlocks(res: RunResult, rankIsNew: boolean, newSkins: Skin[], extra: string[] = []): void {
+  const items = [...extra, ...newSkins.map((k) => `🎨 Skin mới: ${k.name}`), ...res.newAchievements.map((a) => `${a.icon} ${a.name}`)];
+  // luôn gọn 1 dòng (iPhone SE): 2 chip nếu ngắn, không thì 1 chip + "+n"
+  const MAX = items.length >= 2 && [...items[0]].length + [...items[1]].length <= 34 ? 2 : 1;
+  el.unlocks.hidden = items.length === 0;
+  el.unlocks.replaceChildren(
+    ...items.slice(0, MAX).map((t) => Object.assign(document.createElement('span'), { textContent: t })),
+    ...(items.length > MAX ? [Object.assign(document.createElement('span'), { textContent: `+${items.length - MAX}` })] : []),
+  );
+  if (items.length || rankIsNew) setTimeout(() => sfx.badge(), 450);
+}
+
+let lockTimer = 0;
+function lockRetry(): void {
+  const ms = Math.round((RETRY_LOCK / debug.timeScale) * 1000);
+  btnRetry.style.setProperty('--lock-ms', `${ms}ms`);
+  btnRetry.classList.add('locked');
+  clearTimeout(lockTimer);
+  lockTimer = window.setTimeout(() => {
+    btnRetry.classList.remove('locked');
+    if (!isSheetOpen()) btnRetry.focus({ preventScroll: true });
+  }, ms);
+}
+
+let prevState: GameState = 'ready';
+function onStateChange(s: GameState): void {
+  app.dataset.state = s;
+  // nhạc nền: chỉ khi đang chơi
+  if (s === 'playing' && prevState === 'ready') music.start(0);
+  else if (s !== 'playing') music.stop(s === 'dying' ? 0.35 : 0.15);
+  prevState = s;
+  screenReady.classList.toggle('show', s === 'ready');
+  screenOver.classList.toggle('show', s === 'over');
+  if (s === 'ready') renderReady();
+  if (s === 'over') {
+    lockRetry();
+    btnReplay.disabled = !game.canReplay;
+  }
+  if (s === 'playing') {
+    closeSheets();
+    pwaEl.installBanner.hidden = true;
+    pwaEl.updateBanner.hidden = true; // không bao giờ che gameplay
+  } else if (updateReady && (s === 'over' || s === 'ready')) {
+    pwaEl.updateBanner.hidden = false;
+  }
+}
+
+function onPauseChange(paused: boolean): void {
+  app.dataset.paused = paused ? '1' : '';
+  if (paused) music.stop(0.15);
+  else if (game.state === 'playing') music.resume();
+  btnPause.textContent = paused ? '▶' : '⏸';
+  announce(paused ? 'Đã tạm dừng. Chạm để tiếp tục.' : 'Tiếp tục.');
+  btnPause.setAttribute('aria-pressed', String(paused));
+  btnPause.setAttribute('aria-label', paused ? 'Tiếp tục' : 'Tạm dừng');
+}
+
+function renderReady(): void {
+  renderReadyProg();
+  renderCoins();
+  renderEventChip();
+  el.readyBest.textContent = String(stats.bestScore);
+  const t = topRank(stats);
+  el.readyRank.textContent = `${t.icon} ${t.name}`;
+  renderModeUI();
+}
+
+function renderModeUI(): void {
+  const isDaily = mode === 'daily';
+  app.dataset.mode = mode;
+  app.dataset.practice = practice.on ? '1' : '';
+  pr.chip.hidden = !practice.on;
+  pr.label.textContent = practiceLabel(practice);
+  pr.btn.setAttribute('aria-pressed', String(practice.on));
+  btnMode.setAttribute('aria-pressed', String(isDaily));
+  btnMode.setAttribute('aria-label', isDaily ? 'Về chế độ thường' : 'Thử thách ngày');
+  el.dailyChip.hidden = !isDaily;
+  const vs = mode === 'challenge' && challenge ? challenge : null;
+  vsEl.chip.hidden = !vs;
+  if (vs) {
+    vsEl.name.textContent = vs.name;
+    vsEl.target.textContent = String(vs.target);
+    vsEl.sub.textContent = vs.attempts ? `${vs.won ? '✅ Đã thắng · ' : ''}lượt ${vs.attempts} · best ${vs.best}` : 'Cùng chuỗi ống với bạn ấy';
+  }
+  if (isDaily) {
+    daily = loadDaily();
+    const st = liveStreak(daily);
+    el.dailyDate.textContent = dateLabel(daily.date);
+    el.dailySub.textContent =
+      daily.attempts > 0
+        ? `Best hôm nay ${daily.best} · ${daily.attempts} lượt${st > 0 ? ` · 🔥 ${st} ngày` : ''}`
+        : `Cùng bộ đề với mọi người hôm nay${st > 0 ? ` · 🔥 chuỗi ${st} ngày` : ''}`;
+  }
+}
+
+function setMode(m: GameMode, announce = true): void {
+  mode = m;
+  if (m !== 'normal' && practice.on) setPractice(false, false); // Thử thách ngày / thách đấu luôn chơi thật
+  storage.setJSON(STORAGE_KEYS.MODE, m);
+  const vs = m === 'challenge' ? challenge : null;
+  game.setMode(m, m === 'daily' ? dailySeed() : (vs?.seed ?? 0), vs?.diffBy);
+  game.setTarget(vs ? { score: vs.target, name: vs.name } : null);
+  renderModeUI();
+  if (!announce) return;
+  sfx.unlock();
+  sfx.pop();
+  if (vs) return toast(`⚔️ ${vs.name} thách bạn vượt ${vs.target} điểm — cùng chuỗi ống!`, 2800);
+  toast(m === 'daily' ? `📅 Thử thách ngày ${dateLabel()} — cùng bộ đề cho mọi người` : '🎮 Chế độ thường — ống ngẫu nhiên', 2400);
+}
+
+function onGameOver(record: DeathRecord): void {
+  // Ván debug "gian lận" (nhảy stage / bất tử) không ghi thống kê, trừ khi ?count=1
+  // Ván debug "gian lận" hoặc ván luyện tập (Phase 11) → không tính gì
+  const practiceRun = record.practice === true;
+  const cheated = practiceRun || (debug.enabled && (debug.startScore > 0 || debug.god) && !debug.countRuns);
+  storage.setJSON(STORAGE_KEYS.LAST_DEATH, record);
+  const skinsBefore = new Set(unlockedSkins(stats, daily).map((k) => k.id));
+  const result = recordRun(stats, record, !cheated);
+  stats = result.stats;
+  const runMode = game.mode;
+  const dres = runMode === 'daily' && !cheated ? recordDaily(daily, record.score) : null;
+  const vres = runMode === 'challenge' && !cheated ? recordChallenge(record.score) : null;
+  if (vres) challenge = vres.state;
+  if (dres) {
+    daily = dres.state;
+    const replaced = offerGhost(game.lastTrace);
+    if (replaced && dres.state.attempts > 1) setTimeout(() => toast('👻 Bóng ma mới: ván này thành mốc để đua tiếp!', 2400), 2700);
+  }
+  game.setGhost(settings.ghost ? loadGhost() : null);
+  if (runMode === 'daily') game.setMode('daily', dailySeed()); // qua ngày mới giữa chừng → ván sau dùng đề mới
+  // Phase 8: nhiệm vụ + XP (trước khi so skin → skin mở theo cấp hiện ngay ván này)
+  const mres = cheated ? null : applyRun(record);
+  const gain = cheated ? null : addXp(xpForRun(record) + (mres?.xp ?? 0));
+  // Phase 13: xu
+  const coinGain = cheated
+    ? null
+    : coinsForRun({
+        pipes: record.pipes,
+        pickups: record.pickups,
+        daily: runMode === 'daily' && dres?.state.attempts === 1,
+        challengeWin: !!vres?.firstWin,
+        missions: mres?.completed.map((c) => c.def.tier) ?? [],
+        allMissions: !!mres?.allDoneNow,
+        mult: season?.event.coinMult,
+      });
+  if (coinGain && coinGain.total > 0) {
+    const before = wallet.coins;
+    wallet = earn(wallet, coinGain.total);
+    saveWallet(wallet);
+    const afford = cheapestNewlyAffordable(before, wallet.coins);
+    if (afford) setTimeout(() => toast(`🛒 Đủ xu mua “${afford}” rồi đó!`, 2600), 1700);
+  }
+  const newSkins = cheated ? [] : unlockedSkins(stats, daily).filter((k) => !skinsBefore.has(k.id));
+  last = { record, result, roast: { kind: 'roast', text: '', key: '' }, mode: runMode, daily: dres, vs: vres };
+
+  el.overScore.textContent = String(record.score);
+  const isDaily = runMode === 'daily';
+  el.overBestLabel.textContent = isDaily ? 'BEST HÔM NAY' : 'BEST';
+  el.overBest.textContent = String(isDaily ? daily.best : stats.bestScore);
+  el.newBest.hidden = !(isDaily ? dres?.isNewDailyBest && record.score > 0 : result.isNewBest);
+  el.newBest.textContent = '🏆 KỶ LỤC!';
+  el.newBest.classList.remove('vs');
+  if (runMode === 'challenge' && challenge) {
+    // ô bên phải = điểm của người thách
+    el.overBestLabel.textContent = `⚔️ ${challenge.name.length > 10 ? challenge.name.slice(0, 9) + '…' : challenge.name}`;
+    el.overBest.textContent = String(challenge.target);
+    el.newBest.hidden = !vres?.win;
+    el.newBest.textContent = '⚔️ THẮNG!';
+    el.newBest.classList.add('vs');
+  }
+  // thua thách đấu → nút đổi thành "Phục thù"
+  btnRetry.firstChild!.textContent = vres && !vres.win ? '↻ PHỤC THÙ' : '↻ CHƠI LẠI';
+  el.deathCause.textContent = CAUSE_LABEL[record.cause];
+  el.deathGreed.hidden = !record.greed;
+  el.deathNet.hidden = true;
+  el.deathGreed.textContent = record.greed ? GREED_LABEL[record.greed] : '';
+  const stage = STAGES.find((s) => s.id === record.stage);
+  el.runStats.textContent =
+    (isDaily
+      ? `📅 ${dateLabel(daily.date)} · lượt ${daily.attempts}${liveStreak(daily) > 1 ? ` · 🔥 ${liveStreak(daily)} ngày` : ''}`
+      : vres
+        ? `⚔️ lượt ${vres.state.attempts} · best ${vres.state.best}/${vres.state.target}`
+        : `${stage?.label ?? ''} · ván #${stats.totalRuns}`) +
+    ` · 🎁 ${record.pickups} · combo x${record.maxCombo}` +
+    (practiceRun ? ` · 🐢 luyện tập ${Math.round(practice.speed * 100)}%` : cheated ? ' · (debug: không lưu)' : '');
+  // danh hiệu của ván này vừa mở khóa lần đầu (bỏ qua "Tập Sự" — ai cũng có)
+  const rankIsNew = result.newRanks.some((t) => t.min > 0 && t.id === rankFor(record.score).id);
+  renderRank(record.score, rankIsNew);
+  renderUnlocks(result, rankIsNew, newSkins, [...(vres?.firstWin ? [`⚔️ Thắng ${vres.state.name}!`] : []), ...progressChips(mres, gain)]);
+  renderOverProg(gain, practiceRun ? '🐢 luyện tập: không tính' : 'debug: không tính XP', coinGain?.total ?? 0);
+  if (mres?.completed.length) setTimeout(() => sfx.badge(), 700);
+  if (isDaily ? dres?.isNewDailyBest && record.score > 0 : result.isNewBest) setTimeout(() => haptic('newBest'), 500);
+  // thách đấu: không vào kỷ lục / bảng xếp hạng (link có thể bị sửa tay)
+  if (!cheated) appendRun(record); // Phase 15: nhật ký phân tích (cả thách đấu)
+  if (!cheated && runMode !== 'challenge') recordHistory({ score: record.score, context: record.context, at: record.at }, isDaily ? daily.date : null);
+  if (!cheated && runMode !== 'challenge') maybeSubmit(record, isDaily);
+  if (vres?.firstWin) setTimeout(() => haptic('newBest'), 500);
+  if (dres?.streakUp && dres.state.streak > 1) toast(`🔥 Chuỗi ${dres.state.streak} ngày Thử thách liên tiếp!`, 2600);
+  showRoast();
+  announce(`Thua: ${CAUSE_LABEL[record.cause].replace(/^\S+\s/, '')}. ${record.score} điểm. ${el.roastText.textContent ?? ''}`);
+}
+
+// ───────── Cấp độ & nhiệm vụ (Phase 8) ─────────
+
+const pct = (i: LevelInfo) => `${Math.round((i.into / i.need) * 100)}%`;
+const xpBar = (p: string, cls = '') => `<span class="xpbar"><i class="${cls}" style="--p:${p}"></i></span>`;
+
+function misSummary(): string {
+  const m = loadMissions();
+  const n = doneCount(m);
+  return `<span class="mis${n === 3 ? ' all' : ''}">🎯 ${n}/3</span>`;
+}
+
+function renderReadyProg(): void {
+  const i = currentLevelInfo();
+  misEl.readyProg.innerHTML = `<b class="lv">Lv ${i.level}</b>${xpBar(pct(i))}${misSummary()}`;
+}
+
+/** Chip ở Game Over: lên cấp + nhiệm vụ vừa xong (ưu tiên trước skin / huy hiệu). */
+function progressChips(m: MissionResult | null, g: XpGain | null): string[] {
+  const out: string[] = [];
+  if (g?.levelUps.length) out.push(`⬆️ Lên cấp ${g.after.level}!`);
+  if (m?.allDoneNow) out.push(`🎯 Xong cả 3 nhiệm vụ!`);
+  else for (const c of m?.completed ?? []) out.push(`🎯 Nhiệm vụ ${TIER_LABEL[c.def.tier]} ✓`);
+  return out;
+}
+
+/** Dòng XP ở Game Over: thanh chạy từ mức cũ lên mức mới. Chạm → mở bảng nhiệm vụ. */
+function renderOverProg(g: XpGain | null, why = 'debug: không tính XP', coins = 0): void {
+  const row = misEl.overProg;
+  row.classList.remove('lvup');
+  if (!g) {
+    const i = currentLevelInfo();
+    row.innerHTML = `<b class="lv">Lv ${i.level}</b>${xpBar(pct(i))}<span class="mis">${why}</span>`;
+    return;
+  }
+  const up = g.levelUps.length > 0;
+  const startPct = up ? '0%' : pct(g.before);
+  row.innerHTML = `<b class="lv">Lv ${g.after.level}</b>${xpBar(startPct, 'gain')}<span class="gain-txt">+${g.gained} XP</span>${coins > 0 ? `<span class="coin-txt">+${coins}🪙</span>` : ''}${misSummary()}`;
+  const bar = row.querySelector<HTMLElement>('.xpbar > i')!;
+  requestAnimationFrame(() => requestAnimationFrame(() => bar.style.setProperty('--p', pct(g.after))));
+  if (up) {
+    void row.offsetWidth;
+    row.classList.add('lvup');
+    setTimeout(() => toast(`⬆️ Lên cấp ${g.after.level}!${g.levelUps.map(rewardFor).join("")}`, 2600), 900);
+  }
+}
+
+function rewardFor(level: number): string {
+  const k = SKINS.find((s) => s.unlock !== 'free' && 'level' in s.unlock && s.unlock.level === level);
+  return k ? ` Mở skin “${k.name}”` : '';
+}
+
+const fmtLeft = (ms: number) => {
+  const m = Math.max(1, Math.round(ms / 60000));
+  return m >= 60 ? `${Math.floor(m / 60)} giờ ${m % 60} phút` : `${m} phút`;
+};
+
+function renderMissionsSheet(): void {
+  const i = currentLevelInfo();
+  misEl.lvCard.innerHTML = `<div class="lv-num"><span><small>CẤP</small>${i.level}</span></div>${xpBar(pct(i))}<p>${i.into}/${i.need} XP tới cấp ${i.level + 1}</p>`;
+  const st = loadMissions();
+  misEl.list.replaceChildren(
+    ...slots(st).map((sl, idx) => {
+      const li = document.createElement('li');
+      li.className = sl.done ? 'done' : '';
+      const canReroll = !st.rerolled && !sl.done;
+      li.innerHTML =
+        `<span class="mi">${sl.done ? '✅' : sl.def.icon}</span>` +
+        `<span class="mt"><small>${TIER_LABEL[sl.def.tier].toUpperCase()}</small>${esc(missionText(sl.def))}</span>` +
+        `<span class="mx">+${sl.xp} XP</span>` +
+        `<span class="mp">${xpBar(`${Math.round((sl.prog / sl.def.target) * 100)}%`)}<span>${sl.prog}/${sl.def.target}</span>${canReroll ? `<button class="reroll" type="button" data-reroll="${idx}" aria-label="Đổi nhiệm vụ này">🎲 Đổi</button>` : ''}</span>`;
+      return li;
+    }),
+  );
+  const n = doneCount(st);
+  misEl.foot.textContent =
+    (n === 3 ? `🎉 Xong cả 3 — đã nhận thêm +${ALL_DONE_XP} XP. ` : `Xong cả 3 nhận thêm +${ALL_DONE_XP} XP. `) +
+    (st.rerolled ? 'Đã dùng lượt đổi hôm nay. ' : 'Được đổi 1 nhiệm vụ mỗi ngày. ') +
+    `Bộ mới sau ${fmtLeft(msUntilReset())}.`;
+  const lvSkins = SKINS.filter((k) => k.unlock !== 'free' && 'level' in k.unlock);
+  misEl.rewards.replaceChildren(
+    ...lvSkins.map((k) => {
+      const need = (k.unlock as { level: number }).level;
+      const d = document.createElement('div');
+      d.className = i.level >= need ? '' : 'locked';
+      d.append(skinPreview(k), Object.assign(document.createElement('b'), { textContent: `${i.level >= need ? '✓' : '🔒'} Cấp ${need}` }), Object.assign(document.createElement('span'), { textContent: k.name }));
+      return d;
+    }),
+  );
+}
+
+function openMissions(): void {
+  renderMissionsSheet();
+  openSheet(sheetMissions);
+}
+
+function onReroll(e: Event): void {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-reroll]');
+  if (!b) return;
+  if (!rerollMission(Number(b.dataset.reroll))) return toast('🎲 Hôm nay đã đổi rồi');
+  sfx.unlock();
+  sfx.pop();
+  renderMissionsSheet();
+  renderReadyProg();
+  toast('🎲 Đã đổi nhiệm vụ');
+}
+
+// ───────── Bảng xếp hạng ─────────
+
+/** Kết quả gửi điểm: chip nhỏ cạnh "nguyên nhân thua" (không thêm dòng → vẫn vừa iPhone SE). */
+function showNetChip(text: string, title: string): void {
+  el.deathNet.textContent = text;
+  el.deathNet.title = title;
+  el.deathNet.hidden = false;
+}
+
+/** Gửi điểm khi ván này bằng/vượt best trên máy của bảng tương ứng (mỗi bảng giữ điểm cao nhất). */
+function maybeSubmit(record: DeathRecord, isDaily: boolean): void {
+  if (!leaderboardEnabled() || record.score <= 0) return;
+  const board = isDaily ? `daily:${daily.date}` : 'all';
+  const localBest = isDaily ? daily.best : stats.bestScore;
+  if (record.score < localBest || alreadyConfirmed(board, record.score)) return;
+  const body = {
+    player: profile.id,
+    name: profile.name,
+    score: record.score,
+    pipes: record.pipes,
+    durationMs: record.durationMs,
+    board,
+    skin: equippedSkin(stats, daily).id,
+    v: __APP_VERSION__,
+  };
+  void submitNow(body).then((r) => {
+    if (last?.record !== record || game.state !== 'over') return;
+    if ('queued' in r) showNetChip('📡 Chờ mạng', 'Mất kết nối — điểm sẽ tự gửi khi có mạng');
+    else if ('rejected' in r) showNetChip('🌐 Không gửi được', r.rejected);
+    else showNetChip(`🌐 Hạng ${r.rank}/${r.total}`, `Hạng ${r.rank}/${r.total} trên bảng ${isDaily ? 'Thử thách hôm nay' : 'Mọi lúc'}`);
+  });
+}
+
+type LbTab = 'daily' | 'all' | 'mine';
+let lbTab: LbTab = 'daily';
+let lbReq = 0;
+
+function openLeaderboard(): void {
+  lbTab = leaderboardEnabled() ? (mode === 'daily' ? 'daily' : 'all') : 'mine';
+  lbEl.name.value = profile.name;
+  openSheet(sheetLb);
+  void renderLb();
+}
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+function lbState(icon: string, text: string, retry = false): void {
+  lbEl.body.innerHTML = `<div class="lb-state"><span class="big">${icon}</span><p>${text}</p>${retry ? '<button class="secondary-btn" type="button" data-retry>↻ Thử lại</button>' : ''}</div>`;
+}
+
+function lbRow(rank: number | string, skin: string, name: string, score: number, me: boolean, sub = ''): HTMLLIElement {
+  const li = document.createElement('li');
+  if (me) li.className = 'me';
+  li.innerHTML = `<span class="rk">${rank}</span><span class="sk"></span><span class="nm">${esc(name)}${me ? ' (bạn)' : ''}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="sc">${score}</span>`;
+  const cv = skinPreview(skinById(skin));
+  li.querySelector('.sk')!.replaceWith(cv);
+  return li;
+}
+
+async function renderLb(): Promise<void> {
+  const online = leaderboardEnabled();
+  lbEl.tabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+    b.hidden = !online && b.dataset.tab !== 'mine';
+    b.setAttribute('aria-selected', String(b.dataset.tab === lbTab));
+    b.setAttribute('aria-checked', String(b.dataset.tab === lbTab));
+  });
+  lbEl.tabs.hidden = !online;
+  lbEl.form.hidden = !online;
+  const pending = pendingCount();
+  lbEl.note.textContent = !online
+    ? 'Bảng xếp hạng online chưa được bật — đây là kỷ lục trên máy của bạn.'
+    : pending
+      ? `⏳ ${pending} điểm đang chờ gửi (khi có mạng)`
+      : lbTab === 'mine'
+        ? 'Lưu trên máy này · không cần mạng'
+        : lbTab === 'daily'
+        ? `Thử thách ngày ${dateLabel()} · mọi người cùng bộ đề`
+        : 'Chỉ tính điểm cao nhất của mỗi người';
+
+  if (lbTab === 'mine') return renderLbMine();
+
+  const req = ++lbReq;
+  lbEl.body.innerHTML = '<div class="lb-state"><span class="spin"></span><p>Đang tải…</p></div>';
+  const board = lbTab === 'daily' ? `daily:${dateKey()}` : 'all';
+  let r: BoardResponse;
+  try {
+    r = await api.board(board, profile.id);
+  } catch (e) {
+    if (req !== lbReq) return;
+    const offline = e instanceof ApiError && e.status === 0;
+    return lbState(offline ? '📡' : '⚠️', offline ? 'Không kết nối được bảng xếp hạng. Kiểm tra mạng rồi thử lại.' : esc((e as Error).message), true);
+  }
+  if (req !== lbReq) return;
+  if (!r.top.length) return lbState('🐣', lbTab === 'daily' ? 'Hôm nay chưa ai ghi điểm — vào chơi và đứng hạng 1 đi!' : 'Chưa có ai trên bảng. Bạn sẽ là người đầu tiên!');
+  const ul = document.createElement('ul');
+  ul.className = 'lb-list';
+  for (const e of r.top) ul.append(lbRow(e.rank, e.skin, e.name, e.score, e.me));
+  if (r.me && !r.top.some((e) => e.me)) {
+    ul.append(Object.assign(document.createElement('li'), { className: 'gap', textContent: '⋯' }));
+    ul.append(lbRow(r.me.rank, equippedSkin(stats, daily).id, profile.name, r.me.score, true));
+  }
+  lbEl.body.replaceChildren(ul);
+  if (!r.me) lbEl.note.textContent = `${r.total} người chơi · bạn chưa có điểm trên bảng này`;
+  else lbEl.note.textContent = `Bạn hạng ${r.me.rank}/${r.total}`;
+}
+
+function renderLbMine(): void {
+  const h = loadHistory();
+  const frag = document.createDocumentFragment();
+  const skin = equippedSkin(stats, daily).id;
+  const fmt = (t: number) => dateLabel(dateKey(new Date(t)));
+  const h4 = (t: string) => Object.assign(document.createElement('h4'), { textContent: t });
+  frag.append(h4('🏅 Top 10 ván thường'));
+  if (h.top.length) {
+    const ul = document.createElement('ul');
+    ul.className = 'lb-list';
+    h.top.forEach((e, i) => ul.append(lbRow(i + 1, skin, CONTEXT_LABEL[e.context], e.score, false, fmt(e.at))));
+    frag.append(ul);
+  } else frag.append(Object.assign(document.createElement('p'), { className: 'set-note', textContent: 'Chưa có ván nào có điểm.' }));
+  const days = Object.entries(h.daily).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
+  frag.append(h4('📅 Thử thách 7 ngày gần nhất'));
+  if (days.length) {
+    const ul = document.createElement('ul');
+    ul.className = 'lb-list';
+    for (const [d, sc] of days) ul.append(lbRow('📅', skin, d === dateKey() ? `Hôm nay (${dateLabel(d)})` : `Ngày ${dateLabel(d)}`, sc, false));
+    frag.append(ul);
+  } else frag.append(Object.assign(document.createElement('p'), { className: 'set-note', textContent: 'Chưa chơi Thử thách ngày nào.' }));
+  lbEl.body.replaceChildren(frag);
+}
+
+async function onRename(e: Event): Promise<void> {
+  e.preventDefault();
+  const n = cleanName(lbEl.name.value);
+  if (!n) return toast('✏️ Tên dài 2–16 ký tự (chữ, số, khoảng trắng, _ . - #)');
+  lbEl.name.blur();
+  if (n === profile.name) return;
+  try {
+    await api.rename(profile.id, n);
+  } catch (err) {
+    if (!(err instanceof ApiError) || !err.retryable) return toast(`⚠️ ${(err as Error).message}`);
+    // offline: tên mới sẽ đi kèm lần gửi điểm sau
+  }
+  profile = { ...profile, name: n };
+  saveProfile(profile);
+  lbEl.name.value = n;
+  toast(`✅ Tên mới: ${n}`);
+  if (lbTab !== 'mine') void renderLb();
+}
+
+// ───────── Share ─────────
+
+function shareData(): ShareResult | null {
+  if (!last) return null;
+  const r = last.record;
+  const stage = STAGES.find((s) => s.id === r.stage) ?? STAGES[0];
+  return {
+    score: r.score,
+    best: last.mode === 'daily' ? daily.best : stats.bestScore,
+    isNewBest: last.mode === 'daily' ? !!last.daily?.isNewDailyBest : last.result.isNewBest,
+    rank: rankFor(r.score),
+    deathLabel: CAUSE_LABEL[r.cause],
+    greedLabel: r.greed ? GREED_LABEL[r.greed] : null,
+    line: last.roast.text,
+    lineKind: last.roast.kind,
+    maxCombo: r.maxCombo,
+    stageColors: stage.sky,
+    hills: stage.hills,
+    dailyLabel: last.mode === 'daily' ? `Thử thách ngày ${dateLabel(daily.date)}` : null,
+    skin: equippedSkin(stats, daily),
+    challengeUrl:
+      r.seed !== undefined
+        ? encodeChallenge({ seed: r.seed, diffBy: r.diffBy ?? 'score', score: r.score, skin: equippedSkin(stats, daily).id, name: profile.name })
+        : null,
+    vs: last.vs && challenge ? { name: challenge.name, target: challenge.target, win: last.vs.state.won } : null,
+  };
+}
+
+async function onShare(): Promise<void> {
+  const d = shareData();
+  if (!d) return;
+  sfx.unlock();
+  const out = await shareText(d, debug.shareFallback);
+  if (out === 'shared') toast('✅ Đã mở chia sẻ — khoe đi!');
+  else if (out === 'copied') {
+    sfx.pop();
+    toast('📋 Đã copy kết quả! Dán vào Zalo / Messenger nhé', 2800);
+  } else if (out === 'manual') {
+    await openCard(true);
+    toast('⚠️ Không copy tự động được — copy tay bên dưới', 3200);
+  }
+}
+
+let cardFile: File | null = null;
+let cardUrl = '';
+
+async function openCard(manual = false): Promise<void> {
+  const d = shareData();
+  if (!d) return;
+  btnCard.disabled = true;
+  try {
+    const blob = await canvasToBlob(renderResultCard(d));
+    if (cardUrl) URL.revokeObjectURL(cardUrl);
+    cardUrl = blob ? URL.createObjectURL(blob) : '';
+    cardFile = blob ? new File([blob], SHARE.CARD_FILENAME, { type: 'image/png' }) : null;
+    el.cardImg.src = cardUrl;
+    btnCardShare.hidden = !cardFile || debug.shareFallback || !canShareFile(cardFile);
+    btnCardDl.disabled = !blob;
+    el.manualCopy.hidden = !manual;
+    el.manualCopy.open = manual;
+    el.manualText.value = buildShareText(d, true);
+    openSheet(sheetCard);
+  } finally {
+    btnCard.disabled = false;
+  }
+}
+
+async function onCardShare(): Promise<void> {
+  const d = shareData();
+  if (!cardFile || !d) return;
+  const out = await shareFile(cardFile, d);
+  if (out === 'shared') toast('✅ Đã gửi thẻ ảnh!');
+  else if (out === 'manual') toast('⚠️ Không gửi được — thử "Tải PNG" hoặc nhấn giữ ảnh');
+}
+
+function onCardDownload(): void {
+  if (!cardFile) return;
+  downloadBlob(cardFile, SHARE.CARD_FILENAME);
+  toast('⬇️ Đang tải ảnh… (WebView: nhấn giữ ảnh để lưu)', 2600);
+}
+
+// ───────── Phase 13: ví xu & cửa hàng ─────────
+
+let wallet: WalletState = loadWallet();
+type ShopTab = 'trail' | 'skin' | 'event';
+let shopTab: ShopTab = 'trail';
+// Phase 14: sự kiện mùa (debug: ?event=xmas | tet | none)
+if (debug.enabled) {
+  const ev = new URLSearchParams(location.search).get('event');
+  if (ev) setEventOverride(ev);
+}
+let season: ActiveEvent | null = activeEvent();
+/** đã khởi tạo xong game (tránh gọi game trước khi tạo) */
+let booted = false;
+const EVENT_SEEN_KEY = 'flapRoast.eventSeen';
+const itemEvent = (k: Skin): string | undefined => (k.unlock !== 'free' && 'shop' in k.unlock ? k.unlock.event : undefined);
+
+/** Chip ở màn chờ + tab Sự kiện trong cửa hàng; qua nửa đêm thì cập nhật */
+function renderEventChip(): void {
+  const now = activeEvent();
+  if ((now?.event.id ?? null) !== (season?.event.id ?? null)) {
+    season = now;
+    if (booted) applySeason();
+  } else season = now;
+  evEl.chip.hidden = !season;
+  evEl.tab.hidden = !season;
+  if (!season) return;
+  const e = season.event;
+  evEl.chip.dataset.ev = e.id;
+  evEl.icon.textContent = e.icon;
+  evEl.name.textContent = e.name;
+  evEl.sub.textContent = `xu ×${e.coinMult} · đồ giới hạn 🎁 · còn ${season.daysLeft} ngày`;
+  evEl.chip.setAttribute('aria-label', `Sự kiện ${e.name}: xu nhân ${e.coinMult}, còn ${season.daysLeft} ngày. Mở đồ giới hạn`);
+}
+
+function applySeason(): void {
+  game.setSeason(season?.event ?? null, game.screen.isReduced);
+}
+
+function greetSeason(): void {
+  if (!season) return;
+  const tag = `${season.event.id}:${season.endsAt.getFullYear()}`;
+  if (storage.getJSON<string>(EVENT_SEEN_KEY) === tag) return;
+  storage.setJSON(EVENT_SEEN_KEY, tag);
+  setTimeout(() => toast(`${season!.event.icon} ${season!.event.name} bắt đầu! Xu ×${season!.event.coinMult} + đồ giới hạn trong 🛒`, 3400), 900);
+}
+let armed: { id: string; t: number } | null = null;
+const shopSkins = () => SKINS.filter((k) => k.unlock !== 'free' && 'shop' in k.unlock);
+const shopEventId = (it: { event?: string }) => it.event;
+const priceOfSkin = (k: Skin) => (k.unlock !== 'free' && 'shop' in k.unlock ? k.unlock.shop : 0);
+const fmtCoins = (n: number) => n.toLocaleString('vi-VN');
+
+function renderCoins(bump = false): void {
+  shopEl.count.textContent = wallet.coins >= 100_000 ? new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(wallet.coins) : fmtCoins(wallet.coins);
+  shopEl.pill.setAttribute('aria-label', `Cửa hàng — có ${wallet.coins} xu`);
+  shopEl.bal.textContent = `🪙 ${fmtCoins(wallet.coins)}`;
+  if (bump) {
+    shopEl.pill.classList.remove('bump');
+    void shopEl.pill.offsetWidth;
+    shopEl.pill.classList.add('bump');
+  }
+}
+
+/** Món rẻ nhất chưa có mà ván này vừa đủ tiền mua */
+function cheapestNewlyAffordable(before: number, after: number): string | null {
+  const items: { name: string; price: number; id: string }[] = [
+    ...TRAILS.filter((t) => t.price > 0).map((t) => ({ name: t.name, price: t.price, id: itemId('trail', t.id) })),
+    ...shopSkins().map((k) => ({ name: k.name, price: priceOfSkin(k), id: itemId('skin', k.id) })),
+  ];
+  const open = (id: string) => {
+    const [kind, key] = id.split(':');
+    return eventOpen(kind === 'trail' ? TRAILS.find((t) => t.id === key)?.event : itemEvent(SKINS.find((k) => k.id === key)!));
+  };
+  const hit = items.filter((i) => !owns(wallet, i.id) && open(i.id) && i.price > before && i.price <= after).sort((a, b) => a.price - b.price)[0];
+  return hit?.name ?? null;
+}
+
+/** Ô xem trước: chim + vệt bay uốn lượn */
+function shopPreview(skin: Skin, trail: TrailDef): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = 160;
+  cv.height = 100;
+  const c = cv.getContext('2d')!;
+  const s = 1.25;
+  c.scale(s, s);
+  const bx = 98;
+  const by = 40;
+  const n = BIRD.TRAIL_LEN * 2;
+  const pts = Array.from({ length: n }, (_, i) => ({ x: bx - i * 4.2, y: by + Math.sin(i * 0.32) * 9 - i * 0.3 }));
+  drawTrail(c, trail.style, pts, skin.palette.trail, 1, 0, BIRD.RADIUS, 0.4);
+  const b = new Bird();
+  b.skin = skin;
+  b.x = bx;
+  b.y = by;
+  b.rot = -0.2;
+  b.render(c, false);
+  return cv;
+}
+
+function openShop(tab: ShopTab = shopTab): void {
+  shopTab = tab === 'event' && !season ? 'trail' : tab;
+  armed = null;
+  renderShop();
+  openSheet(sheetShop);
+}
+
+function renderShop(): void {
+  renderCoins();
+  for (const b of shopEl.tabs.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-checked', String(b.dataset.tab === shopTab));
+  const skin = equippedSkin(stats, daily);
+  const trail = currentTrail(wallet);
+  if (shopTab === 'event' && !season) shopTab = 'trail';
+  const trailItem = (t: TrailDef) => ({
+    id: itemId('trail', t.id),
+    name: t.name,
+    price: t.price,
+    event: shopEventId(t),
+    owned: ownsTrail(wallet, t.id),
+    using: t.id === trail.id,
+    preview: () => shopPreview(skin, t),
+    use: () => {
+      wallet = equipTrail(wallet, t.id);
+      saveWallet(wallet);
+      game.setTrail(t.style);
+    },
+  });
+  const skinItem = (k: Skin) => ({
+    id: itemId('skin', k.id),
+    name: k.name,
+    price: priceOfSkin(k),
+    event: itemEvent(k),
+    owned: owns(wallet, itemId('skin', k.id)),
+    using: k.id === skin.id,
+    preview: () => shopPreview(k, trail),
+    use: () => {
+      equipSkin(k.id);
+      game.setSkin(k);
+    },
+  });
+  const evId = season?.event.id;
+  // đồ sự kiện: tab riêng khi đang diễn ra; hết sự kiện thì chỉ hiện nếu đã mua
+  const items =
+    shopTab === 'event'
+      ? [...TRAILS.filter((t) => t.event === evId).map(trailItem), ...shopSkins().filter((k) => itemEvent(k) === evId).map(skinItem)]
+      : shopTab === 'trail'
+        ? TRAILS.filter((t) => !t.event || ownsTrail(wallet, t.id)).map(trailItem)
+        : shopSkins()
+            .filter((k) => !itemEvent(k) || owns(wallet, itemId('skin', k.id)))
+            .map(skinItem);
+  shopEl.grid.replaceChildren(
+    ...items.map((it) => {
+      const card = document.createElement('div');
+      card.className = 'shop-item' + (it.using ? ' on' : '');
+      if (it.event && !it.owned && season) {
+        const tag = document.createElement('span');
+        tag.className = 'limited';
+        tag.textContent = `⏳ còn ${season.daysLeft} ngày`;
+        card.append(tag);
+      }
+      const name = document.createElement('b');
+      name.textContent = it.name;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isArmed = armed?.id === it.id && performance.now() - armed.t < 3000;
+      if (it.using) {
+        btn.textContent = '✓ Đang dùng';
+        btn.disabled = true;
+      } else if (it.owned) {
+        btn.textContent = 'Dùng';
+        btn.setAttribute('aria-label', `Dùng ${it.name}`);
+      } else if (isArmed) {
+        btn.textContent = `Mua? −${fmtCoins(it.price)}🪙`;
+        btn.className = 'armed';
+        btn.setAttribute('aria-label', `Chạm lần nữa để mua ${it.name} giá ${it.price} xu`);
+      } else {
+        const poor = wallet.coins < it.price;
+        btn.textContent = `🪙 ${fmtCoins(it.price)}`;
+        btn.className = poor ? 'poor' : 'buy';
+        btn.setAttribute('aria-label', `${it.name}: ${it.price} xu${poor ? `, còn thiếu ${it.price - wallet.coins}` : ''}`);
+      }
+      btn.addEventListener('click', () => {
+        sfx.unlock();
+        if (it.owned) {
+          it.use();
+          sfx.pop();
+          renderShop();
+          if (!sheetBadges.hidden) renderSkins();
+          return;
+        }
+        if (!eventOpen(it.event)) {
+          toast('⏳ Sự kiện đã kết thúc — món này hẹn mùa sau!');
+          return;
+        }
+        if (wallet.coins < it.price) {
+          toast(`Thiếu ${fmtCoins(it.price - wallet.coins)} xu — bay thêm vài ván nữa!`);
+          return;
+        }
+        if (!isArmed) {
+          armed = { id: it.id, t: performance.now() };
+          sfx.pop();
+          renderShop();
+          // hết 3 giây không xác nhận → nút trở về giá (lần chạm sau phải xác nhận lại)
+          const id = it.id;
+          setTimeout(() => {
+            if (armed?.id === id && !sheetShop.hidden) {
+              armed = null;
+              renderShop();
+            }
+          }, 3050);
+          shopEl.grid.querySelector<HTMLButtonElement>('button.armed')?.focus({ preventScroll: true });
+          return;
+        }
+        const r = buy(wallet, it.id, it.price);
+        armed = null;
+        if (!r.ok) {
+          toast(r.reason === 'poor' ? 'Không đủ xu' : 'Không mua được');
+          renderShop();
+          return;
+        }
+        wallet = r.state;
+        saveWallet(wallet);
+        it.use();
+        sfx.coin(0);
+        haptic('newBest');
+        toast(`🛍️ Đã mua “${it.name}” — đang dùng luôn!`, 2400);
+        announce(`Đã mua ${it.name}. Còn ${wallet.coins} xu.`);
+        renderShop();
+        renderCoins(true);
+      });
+      card.append(it.preview(), name, btn);
+      return card;
+    }),
+  );
+}
+
+evEl.chip.addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openShop('event');
+});
+shopEl.pill.addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openShop();
+});
+shopEl.tabs.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tab]');
+  if (!b) return;
+  shopTab = b.dataset.tab === 'skin' ? 'skin' : b.dataset.tab === 'event' ? 'event' : 'trail';
+  armed = null;
+  renderShop();
+});
+
+// ───────── Phase 15: phân tích lối chơi ─────────
+
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag: string, attrs: Record<string, string | number>): SVGElement => {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+};
+const fmtDur = (ms: number) => {
+  const m = Math.round(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)}g ${m % 60}p` : m >= 1 ? `${m} phút` : `${Math.round(ms / 1000)} giây`;
+};
+const fmtWhen = (t: number) => {
+  const d = new Date(t);
+  return `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+function openAnalysis(): void {
+  renderAnalysis();
+  openSheet(sheetAnalysis);
+}
+
+function renderAnalysis(): void {
+  const log = loadRunLog();
+  const a = analyze(log);
+  if (a.runs < INSIGHTS.MIN_RUNS) {
+    const p = h('p', 'an-empty');
+    p.textContent = a.runs === 0
+      ? '📭 Chưa có dữ liệu. Phân tích bắt đầu ghi từ bản này — chơi vài ván (không tính ván luyện tập) rồi quay lại nhé!'
+      : `📈 Đã ghi ${a.runs} ván. Chơi thêm ${INSIGHTS.MIN_RUNS - a.runs} ván nữa để mở phân tích.`;
+    anBody.replaceChildren(p);
+    return;
+  }
+  const parts: HTMLElement[] = [];
+
+  // KPI
+  const kpis = h('div', 'an-kpis');
+  const tile = (label: string, value: string, note = '') => {
+    const d = h('div');
+    d.append(h('small', '', label), h('b', '', value));
+    if (note) d.append(h('em', '', note));
+    return d;
+  };
+  const W = INSIGHTS.WINDOW;
+  const delta = a.avgPrev === null ? 'chưa đủ để so sánh' : a.trend === 'up' ? `▲ cao hơn ${W} ván trước` : a.trend === 'down' ? `▼ thấp hơn ${W} ván trước` : '≈ ngang trước đó';
+  kpis.append(
+    tile('Ván đã ghi', String(a.runs)),
+    tile(`TB ${Math.min(W, a.runs)} ván gần nhất`, a.avgRecent.toFixed(1), delta),
+    tile('Trung vị · Best', `${a.median} · ${a.best}`),
+    tile('Tổng thời gian bay', fmtDur(a.totalMs)),
+  );
+  parts.push(kpis);
+
+  // Lời khuyên
+  if (a.tips.length) {
+    const sec = h('section', 'an-sec');
+    sec.append(h('h4', '', '💡 Gợi ý cho bạn'));
+    const list = h('div', 'an-tips');
+    for (const t of a.tips) {
+      const card = h('div', 'an-tipcard');
+      card.append(h('span', '', t.icon), h('b', '', t.title), h('p', '', t.text));
+      if (t.action) {
+        const act = t.action;
+        const b = h('button', '', act.kind === 'daily' ? '📅 Chơi Thử thách ngày' : `🐢 Luyện stage ${act.stage + 1} · ${Math.round(act.speed * 100)}%`);
+        b.type = 'button';
+        b.addEventListener('click', () => runTipAction(act));
+        card.append(b);
+      }
+      list.append(card);
+    }
+    sec.append(list);
+    parts.push(sec);
+  }
+
+  // Biểu đồ điểm
+  const sec = h('section', 'an-sec');
+  const head = h('h4', '', '📈 Điểm các ván gần đây ');
+  head.append(h('small', '', `(${a.recent.length} ván)`));
+  sec.append(head, scoreChart(a.recent, a.best));
+  parts.push(sec);
+
+  // Nguyên nhân thua
+  const sc = h('section', 'an-sec');
+  sc.append(h('h4', '', '💀 Thua vì đâu'));
+  sc.append(barList(a.causes.map((c) => ({ label: CONTEXT_LABEL[c.key], n: c.n, pct: c.pct }))));
+  parts.push(sc);
+
+  // Stage dừng lại
+  const ss = h('section', 'an-sec');
+  ss.append(h('h4', '', '🚩 Hay dừng ở stage'));
+  ss.append(barList(a.stages.map((s) => ({ label: `${s.key + 1}. ${STAGES[s.key].label}`, n: s.n, pct: s.pct }))));
+  parts.push(ss);
+
+  // bảng (cho trình đọc màn hình / ai thích số)
+  const det = h('details', 'an-table');
+  det.append(h('summary', '', '📋 Xem 10 ván gần nhất dạng bảng'));
+  const tb = h('table');
+  const thead = h('tr');
+  for (const t of ['Lúc', 'Điểm', 'Thua vì', 'Stage']) thead.append(h('th', '', t));
+  tb.append(thead);
+  for (const r of log.slice(-10).reverse()) {
+    const tr = h('tr');
+    tr.append(h('td', '', fmtWhen(r.at)), h('td', '', String(r.s)), h('td', '', CONTEXT_LABEL[r.c]), h('td', '', String(stageIndexOf(r.st) + 1)));
+    tb.append(tr);
+  }
+  det.append(tb);
+  parts.push(det);
+
+  anBody.replaceChildren(...parts);
+}
+
+function barList(rows: { label: string; n: number; pct: number }[]): HTMLElement {
+  const box = h('div', 'an-bars');
+  const max = Math.max(...rows.map((r) => r.n), 1);
+  rows.forEach((r, i) => {
+    const row = h('div', 'an-row' + (i === 0 && r.n > 0 && rows.length > 1 && r.n === max ? ' top' : ''));
+    const track = h('span', 'an-track');
+    const fill = h('i');
+    fill.style.width = `${(r.n / max) * 100}%`;
+    if (!r.n) fill.style.minWidth = '0';
+    track.append(fill);
+    row.append(h('span', '', r.label), track, h('b', '', `${Math.round(r.pct * 100)}% · ${r.n}`));
+    row.setAttribute('aria-label', `${r.label}: ${r.n} ván, ${Math.round(r.pct * 100)} phần trăm`);
+    box.append(row);
+  });
+  return box;
+}
+
+/** Cột điểm từng ván (cũ → mới), vạch Best nét đứt, chạm/di chuột để xem chi tiết. */
+function scoreChart(runs: { s: number; at: number; c: keyof typeof CONTEXT_LABEL; st: string }[], best: number): HTMLElement {
+  const wrap = h('div', 'an-chart');
+  const Wd = 320;
+  const Ht = 120;
+  const top = 14;
+  const max = Math.max(best, 5);
+  const n = Math.max(runs.length, 1);
+  const slot = Wd / n;
+  const bw = Math.max(2, slot - 2); // khe 2px giữa các cột
+  const y = (v: number) => top + (Ht - top) * (1 - v / max);
+  const svg = svgEl('svg', { viewBox: `0 0 ${Wd} ${Ht + 2}`, role: 'img', 'aria-label': `Điểm ${runs.length} ván gần đây, cao nhất ${best}` });
+  svg.append(svgEl('line', { class: 'grid', x1: 0, x2: Wd, y1: y(max / 2), y2: y(max / 2) }));
+  svg.append(svgEl('line', { class: 'grid', x1: 0, x2: Wd, y1: Ht, y2: Ht }));
+  const half = svgEl('text', { x: 0, y: y(max / 2) - 3 });
+  half.textContent = String(Math.round(max / 2));
+  svg.append(half);
+  const tip = h('div', 'an-tip');
+  tip.hidden = true;
+  const bars: SVGElement[] = [];
+  runs.forEach((r, i) => {
+    const x = i * slot + (slot - bw) / 2;
+    const hgt = Math.max(1.5, Ht - y(r.s));
+    const rad = Math.min(4, bw / 2, hgt);
+    // cột bo 4px ở đầu, đáy vuông bám trục
+    const d = `M${x},${Ht} V${Ht - hgt + rad} Q${x},${Ht - hgt} ${x + rad},${Ht - hgt} H${x + bw - rad} Q${x + bw},${Ht - hgt} ${x + bw},${Ht - hgt + rad} V${Ht} Z`;
+    const bar = svgEl('path', { class: 'bar', d });
+    bars.push(bar);
+    svg.append(bar);
+  });
+  // vạch best
+  svg.append(svgEl('line', { class: 'best', x1: 0, x2: Wd, y1: y(best), y2: y(best) }));
+  const bt = svgEl('text', { class: 'best-t', x: Wd, y: y(best) - 4, 'text-anchor': 'end' });
+  bt.textContent = `Best ${best}`;
+  svg.append(bt);
+  // vùng chạm cao hết cỡ, rộng cả ô
+  const show = (i: number) => {
+    const r = runs[i];
+    bars.forEach((b, k) => b.classList.toggle('on', k === i));
+    tip.textContent = `${fmtWhen(r.at)} · ${r.s} điểm · ${CONTEXT_LABEL[r.c]}`;
+    tip.hidden = false;
+    const px = ((i + 0.5) * slot) / Wd;
+    const rect = svg.getBoundingClientRect();
+    const wr = wrap.getBoundingClientRect();
+    const half = Math.min(tip.offsetWidth, wr.width) / 2;
+    const cx = px * rect.width + (rect.left - wr.left);
+    tip.style.left = `${Math.min(Math.max(cx, half), wr.width - half)}px`;
+    tip.style.top = `${(y(r.s) / (Ht + 2)) * rect.height + (rect.top - wrap.getBoundingClientRect().top)}px`;
+  };
+  const hide = () => {
+    tip.hidden = true;
+    bars.forEach((b) => b.classList.remove('on'));
+  };
+  runs.forEach((_, i) => {
+    const hit = svgEl('rect', { class: 'hit', x: i * slot, y: 0, width: slot, height: Ht });
+    hit.addEventListener('pointerenter', () => show(i));
+    hit.addEventListener('pointerdown', () => show(i));
+    svg.append(hit);
+  });
+  svg.addEventListener('pointerleave', hide);
+  const axis = h('div', 'an-axis');
+  axis.append(h('span', '', '← cũ hơn'), h('span', '', 'mới nhất →'));
+  wrap.append(svg, axis, tip);
+  return wrap;
+}
+
+function runTipAction(a: TipAction): void {
+  closeSheets(false);
+  if (a.kind === 'daily') {
+    if (game.state === 'ready' || game.state === 'over') setMode('daily');
+    if (game.state === 'over') game.reset();
+    return;
+  }
+  practice = { on: true, speed: a.speed, stage: a.stage };
+  setPractice(true);
+  if (game.state === 'over') game.reset();
+}
+
+btnAnalysis.addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openAnalysis();
+});
+
+// ───────── Phase 12: replay pha thua + clip ─────────
+
+const CLIP_MIME = clipMime();
+let clipRec: ClipRecording | null = null;
+let clipFile: File | null = null;
+let clipUrl = '';
+let clipTimer = 0;
+if (!CLIP_MIME) btnClip.hidden = true;
+replayBar.classList.toggle('solo', !CLIP_MIME);
+
+function openReplay(): void {
+  if (!game.canReplay) return;
+  sfx.unlock();
+  sfx.pop();
+  game.startReplay();
+}
+
+function onReplay(on: boolean, finished: boolean): void {
+  app.dataset.replay = on ? '1' : '';
+  replayBar.hidden = !on;
+  if (on) {
+    announce(clipRec ? 'Đang quay clip pha thua.' : 'Đang xem lại pha thua, quay chậm. Chạm để đóng.');
+    if (!clipRec) btnReplayClose.focus({ preventScroll: true }); // Space / Enter = đóng (không vô tình quay clip)
+    return;
+  }
+  if (clipRec) void endClip(finished);
+  resetClipBtn();
+  if (game.state === 'over' && !isSheetOpen()) btnReplay.focus({ preventScroll: true });
+}
+
+function resetClipBtn(): void {
+  clearInterval(clipTimer);
+  btnClip.disabled = false;
+  btnClip.removeAttribute('aria-busy');
+  btnClip.textContent = '🎬 Lưu clip';
+  btnReplayClose.textContent = '✕ Đóng';
+}
+
+function clipCaption(): (c: CanvasRenderingContext2D) => void {
+  const rec = last?.record;
+  const cap = {
+    score: rec?.score ?? game.score,
+    cause: rec ? CAUSE_LABEL[rec.cause] : '',
+    line: el.roastText.textContent ?? '',
+    footer: `Chơi thử: ${displayUrl()}`,
+  };
+  return (c) => drawClipCaption(c, cap, FONT, GROUND_Y, WORLD.W, WORLD.H);
+}
+
+function startClipRecording(): void {
+  if (!CLIP_MIME || clipRec) return;
+  const cv = document.createElement('canvas');
+  cv.width = CLIP.W;
+  cv.height = CLIP.H;
+  const cx = cv.getContext('2d', { alpha: false });
+  if (!cx) return;
+  // vẽ khung đầu trước khi bắt đầu ghi (tránh khung đen)
+  cx.fillStyle = '#000';
+  cx.fillRect(0, 0, CLIP.W, CLIP.H);
+  const rec = startClip(cv, CLIP_MIME);
+  if (!rec) {
+    toast('⚠️ Máy này không quay được clip');
+    return;
+  }
+  game.stopReplay(); // phát lại từ đầu (onReplay(false) chạy khi clipRec còn null → không huỷ gì)
+  clipRec = rec;
+  if (!game.startReplay({ ctx: cx, scale: CLIP.W / WORLD.W, overlay: clipCaption() })) {
+    rec.cancel();
+    clipRec = null;
+    return;
+  }
+  btnClip.disabled = true;
+  btnClip.setAttribute('aria-busy', 'true');
+  btnReplayClose.textContent = '✕ Huỷ';
+  const tick = () => (btnClip.textContent = `⏺ Đang quay… ${Math.round(game.replayProgress * 100)}%`);
+  tick();
+  clipTimer = window.setInterval(tick, 200);
+}
+
+async function endClip(finished: boolean): Promise<void> {
+  const rec = clipRec;
+  clipRec = null;
+  if (!rec) return;
+  if (!finished) {
+    rec.cancel();
+    toast('Đã huỷ quay clip');
+    return;
+  }
+  const blob = await rec.stop();
+  if (!blob || !CLIP_MIME) {
+    toast('⚠️ Quay clip không thành công');
+    return;
+  }
+  const ext = clipExt(CLIP_MIME);
+  clipFile = new File([blob], `flap-roast-replay.${ext}`, { type: blob.type });
+  if (clipUrl) URL.revokeObjectURL(clipUrl);
+  clipUrl = URL.createObjectURL(blob);
+  clipEl.video.src = clipUrl;
+  clipEl.share.hidden = debug.shareFallback || !canShareFile(clipFile);
+  clipEl.note.textContent = `${ext.toUpperCase()} · ${(blob.size / 1024 / 1024).toFixed(1)} MB · không có tiếng` + (ext === 'webm' ? ' · nếu app không nhận .webm, gửi qua “Tải video”' : '');
+  openSheet(sheetClip);
+  void clipEl.video.play().catch(() => {});
+  sfx.coin(0);
+}
+
+btnReplay.addEventListener('click', openReplay);
+btnClip.addEventListener('click', () => {
+  sfx.unlock();
+  startClipRecording();
+});
+btnReplayClose.addEventListener('click', () => game.stopReplay());
+clipEl.share.addEventListener('click', async () => {
+  const d = shareData();
+  if (!clipFile || !d) return;
+  const out = await shareFile(clipFile, d);
+  if (out === 'shared') toast('✅ Đã gửi clip!');
+  else if (out === 'manual') toast('⚠️ Không gửi được — thử “Tải video”');
+});
+clipEl.dl.addEventListener('click', () => {
+  if (!clipFile) return;
+  downloadBlob(clipFile, clipFile.name);
+  toast('⬇️ Đang tải video…', 2200);
+});
+
+// ───────── Sheets ─────────
+
+let sheetReturnFocus: HTMLElement | null = null;
+const isSheetOpen = () => !sheetBadges.hidden || !sheetCard.hidden || !sheetSettings.hidden || !sheetLb.hidden || !sheetMissions.hidden || !sheetBackup.hidden || !sheetPractice.hidden || !sheetClip.hidden || !sheetShop.hidden || !sheetAnalysis.hidden;
+
+/** Nút Back (Android / vuốt) đóng bảng đang mở thay vì thoát game: mỗi lần mở bảng đẩy 1 mục lịch sử. */
+let sheetInHistory = false;
+let closingFromPop = false;
+
+function openSheet(s: HTMLElement): void {
+  const fromSheet = isSheetOpen();
+  // mở bảng từ trong bảng khác (Cài đặt → Sao lưu): giữ nút để quay về ban đầu
+  if (!fromSheet) sheetReturnFocus = document.activeElement as HTMLElement | null;
+  hideSheets();
+  s.hidden = false;
+  s.querySelector<HTMLButtonElement>('[data-close]')?.focus({ preventScroll: true });
+  if (!sheetInHistory) {
+    try {
+      history.pushState({ ...(history.state ?? {}), frSheet: 1 }, '');
+      sheetInHistory = true;
+    } catch {
+      /* WebView chặn history */
+    }
+  }
+}
+
+window.addEventListener('popstate', () => {
+  if (!sheetInHistory) return;
+  sheetInHistory = false;
+  closingFromPop = true;
+  closeSheets();
+  closingFromPop = false;
+});
+
+function closeSheets(restoreFocus = true): void {
+  const wasOpen = isSheetOpen();
+  hideSheets();
+  if (restoreFocus && wasOpen) sheetReturnFocus?.focus({ preventScroll: true });
+  if (sheetInHistory && !closingFromPop) {
+    sheetInHistory = false;
+    history.back();
+  }
+}
+
+function hideSheets(): void {
+  sheetBadges.hidden = true;
+  sheetCard.hidden = true;
+  sheetSettings.hidden = true;
+  sheetLb.hidden = true;
+  sheetMissions.hidden = true;
+  sheetBackup.hidden = true;
+  sheetPractice.hidden = true;
+  sheetClip.hidden = true;
+  sheetShop.hidden = true;
+  sheetAnalysis.hidden = true;
+}
+
+function renderBadgesSheet(): void {
+  const has = new Set(stats.unlockedBadges);
+  const cell = (v: number | string, label: string) => `<div><b>${v}</b><small>${label}</small></div>`;
+  el.statsGrid.innerHTML =
+    cell(stats.bestScore, 'Best') + cell(stats.totalRuns, 'Số ván') + cell(`x${stats.bestCombo}`, 'Combo max') + cell(stats.totalPickups, 'Vật phẩm');
+  el.rankList.innerHTML = RANKS.map((t, i) => {
+    const max = RANKS[i + 1] ? `${t.min}–${RANKS[i + 1].min - 1}đ` : `${t.min}đ+`;
+    const lock = has.has(t.id) ? '' : 'locked';
+    return `<li class="${lock}" style="--bg-item:${t.bg};--bd-item:${t.color};--fg-item:${t.color}"><span>${t.icon}</span><div><b>${t.name}</b><small>${max} · ${t.blurb}</small></div></li>`;
+  }).join('');
+  el.achList.innerHTML = ACHIEVEMENTS.map(
+    (a) => `<li class="${has.has(a.id) ? '' : 'locked'}"><span>${a.icon}</span><div><b>${a.name}</b><small>${a.desc}</small></div></li>`,
+  ).join('');
+  el.deathGrid.innerHTML = DEATH_CONTEXTS.map((c) => `<span>${CONTEXT_LABEL[c]}<b>${stats.deaths[c] ?? 0}</b></span>`).join('');
+  btnResetStats.hidden = !debug.enabled;
+  renderInstallRow();
+  renderSkins();
+  const st = liveStreak(daily);
+  el.dailyGrid.innerHTML =
+    cell(daily.best, 'Best hôm nay') + cell(daily.attempts, 'Lượt hôm nay') + cell(`🔥${st}`, 'Chuỗi ngày') + cell(daily.bestStreak, 'Chuỗi dài nhất');
+}
+
+/** Ảnh xem trước skin (vẽ bằng chính Bird của game). */
+function skinPreview(skin: Skin): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 120;
+  const c = cv.getContext('2d')!;
+  const b = new Bird();
+  b.skin = skin;
+  b.x = 0;
+  b.y = 0;
+  b.rot = -0.15;
+  c.translate(58, 66);
+  c.scale(2.6, 2.6);
+  b.render(c, false);
+  return cv;
+}
+
+function renderSkins(): void {
+  const cur = equippedSkin(stats, daily);
+  const owned = SKINS.filter((k) => isSkinUnlocked(k, stats, daily));
+  el.skinCount.textContent = `(${owned.length}/${SKINS.length})`;
+  el.skinGrid.replaceChildren(
+    ...SKINS.map((k) => {
+      const unlocked = isSkinUnlocked(k, stats, daily);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = (k.id === cur.id ? 'on' : '') + (unlocked ? '' : ' locked');
+      b.setAttribute('aria-pressed', String(k.id === cur.id));
+      b.setAttribute('aria-label', unlocked ? `Mặc skin ${k.name}` : `${k.name} — khóa: ${k.desc}`);
+      const name = Object.assign(document.createElement('b'), { textContent: unlocked ? k.name : '🔒 ' + k.name });
+      const sub = Object.assign(document.createElement('small'), { textContent: k.id === cur.id ? '✓ đang mặc' : unlocked ? 'chạm để mặc' : k.desc });
+      b.append(skinPreview(k), name, sub);
+      b.addEventListener('click', () => {
+        if (!unlocked) {
+          if (k.unlock !== 'free' && 'shop' in k.unlock) {
+            const ev = k.unlock.event;
+            if (!ev) return openShop('skin');
+            if (eventOpen(ev)) return openShop('event');
+            toast(`⏳ ${k.name}: đồ sự kiện đã hết hạn — hẹn mùa sau!`);
+            return;
+          }
+          toast(`🔒 ${k.desc}`);
+          return;
+        }
+        equipSkin(k.id);
+        game.setSkin(k);
+        sfx.unlock();
+        sfx.pop();
+        renderSkins();
+      });
+      return b;
+    }),
+  );
+}
+
+// ───────── PWA: cài đặt & cập nhật ─────────
+
+const install = new InstallPrompt();
+const forceInstallUI = debug.enabled && new URLSearchParams(location.search).get('install') === '1';
+let updateReady = false;
+
+function renderInstallBanner(): void {
+  const show = game.state === 'ready' && install.shouldNudge(stats.totalRuns, forceInstallUI);
+  pwaEl.installBanner.hidden = !show;
+  pwaEl.installText.textContent = install.hint;
+  pwaEl.btnInstall.hidden = install.mode !== 'prompt';
+}
+
+function renderInstallRow(): void {
+  const m = install.mode;
+  pwaEl.installRowText.textContent = install.hint;
+  pwaEl.btnInstall2.hidden = m !== 'prompt';
+}
+
+async function doInstall(): Promise<void> {
+  const ok = await install.install();
+  if (ok) toast('🎉 Đã cài! Mở Flap Roast từ màn hình chính nhé');
+  renderInstallBanner();
+  renderInstallRow();
+}
+
+install.onChange(() => {
+  renderInstallBanner();
+  renderInstallRow();
+});
+pwaEl.btnInstall.addEventListener('click', () => void doInstall());
+pwaEl.btnInstall2.addEventListener('click', () => void doInstall());
+pwaEl.btnInstallClose.addEventListener('click', () => {
+  install.snooze();
+  pwaEl.installBanner.hidden = true;
+});
+pwaEl.btnUpdate.addEventListener('click', () => location.reload());
+pwaEl.btnUpdateClose.addEventListener('click', () => (pwaEl.updateBanner.hidden = true));
+
+registerServiceWorker(() => {
+  updateReady = true;
+  // đang chơi thì đợi tới lúc thua / màn chờ mới hiện, không cắt ngang ván
+  if (game.state === 'ready' || game.state === 'over') pwaEl.updateBanner.hidden = false;
+});
+
+// ───────── Mute ─────────
+
+function renderMute(): void {
+  btnMute.textContent = sfx.muted ? '🔇' : '🔊';
+  btnMute.setAttribute('aria-pressed', String(sfx.muted));
+  btnMute.setAttribute('aria-label', sfx.muted ? 'Bật âm thanh' : 'Tắt âm thanh');
+}
+
+function toggleMute(): void {
+  sfx.unlock();
+  sfx.setMuted(!sfx.muted);
+  storage.set(STORAGE_KEYS.MUTED, sfx.muted);
+  renderMute();
+  if (!sheetSettings.hidden) renderSettings();
+  if (!sfx.muted && game.state === 'playing' && !game.paused && !music.playing) music.resume();
+}
+
+// ───────── Cài đặt ─────────
+
+function applySettings(): void {
+  sfx.setVolume(settings.volume);
+  sfx.setMusicVolume(settings.music);
+  if (settings.music === 0) music.stop(0.1);
+  else if (game.state === 'playing' && !game.paused && !music.playing) music.resume();
+  setHapticsEnabled(settings.haptics);
+  game.screen.pref = settings.motion;
+  applySeason();
+  A11Y.clear = settings.clear;
+  // "Giảm" ép giảm cả animation giao diện; "Tự động" để CSS @media prefers-reduced-motion lo
+  app.classList.toggle('reduce-motion', settings.motion === 'reduce');
+}
+
+function updateSettings(patch: Partial<typeof settings>): void {
+  settings = { ...settings, ...patch };
+  saveSettings(settings);
+  applySettings();
+  renderSettings();
+}
+
+const sw = (b: HTMLButtonElement, on: boolean) => b.setAttribute('aria-checked', String(on));
+
+function renderSettings(): void {
+  const pct = Math.round(settings.volume * 100);
+  set.volume.value = String(pct);
+  set.volumeVal.textContent = `${pct}%`;
+  const mp = Math.round(settings.music * 100);
+  set.music.value = String(mp);
+  set.musicVal.textContent = mp ? `${mp}%` : 'Tắt';
+  sw(set.mute, sfx.muted);
+  sw(set.haptics, settings.haptics && hapticsSupported);
+  set.haptics.disabled = !hapticsSupported;
+  set.hapticsNote.textContent = hapticsSupported ? '' : isIOS ? '(iPhone chưa hỗ trợ rung từ trình duyệt)' : '(thiết bị này không hỗ trợ)';
+  set.motion.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === settings.motion)));
+  set.motionNote.textContent =
+    settings.motion === 'auto'
+      ? game.screen.isReduced
+        ? 'Đang giảm theo cài đặt hệ thống (Giảm chuyển động).'
+        : 'Theo cài đặt "Giảm chuyển động" của máy.'
+      : settings.motion === 'reduce'
+        ? 'Rung còn ~12%, chớp mờ hơn, tắt animation giao diện.'
+        : 'Luôn đầy đủ hiệu ứng (bỏ qua cài đặt hệ thống).';
+  sw(set.ghost, settings.ghost);
+  sw(set.clear, settings.clear);
+  set.version.textContent = `Flap Roast v${__APP_VERSION__} · build ${__BUILD_TIME__}`;
+}
+
+let wipeArmed = 0;
+function onWipe(): void {
+  if (!wipeArmed) {
+    set.wipe.classList.add('confirm');
+    set.wipe.textContent = '⚠️ Chạm lần nữa để xoá';
+    wipeArmed = window.setTimeout(() => {
+      wipeArmed = 0;
+      set.wipe.classList.remove('confirm');
+      set.wipe.textContent = '🗑 Xoá dữ liệu';
+    }, 3000);
+    return;
+  }
+  clearTimeout(wipeArmed);
+  resetStats();
+  clearRecentLines();
+  storage.remove(STORAGE_KEYS.MUTED);
+  location.reload(); // khởi động lại sạch sẽ
+}
+
+// ───────── Trợ năng & luyện tập (Phase 11) ─────────
+
+/** Đọc cho trình đọc màn hình (VoiceOver / TalkBack) qua vùng aria-live. */
+let announceTimer = 0;
+function announce(msg: string): void {
+  clearTimeout(announceTimer);
+  srLive.textContent = '';
+  // xoá rồi ghi lại → đọc lại kể cả khi trùng câu trước
+  announceTimer = window.setTimeout(() => (srLive.textContent = msg), 60);
+}
+
+function setPractice(on: boolean, announceIt = true): void {
+  practice = { ...practice, on };
+  savePractice(practice);
+  game.setPractice(on ? practice.stage : null);
+  if (on && mode !== 'normal') setMode('normal', false);
+  renderModeUI();
+  if (!announceIt) return;
+  sfx.unlock();
+  sfx.pop();
+  toast(on ? `🐢 Luyện tập: ${practiceLabel(practice)} — không tính điểm` : '🎮 Đã tắt luyện tập');
+}
+
+function renderPracticeSheet(): void {
+  pr.speed.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.v) === practice.speed)));
+  pr.stage.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.v) === practice.stage)));
+  const st = STAGES[practice.stage];
+  pr.stageNote.textContent = `${st.label} — ${st.tagline} (bắt đầu với ${st.minScore} điểm)`;
+  pr.go.textContent = practice.on ? '✓ Lưu & chơi tiếp' : '🐢 Bật luyện tập';
+  pr.stop.hidden = !practice.on;
+}
+
+function openPractice(): void {
+  if (!pr.stage.childElementCount) {
+    pr.stage.append(
+      ...STAGES.map((st, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = String(i + 1);
+        b.title = st.label;
+        b.dataset.v = String(i);
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-label', `Stage ${i + 1}: ${st.label}`);
+        return b;
+      }),
+    );
+  }
+  renderPracticeSheet();
+  openSheet(sheetPractice);
+}
+
+pr.btn.addEventListener('click', openPractice);
+pr.edit.addEventListener('click', openPractice);
+pr.off.addEventListener('click', () => setPractice(false));
+pr.speed.addEventListener('click', (e) => {
+  const v = Number((e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]')?.dataset.v);
+  if (!PRACTICE_SPEEDS.includes(v as (typeof PRACTICE_SPEEDS)[number])) return;
+  practice = { ...practice, speed: v };
+  savePractice(practice);
+  renderPracticeSheet();
+  renderModeUI();
+});
+pr.stage.addEventListener('click', (e) => {
+  const v = Number((e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]')?.dataset.v);
+  if (!(v >= 0 && v < STAGES.length)) return;
+  practice = { ...practice, stage: v };
+  savePractice(practice);
+  if (practice.on) game.setPractice(v);
+  renderPracticeSheet();
+  renderModeUI();
+});
+pr.go.addEventListener('click', () => {
+  closeSheets();
+  setPractice(true);
+});
+pr.stop.addEventListener('click', () => {
+  closeSheets();
+  setPractice(false);
+});
+
+// ───────── Sao lưu / khôi phục (Phase 10) ─────────
+
+let backupNow: BackupFile | null = null;
+let restoreCandidate: BackupFile | null = null;
+let restoreArmed = 0;
+const fmtDate = (t: number) => (t ? new Date(t).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '?');
+
+function openBackup(): void {
+  backupNow = createBackup();
+  const sm = summarize(backupNow);
+  bk.code.value = backupToCode(backupNow);
+  bk.info.textContent = `(Best ${sm.best} · Lv ${sm.level} · ${sm.runs} ván)`;
+  bk.input.value = '';
+  setRestoreCandidate(null, '');
+  openSheet(sheetBackup);
+}
+
+function setRestoreCandidate(b: BackupFile | null, msg: string, bad = false): void {
+  restoreCandidate = b;
+  bk.preview.hidden = !msg;
+  bk.preview.textContent = msg;
+  bk.preview.classList.toggle('bad', bad);
+  clearTimeout(restoreArmed);
+  restoreArmed = 0;
+  bk.go.classList.remove('confirm');
+  bk.go.textContent = '♻️ Khôi phục';
+  bk.go.disabled = !b;
+}
+
+function checkRestoreInput(): void {
+  const text = bk.input.value;
+  if (!text.trim()) return setRestoreCandidate(null, '');
+  try {
+    const b = parseBackup(text);
+    const sm = summarize(b);
+    setRestoreCandidate(b, `✅ Bản sao lưu lúc ${fmtDate(sm.at)}: Best ${sm.best} · Lv ${sm.level} · ${sm.runs} ván`);
+  } catch (e) {
+    setRestoreCandidate(null, `⚠️ ${e instanceof BackupError ? e.message : 'Mã không hợp lệ'}`, true);
+  }
+}
+
+function onRestore(): void {
+  if (!restoreCandidate) return;
+  if (!restoreArmed) {
+    bk.go.classList.add('confirm');
+    bk.go.textContent = '⚠️ Chạm lần nữa — ghi đè';
+    restoreArmed = window.setTimeout(() => setRestoreCandidate(restoreCandidate, bk.preview.textContent ?? ''), 3500);
+    return;
+  }
+  clearTimeout(restoreArmed);
+  restoreBackup(restoreCandidate);
+  location.reload();
+}
+
+bk.open.addEventListener('click', openBackup);
+bk.copy.addEventListener('click', async () => {
+  sfx.unlock();
+  if (await copyText(bk.code.value)) {
+    sfx.pop();
+    toast('📋 Đã sao chép mã — dán vào Ghi chú hoặc tự nhắn cho mình để giữ');
+  } else {
+    bk.code.focus();
+    bk.code.select();
+    toast('Chọn toàn bộ mã rồi bấm Sao chép');
+  }
+});
+bk.file.addEventListener('click', () => {
+  if (!backupNow) return;
+  downloadBlob(new Blob([JSON.stringify(backupNow)], { type: 'application/json' }), `flap-roast-saoluu-${dateKey()}.json`);
+  toast('⬇️ Đã tải file sao lưu');
+});
+bk.input.addEventListener('input', checkRestoreInput);
+bk.pick.addEventListener('click', () => bk.fileInput.click());
+bk.fileInput.addEventListener('change', async () => {
+  const f = bk.fileInput.files?.[0];
+  bk.fileInput.value = '';
+  if (!f) return;
+  if (f.size > 1024 * 1024) return setRestoreCandidate(null, '⚠️ File quá lớn', true);
+  bk.input.value = (await f.text()).trim();
+  checkRestoreInput();
+});
+bk.go.addEventListener('click', onRestore);
+
+// ───────── Game ─────────
+
+const ctx = canvas.getContext('2d', { alpha: false });
+if (!ctx) throw new Error('Canvas 2D không được hỗ trợ');
+const game = new Game(ctx, sfx, {
+  onStateChange,
+  onGameOver,
+  onPauseChange,
+  haptic,
+  onStage: (i) => {
+    music.setStage(i);
+    announce(`Stage ${i + 1}: ${STAGES[i]?.label ?? ''}`);
+  },
+  onBeatTarget: () => announce('Đã vượt điểm mục tiêu!'),
+  onReplay,
+}, debug);
+game.hints = hintStore;
+game.setSkin(equippedSkin(stats, daily));
+game.setTrail(currentTrail(wallet).style);
+greetSeason();
+setMode(mode, false);
+game.setPractice(practice.on ? practice.stage : null);
+renderModeUI();
+applySettings();
+booted = true;
+if (incomingVs && challenge) setTimeout(() => toast(`⚔️ ${challenge!.name} thách bạn vượt ${challenge!.target} điểm — cùng chuỗi ống!`, 3200), 400);
+game.setGhost(settings.ghost ? loadGhost() : null);
+renderMute();
+renderReady();
+renderInstallBanner();
+installDebugUI(app, game, debug, (msg) => toast(msg, 1400));
+if (import.meta.env.DEV) {
+  // truy cập từ console: meta.stats(), meta.recent(), meta.missions(), meta.xp(500), meta.reset()
+  const meta = {
+    stats: () => stats,
+    daily: () => daily,
+    recent: () => recentLines(),
+    missions: () => slots(loadMissions()).map((m) => `${m.done ? '✓' : '·'} ${missionText(m.def)} ${m.prog}/${m.def.target}`),
+    /** meta.coins(500) → cộng xu để test cửa hàng */
+    coins: (n: number) => {
+      wallet = earn(wallet, n);
+      saveWallet(wallet);
+      renderCoins(true);
+      return wallet.coins;
+    },
+    /** meta.xp(500) → cộng XP để test lên cấp / skin theo cấp */
+    xp: (n: number) => {
+      const g = addXp(n);
+      renderReady();
+      game.setSkin(equippedSkin(stats, daily));
+      return g.after;
+    },
+    reset: () => {
+      resetStats();
+      clearRecentLines();
+      stats = loadStats();
+      daily = loadDaily();
+      game.setSkin(equippedSkin(stats, daily));
+      setMode('normal', false);
+      renderReady();
+      return stats;
+    },
+  };
+  Object.assign(window, { game, debug, meta, music });
+}
+
+function resize(): void {
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const rect = app.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(rect.width * dpr));
+  canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  game.setScale(canvas.width / WORLD.W);
+  game.render();
+}
+new ResizeObserver(resize).observe(app);
+resize();
+
+// ───────── Input ─────────
+
+function press(): void {
+  sfx.unlock();
+  game.input();
+}
+
+// PointerEvent: phản hồi ngay lúc chạm xuống (không đợi click ~100–300ms), dùng chung chuột / cảm ứng / bút.
+// Chạm vào nút UI (Mute, Pause, Share, Chơi lại, Debug…) hoặc banner/bảng KHÔNG tính là vỗ cánh.
+app.addEventListener('pointerdown', (e) => {
+  const target = e.target as HTMLElement;
+  if (target.closest('button, .debug-panel, .sheet, .toast, .pwa-banner')) return; // UI tự xử lý
+  if (game.replaying) {
+    // đang quay clip: chạm nhầm không được huỷ — chỉ nút ✕ Huỷ
+    if (!clipRec) game.stopReplay();
+    e.preventDefault();
+    return;
+  }
+  if (game.state === 'over' && target.closest('.card')) return; // đọc roast không bị restart nhầm
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault();
+  press();
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  // đang gõ tên → không coi phím là điều khiển game (Space, M, P…)
+  if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
+  if (isSheetOpen()) {
+    if (e.code === 'Escape') closeSheets();
+    return; // không cho Space restart khi đang xem bảng
+  }
+  if (game.replaying) {
+    if (e.code !== 'Escape' && (e.target as HTMLElement).closest?.('button')) return; // Enter/Space trên nút 🎬 / ✕
+    if ((e.code === 'Escape' || (!clipRec && (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR'))) && !e.repeat) {
+      e.preventDefault();
+      game.stopReplay();
+    }
+    return;
+  }
+  if (e.code === 'KeyR' && game.state === 'over' && !e.repeat) {
+    e.preventDefault();
+    openReplay();
+    return;
+  }
+  if ((e.code === 'KeyP' || e.code === 'Escape') && game.state === 'playing') {
+    e.preventDefault();
+    sfx.unlock();
+    game.togglePause();
+    return;
+  }
+  const onButton = (e.target as HTMLElement).closest?.('button') && (e.target as HTMLElement) !== btnRetry;
+  // nút đang focus (vd vừa bấm 🔇) không được "nuốt" phím Space dùng để vỗ cánh
+  if (e.code === 'Space' && onButton) (document.activeElement as HTMLElement | null)?.blur();
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW' || (e.code === 'Enter' && game.state === 'over' && !onButton)) {
+    e.preventDefault();
+    if (!e.repeat) press();
+  } else if (e.code === 'KeyM') {
+    toggleMute();
+  }
+});
+
+btnMute.addEventListener('click', toggleMute);
+btnMode.addEventListener('click', () => setMode(mode === 'daily' ? 'normal' : 'daily'));
+btnSettings.addEventListener('click', () => {
+  renderSettings();
+  openSheet(sheetSettings);
+});
+set.volume.addEventListener('input', () => {
+  updateSettings({ volume: Number(set.volume.value) / 100 });
+  if (sfx.muted && settings.volume > 0) toggleMute();
+});
+set.volume.addEventListener('change', () => {
+  sfx.unlock();
+  sfx.coin(0); // nghe thử
+});
+set.music.addEventListener('input', () => updateSettings({ music: Number(set.music.value) / 100 }));
+set.mute.addEventListener('click', toggleMute);
+vsEl.quit.addEventListener('click', () => {
+  clearChallenge();
+  challenge = null;
+  setMode('normal', false);
+  sfx.unlock();
+  sfx.pop();
+  toast('Đã bỏ thách đấu — về chế độ thường');
+});
+set.haptics.addEventListener('click', () => {
+  updateSettings({ haptics: !settings.haptics });
+  haptic('ui');
+});
+set.motion.addEventListener('click', (e) => {
+  const v = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-v]')?.dataset.v as MotionPref | undefined;
+  if (v) {
+    updateSettings({ motion: v });
+    if (v !== 'reduce') game.screen.play('stageUp'); // xem thử mức rung
+  }
+});
+set.clear.addEventListener('click', () => {
+  updateSettings({ clear: !settings.clear });
+  toast(settings.clear ? '♿ Bật tương phản cao' : 'Tắt tương phản cao');
+});
+set.ghost.addEventListener('click', () => {
+  updateSettings({ ghost: !settings.ghost });
+  game.setGhost(settings.ghost ? loadGhost() : null);
+});
+set.hints.addEventListener('click', () => {
+  hintsSeen.clear();
+  storage.remove(STORAGE_KEYS.HINTS);
+  toast('💡 Gợi ý sẽ hiện lại ở ván tới');
+});
+set.wipe.addEventListener('click', onWipe);
+btnLb.addEventListener('click', openLeaderboard);
+misEl.readyProg.addEventListener('click', openMissions);
+misEl.overProg.addEventListener('click', openMissions);
+misEl.list.addEventListener('click', onReroll);
+lbEl.tabs.addEventListener('click', (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tab]')?.dataset.tab as LbTab | undefined;
+  if (t && t !== lbTab) {
+    lbTab = t;
+    void renderLb();
+  }
+});
+lbEl.body.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('[data-retry]')) void renderLb();
+});
+lbEl.form.addEventListener('submit', (e) => void onRename(e));
+
+// gửi lại điểm đang chờ: lúc mở game, khi có mạng lại, khi quay lại tab
+const tryFlush = () => {
+  if (!leaderboardEnabled() || !pendingCount()) return;
+  void flush().then((n) => n > 0 && toast(`🌐 Đã gửi ${n} điểm đang chờ lên bảng xếp hạng`));
+};
+window.addEventListener('online', tryFlush);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && tryFlush());
+setTimeout(tryFlush, 1500);
+btnPause.addEventListener('click', () => {
+  sfx.unlock();
+  game.togglePause();
+});
+btnRetry.addEventListener('click', () => {
+  sfx.unlock();
+  if (game.canRetry) game.restart();
+});
+btnReroll.addEventListener('click', showRoast);
+btnShare.addEventListener('click', () => void onShare());
+btnCard.addEventListener('click', () => void openCard());
+btnCardShare.addEventListener('click', () => void onCardShare());
+btnCardDl.addEventListener('click', onCardDownload);
+btnBadges.addEventListener('click', () => {
+  renderBadgesSheet();
+  openSheet(sheetBadges);
+});
+btnResetStats.addEventListener('click', () => {
+  if (!confirm('Xoá Best, thống kê, huy hiệu và lịch sử câu thoại?')) return;
+  resetStats();
+  clearRecentLines();
+  stats = loadStats();
+  daily = loadDaily();
+  game.setSkin(equippedSkin(stats, daily));
+  setMode('normal', false);
+  renderBadgesSheet();
+  renderReady();
+  toast('🗑 Đã xoá dữ liệu');
+});
+for (const s of [sheetBadges, sheetCard, sheetSettings, sheetLb, sheetMissions, sheetBackup, sheetPractice, sheetClip, sheetShop, sheetAnalysis]) {
+  s.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === s || t.closest('[data-close]')) closeSheets();
+  });
+}
+el.manualText.addEventListener('focus', () => el.manualText.select());
+
+// Chặn scroll / pull-to-refresh / zoom / menu chuột phải trong lúc chơi — trừ vùng cuộn của bảng/thẻ
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if ((e.target as HTMLElement).closest?.('.sheet-card, .card')) return;
+    e.preventDefault();
+  },
+  { passive: false },
+);
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false }); // iOS double-tap zoom
+document.addEventListener('contextmenu', (e) => {
+  if ((e.target as HTMLElement).closest?.('#card-img, textarea')) return; // cho phép nhấn giữ lưu ảnh
+  e.preventDefault();
+});
+
+// ───────── Loop (fixed timestep) ─────────
+
+let lastT = performance.now();
+let acc = 0;
+function frame(now: number): void {
+  const dt = Math.min(0.25, (now - lastT) / 1000) * debug.timeScale * (game.isPractice ? practice.speed : 1);
+  lastT = now;
+  acc += dt;
+  while (acc >= PHYSICS.STEP) {
+    game.update(PHYSICS.STEP);
+    acc -= PHYSICS.STEP;
+  }
+  game.render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Tab ẩn / chuyển app / khóa màn hình / mất focus → tự tạm dừng, tắt âm; quay lại không bị "nhảy cóc" vật lý.
+function onLeave(): void {
+  game.pause();
+  sfx.suspend();
+}
+document.addEventListener('visibilitychange', () => {
+  lastT = performance.now();
+  acc = 0;
+  if (document.visibilityState === 'hidden') onLeave();
+  else sfx.allowResume();
+});
+window.addEventListener('blur', () => game.pause());
+// điện thoại xoay ngang → lớp nhắc xoay dọc che game → tạm dừng cho khỏi chết oan
+const landscapeMq = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+landscapeMq.addEventListener?.('change', (e) => {
+  if (e.matches) game.pause();
+});
+window.addEventListener('pagehide', onLeave);
+window.addEventListener('focus', () => sfx.allowResume());

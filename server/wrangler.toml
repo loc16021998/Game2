@@ -1,0 +1,7 @@
+name = "flap-roast-lb"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "LB"
+id = "THAY_BANG_ID_TU_LENH_wrangler_kv_namespace_create"

@@ -1,0 +1,23 @@
+{
+  "id": "./",
+  "name": "Flap Roast — Vỗ cánh, né bẫy, bị cà khịa",
+  "short_name": "Flap Roast",
+  "description": "Game arcade dọc: vỗ cánh né ống, né bẫy đánh lừa, nhặt vật phẩm rủi ro và nhận câu cà khịa mỗi lần thua.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1024",
+  "theme_color": "#0e1024",
+  "categories": ["games", "entertainment"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

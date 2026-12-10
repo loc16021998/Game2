@@ -1,0 +1,22 @@
+{
+  "name": "flap-roast",
+  "private": true,
+  "version": "1.5.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && node --import ./tests/setup.mjs --test --test-isolation=none \"tests/*.test.ts\" && vite build",
+    "preview": "vite preview --host",
+    "icons": "node scripts/gen-icons.mjs",
+    "lb:dev": "node server/dev-server.mjs",
+    "lb:test": "node server/lb-core.test.mjs",
+    "test": "node --import ./tests/setup.mjs --test --test-isolation=none \"tests/*.test.ts\" && node server/lb-core.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "engines": {
+    "node": ">=23.6"
+  }
+}

@@ -1,0 +1,24 @@
+import { STORAGE_KEYS } from '../game/config';
+import type { GhostTrace } from '../game/Game';
+import { storage } from '../utils/storage';
+import { dateKey } from './daily';
+
+/** Đường bay best Thử thách ngày hôm nay — localStorage['flapRoast.dailyGhost'], tự bỏ khi sang ngày mới. */
+interface StoredGhost extends GhostTrace {
+  date: string;
+}
+
+export function loadGhost(): GhostTrace | null {
+  const g = storage.getJSON<StoredGhost>(STORAGE_KEYS.GHOST);
+  if (!g || g.date !== dateKey() || !Array.isArray(g.ys)) return null;
+  return { hz: g.hz, ys: g.ys, score: g.score };
+}
+
+/** Lưu nếu tốt hơn bóng ma hiện tại (cùng điểm thì giữ ván bay lâu hơn). Trả về true nếu đã thay. */
+export function offerGhost(t: GhostTrace): boolean {
+  if (t.ys.length < 2) return false;
+  const cur = loadGhost();
+  if (cur && (t.score < cur.score || (t.score === cur.score && t.ys.length <= cur.ys.length))) return false;
+  storage.setJSON(STORAGE_KEYS.GHOST, { date: dateKey(), hz: t.hz, ys: t.ys, score: t.score } satisfies StoredGhost);
+  return true;
+}
