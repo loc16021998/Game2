@@ -30,7 +30,8 @@ import type { GameMode, HintStore } from './game/Game';
 import { loadSettings, saveSettings, type MotionPref } from './meta/settings';
 import { haptic, hapticsSupported, setHapticsEnabled } from './utils/haptics';
 import { loadGhost, offerGhost } from './meta/ghost';
-import { isIOS } from './pwa/platform';
+import { isIOS, isInAppBrowser, isStandalone } from './pwa/platform';
+import { FEEDBACK_KINDS, FEEDBACK_MAX, buildFeedback, describeDevice, type FeedbackKind } from './meta/feedback';
 import { leaderboardEnabled } from './config/leaderboard';
 import { api, ApiError, type BoardResponse } from './online/api';
 import { alreadyConfirmed, flush, pendingCount, submitNow } from './online/outbox';
@@ -417,6 +418,92 @@ function renderAlbum(): void {
   }
   $('album-list').innerHTML = parts.join('');
 }
+
+// ───────── v1.2: Góp ý (chỉ copy, không gửi đi đâu) ─────────
+
+const fb = {
+  sheet: $('sheet-feedback'),
+  kinds: $('fb-kinds'),
+  text: $<HTMLTextAreaElement>('fb-text'),
+  count: $('fb-count'),
+  ctx: $<HTMLInputElement>('fb-ctx'),
+  preview: $('fb-preview'),
+  copy: $<HTMLButtonElement>('fb-copy'),
+  manual: $<HTMLTextAreaElement>('fb-manual'),
+};
+let fbKind: FeedbackKind = 'control';
+
+function feedbackText(): string {
+  const on = (cond: boolean, label: string) => (cond ? [label] : []);
+  return buildFeedback({
+    version: __APP_VERSION__,
+    kind: fbKind,
+    text: fb.text.value,
+    context: fb.ctx.checked
+      ? {
+          device: describeDevice(navigator.userAgent, isStandalone(), isInAppBrowser, innerWidth, innerHeight, devicePixelRatio || 1),
+          totalRuns: stats.totalRuns,
+          best: stats.bestScore,
+          level: currentLevelInfo().level,
+          insights: analyze(loadRunLog()),
+          settings: [
+            ...on(sfx.muted, 'tắt tiếng'),
+            ...on(settings.motion !== 'auto', `chuyển động: ${settings.motion === 'reduce' ? 'giảm' : 'đầy đủ'}`),
+            ...on(settings.clear, 'tương phản cao'),
+            ...on(!settings.haptics, 'tắt rung'),
+            ...on(!settings.ghost, 'tắt bóng ma'),
+            ...on(practice.on, 'đang bật luyện tập'),
+            ...on(perf.lite, 'máy yếu: rung nhẹ'),
+          ],
+        }
+      : null,
+  });
+}
+
+function renderFeedback(): void {
+  fb.kinds.innerHTML = FEEDBACK_KINDS.map(
+    (k) => `<button type="button" role="radio" class="fb-kind${k.id === fbKind ? ' on' : ''}" aria-checked="${k.id === fbKind}" data-kind="${k.id}">${k.label}</button>`,
+  ).join('');
+  fb.count.textContent = `${fb.text.value.length}/${FEEDBACK_MAX}`;
+  fb.preview.textContent = feedbackText();
+}
+
+function openFeedback(kind?: FeedbackKind): void {
+  if (kind) fbKind = kind;
+  fb.manual.hidden = true;
+  renderFeedback();
+  openSheet(fb.sheet);
+}
+
+fb.kinds.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]');
+  if (!b) return;
+  fbKind = b.dataset.kind as FeedbackKind;
+  renderFeedback();
+});
+fb.text.addEventListener('input', renderFeedback);
+fb.ctx.addEventListener('change', renderFeedback);
+fb.copy.addEventListener('click', async () => {
+  sfx.unlock();
+  const text = feedbackText();
+  if (await copyText(text)) {
+    sfx.pop();
+    fb.manual.hidden = true;
+    toast('📋 Đã copy góp ý — dán gửi cho người phát triển nhé. Cảm ơn bạn!', 3000);
+  } else {
+    // không copy tự động được (WebView cũ…) → hiện ô chữ để người chơi tự chọn & copy
+    fb.manual.value = text;
+    fb.manual.hidden = false;
+    fb.manual.focus();
+    fb.manual.select();
+    toast('⚠️ Không copy tự động được — giữ vào ô bên dưới để copy', 3000);
+  }
+});
+$('set-feedback').addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openFeedback();
+});
 
 function openAlbum(): void {
   renderAlbum();
@@ -2325,8 +2412,11 @@ app.addEventListener('pointerdown', (e) => {
 }, { passive: false });
 
 window.addEventListener('keydown', (e) => {
-  // đang gõ tên → không coi phím là điều khiển game (Space, M, P…)
-  if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
+  // đang gõ tên / góp ý → không coi phím là điều khiển game (Space, M, P…); riêng Esc vẫn đóng bảng
+  if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) {
+    if (e.code === 'Escape' && isSheetOpen()) closeSheets();
+    return;
+  }
   if (isSheetOpen()) {
     if (e.code === 'Escape') closeSheets();
     return; // không cho Space restart khi đang xem bảng

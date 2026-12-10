@@ -199,6 +199,22 @@
         </div>
       </section>
 
+      <!-- v1.2: Góp ý — chỉ copy nội dung, không gửi đi đâu -->
+      <section id="sheet-feedback" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="fb-title">
+        <div class="sheet-card settings">
+          <header><h3 id="fb-title">💬 Góp ý cho game</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Viết vài chữ rồi bấm <b>Copy</b> — sau đó dán gửi cho người phát triển qua Zalo / Messenger. Game không tự gửi gì đi đâu.</p>
+          <div id="fb-kinds" class="fb-kinds" role="radiogroup" aria-label="Loại góp ý"></div>
+          <label class="fb-label" for="fb-text">Bạn muốn nói gì?</label>
+          <textarea id="fb-text" class="fb-text" rows="4" maxlength="500" placeholder="Vd: chạm nhiều lúc chim không vỗ · stage 3 khó quá · thêm skin mèo đi…"></textarea>
+          <p id="fb-count" class="set-note fb-count">0/500</p>
+          <label class="fb-check"><input id="fb-ctx" type="checkbox" checked /> Kèm thông tin máy &amp; số liệu chơi (không có tên / biệt danh)</label>
+          <details class="fb-preview"><summary>Xem trước nội dung sẽ copy</summary><pre id="fb-preview"></pre></details>
+          <button id="fb-copy" class="primary-btn fb-copy" type="button">📋 Copy góp ý</button>
+          <textarea id="fb-manual" class="fb-text" rows="6" readonly hidden aria-label="Nội dung góp ý — giữ để chọn và copy"></textarea>
+        </div>
+      </section>
+
       <!-- Phase 17: Sổ tay cà khịa -->
       <section id="sheet-album" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="album-title">
         <div class="sheet-card settings">
@@ -297,6 +313,7 @@
             <button id="set-clear" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
           </div>
 
+          <button id="set-feedback" class="secondary-btn wide" type="button">💬 Góp ý cho game</button>
           <button id="set-backup" class="secondary-btn wide" type="button">💾 Sao lưu / khôi phục dữ liệu</button>
           <div class="set-actions">
             <button id="set-hints" class="secondary-btn" type="button">💡 Xem lại gợi ý</button>

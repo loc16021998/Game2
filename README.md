@@ -145,6 +145,13 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Góp ý trong game (v1.2.0)
+- ⚙️ → **💬 Góp ý cho game**: chọn loại (điều khiển / quá khó / lỗi / ý tưởng / câu cà khịa), gõ ≤ 500 ký tự, bấm **Copy** rồi tự dán gửi qua Zalo / Messenger. Game **không gửi gì đi đâu**.
+- Tick "Kèm thông tin" (mặc định bật, xem trước được): phiên bản, loại máy tóm tắt (vd. "iPhone · iOS 17.4 · app đã cài · màn 390×844 @3x"), số ván / best / cấp, hay chết vì gì, hay dừng ở stage nào, 5 ván gần nhất, cài đặt khác mặc định. **Không** có biệt danh, mã người chơi hay chuỗi user-agent đầy đủ.
+- Không copy tự động được (WebView cũ) → hiện ô chữ đã chọn sẵn để copy tay.
+- Sửa kèm: Esc giờ đóng bảng cả khi con trỏ đang ở ô gõ.
+- Code: `src/meta/feedback.ts` (hàm thuần, có test).
+
 ## Ống di động dễ đọc hơn (v1.1.2)
 Bot mô phỏng: ống di động là loại gây chết nhiều nhất (16–23% mỗi lần gặp, ống đứng yên 1–7%) và gần như không dễ hơn khi chơi giỏi lên — người chơi không biết khe sẽ chạy tới đâu.
 - **Thanh hành trình** phía trước ống (phía chim bay tới): đoạn tâm khe sẽ chạy qua, chấm = vị trí hiện tại.
@@ -278,6 +285,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 | `tests/daily.test.ts` | dateKey đúng định dạng, PRNG theo seed ngày lặp lại được / khác ngày thì khác, nhiệm vụ đổi đúng lúc sang ngày |
 | `tests/voice.test.ts` | bộ câu thoại: mở theo số ngày, cùng ngày chỉ tính 1 lần, bật/tắt, dữ liệu hỏng, câu thay đủ placeholder + không lặp |
 | `tests/robustness.test.ts` | dữ liệu hỏng / sai kiểu (thống kê, ngày, nhiệm vụ thiếu tiến độ, hồ sơ, ví) không gây NaN / lỗi; xoá dữ liệu theo tiền tố; lọc mảng tại chỗ |
+| `tests/feedback.test.ts` | tóm tắt loại máy không lộ user-agent; góp ý không kèm số liệu chỉ 3 dòng, cắt 500 ký tự; số liệu kèm theo xếp đúng thứ tự |
 | `tests/greed.test.ts` | đường bay an toàn nội suy đúng; xu trên đường bay tự nhiên không tính đi vòng; chết gần xu mà không lệch về phía nó không tính "lao theo đồ" |
 | `tests/album.test.ts` | id câu không trùng, ghi câu mới/cũ, thưởng chương & cả sổ đúng 1 lần, yêu thích, câu hiếm ưu tiên câu chưa có, nhận câu gần đây lần đầu, lọc dữ liệu hỏng |
 | `tests/particles.test.ts` | pool particle không vượt trần, tái sử dụng object, chữ nổi tối đa 10 |
@@ -388,6 +396,7 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
 - **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
 - **Phase 17 ✓ (v1.1.0)** Sổ tay cà khịa: sưu tầm 161 câu theo chương, câu hiếm, câu yêu thích, xu thưởng đủ chương.
+- **v1.2.0** nút 💬 Góp ý trong Cài đặt: copy nội dung + số liệu chơi (không gửi đi đâu).
 - **v1.1.2** ống di động có thanh hành trình + mũi tên hướng (chỉ hình vẽ).
 - **v1.1.1** nhãn “Chết vì tham” theo ý định (lệch khỏi đường bay để lấy đồ), đo bằng bot mô phỏng.
 - **v1.7.2** sửa lỗi máy thật: kẹp khung hình khựng 0.1s, mở âm thanh iOS ở touchend/click, bộ giới hạn chống rè, khôi phục bfcache.

@@ -2550,3 +2550,84 @@ textarea {
     animation: none;
   }
 }
+
+/* ───────── v1.2: Góp ý ───────── */
+.fb-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.6cqw;
+}
+.fb-kind {
+  min-height: 40px;
+  padding: 1cqw 2.6cqw;
+  font: inherit;
+  font-size: 3.4cqw;
+  font-weight: 800;
+  color: var(--ink);
+  background: #f1e3b5;
+  border: 0.5cqw solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fb-kind.on {
+  background: #fff;
+  border-color: #2fbf71;
+}
+.fb-label {
+  font-weight: 900;
+  font-size: 3.6cqw;
+}
+.fb-text {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2cqw;
+  font: inherit;
+  font-size: max(16px, 3.8cqw); /* ≥16px: iOS không tự phóng to khi gõ */
+  color: var(--ink);
+  background: #fff;
+  border: 0.5cqw solid rgba(43, 29, 14, 0.35);
+  border-radius: 2.4cqw;
+  resize: vertical;
+}
+.fb-text[hidden] {
+  display: none;
+}
+.fb-count {
+  margin: -1cqw 0 0;
+  text-align: right;
+}
+.fb-check {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  min-height: 44px;
+  font-size: 3.4cqw;
+  font-weight: 700;
+}
+.fb-check input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.fb-preview summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-size: 3.4cqw;
+  font-weight: 800;
+  cursor: pointer;
+}
+.fb-preview pre {
+  margin: 0;
+  padding: 2cqw;
+  font: inherit;
+  font-size: 3.1cqw;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 2cqw;
+}
+.fb-copy {
+  width: 100%;
+}
