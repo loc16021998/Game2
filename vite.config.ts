@@ -12,7 +12,7 @@ function ogPlugin(siteUrl: string): Plugin {
   return {
     name: 'flap-roast-og',
     apply: 'build',
-    transformIndexHtml(html) {
+    transformIndexHtml: { order: 'pre', handler(html) {
       if (!base) {
         this.warn?.('Chưa có VITE_SITE_URL / GAME_URL → og:image để đường dẫn tương đối (ảnh xem trước link có thể không hiện).');
         return html;
@@ -21,7 +21,7 @@ function ogPlugin(siteUrl: string): Plugin {
         .replace('content="/og-image.png"', `content="${base}/og-image.png"`)
         .replace('<meta property="og:type"', `<meta property="og:url" content="${base}/" />
     <meta property="og:type"`);
-    },
+    } },
   };
 }
 
