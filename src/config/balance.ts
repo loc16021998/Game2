@@ -193,9 +193,11 @@ export const PICKUPS = {
     baitMissBreaksCombo: false, // né mồi nhử thì không mất combo (công bằng)
   },
   greed: {
-    window: 0.8, // chết trong 0.8s sau khi nhặt → "tham ăn"
-    radius: 72, // chết khi đang ở gần vật phẩm chưa nhặt → "lao theo đồ"
-    streakWindow: 1.5, // chết trong 1.5s sau khi đứt combo (≥2) → "lost_streak"
+    window: 0.8, // chết trong 0.8s sau khi nhặt vật phẩm PHẢI ĐI VÒNG → "tham ăn"
+    radius: 72, // chết khi đang lao về vật phẩm chưa nhặt trong bán kính này → "lao theo đồ"
+    streakWindow: 1.5, // chết trong 1.5s sau khi đứt combo (≥2, có ≥1 lần đi vòng) → "lost_streak"
+    detour: 40, // vật phẩm cách đường bay an toàn (tâm khe thật) > 40px = phải đi vòng mới lấy được
+    lean: 24, // chim lệch khỏi đường bay ≥ 24px về phía vật phẩm = đang lao theo
   },
 };
 

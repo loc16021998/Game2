@@ -26,6 +26,7 @@ import { REPLAY, ReplayBuffer, type ReplayPlayer } from './Replay';
 import type { BgSnap } from './Background';
 import { CAUSE_LABEL } from './death';
 import { keepWhere } from '../utils/array';
+import { isChasing, isDetour, type SafePoint } from './greed';
 
 export type GameState = 'ready' | 'playing' | 'dying' | 'over';
 
@@ -112,6 +113,8 @@ const RESUME_COUNTDOWN = 0.9;
 /** Khóa input sau Game Over để tránh tap nhầm chơi lại ngay. */
 export const RETRY_LOCK = 0.38;
 const OW = OBSTACLE.WIDTH;
+/** Tâm khe THẬT của ống (ống đổi khe → khe đích) — dùng cho đường bay an toàn khi xét "tham". */
+const safeCenter = (o: Obstacle): number => (o.kind === 'fakeout_gap' ? (o.toTop + o.toBot) / 2 : o.centerY);
 /** chip stage nằm bên phải nút ⏸ (nút ≥ 44px ở góc trái) */
 const HUD_CHIP_X = 66;
 
@@ -143,6 +146,10 @@ export class Game implements DebugControls {
   private lastPickupT = -99;
   private lastBaitT = -99;
   private lastComboLostT = -99;
+  /** vật phẩm nhặt gần nhất có phải đi vòng không (xem game/greed.ts) */
+  private lastGrabDetour = false;
+  /** combo hiện tại có ≥1 vật phẩm phải đi vòng */
+  private comboDetour = false;
   private debugKillIdx = 0;
   private vignetteGrad: CanvasGradient | null = null;
 
@@ -231,6 +238,7 @@ export class Game implements DebugControls {
     this.bg.setStage(this.params.stage, true);
     this.combo = this.maxCombo = this.pickupsTaken = this.starsTaken = this.trapsPassed = 0;
     this.lastPickupT = this.lastBaitT = this.lastComboLostT = -99;
+    this.lastGrabDetour = this.comboDetour = false;
     this.toast = null;
     this.warnPulse = this.scorePop = this.invuln = 0;
     this.screen.clear();
@@ -677,6 +685,8 @@ export class Game implements DebugControls {
     this.pickupsTaken++;
     this.lastPickupT = this.time;
     if (k.isBait) this.lastBaitT = this.time;
+    this.lastGrabDetour = isDetour(this.safePoints(), k, PICKUPS.greed.detour);
+    this.comboDetour = (this.combo > 1 && this.comboDetour) || this.lastGrabDetour;
 
     const c = PICKUPS.combo;
     const bonus = Math.min((this.combo - 1) * c.bonusPerStep, c.maxBonus);
@@ -700,7 +710,8 @@ export class Game implements DebugControls {
     if (this.combo >= 2) {
       this.fx.text(this.bird.x + 30, this.bird.y - 30, 'mất combo', '#cfcfcf', 13);
       this.sfx.comboLost();
-      this.lastComboLostT = this.time;
+      // combo gom toàn đồ nằm sẵn trên đường bay → đứt combo không tính là "tham"
+      if (this.comboDetour) this.lastComboLostT = this.time;
     }
     this.combo = 0;
   }
@@ -771,13 +782,21 @@ export class Game implements DebugControls {
     this.setState('dying');
   }
 
+  /** Tâm các khe thật theo x tăng dần (đường bay an toàn). */
+  private safePoints(): SafePoint[] {
+    return this.obstacles.map((o) => ({ x: o.x + OW / 2, y: safeCenter(o) }));
+  }
+
   /** Thua vì "tham ăn / mạo hiểm"? */
   private greedTag(o: Obstacle | null): GreedTag | null {
     const g = PICKUPS.greed;
     if (o?.kind === 'decoy_bait' && this.time - this.lastBaitT < g.window * 1.6) return 'took_bait';
-    if (this.time - this.lastPickupT < g.window) return 'after_grab';
+    if (this.time - this.lastPickupT < g.window && this.lastGrabDetour) return 'after_grab';
     const b = this.bird;
-    const chasing = this.pickups.some((k) => k.active && Math.hypot(k.x - b.x, k.y - b.y) < g.radius);
+    const pts = this.safePoints();
+    const chasing = this.pickups.some(
+      (k) => k.active && k.x >= b.x - 4 && Math.hypot(k.x - b.x, k.y - b.y) < g.radius && isChasing(pts, b, k, g.detour, g.lean),
+    );
     if (chasing) return 'chasing';
     return this.time - this.lastComboLostT < g.streakWindow ? 'lost_streak' : null;
   }
