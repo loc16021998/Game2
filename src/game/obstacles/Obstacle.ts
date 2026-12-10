@@ -358,10 +358,11 @@ function drawDecor(c: CanvasRenderingContext2D, x: number, topY: number, botY: n
 function drawSegment(c: CanvasRenderingContext2D, x: number, y1: number, y2: number, capAtEnd: boolean, pal: Palette): void {
   const h = y2 - y1;
   if (h <= 0) return;
-  const grad = c.createLinearGradient(x - OH, 0, x + W + OH, 0);
-  grad.addColorStop(0, pal.light);
-  grad.addColorStop(0.45, pal.base);
-  grad.addColorStop(1, pal.dark);
+  const grad = pipeGradient(c, pal);
+  // gradient dựng ở toạ độ 0 → dời gốc tới x (cùng hình ảnh, không tạo gradient mới mỗi khung)
+  c.save();
+  c.translate(x, 0);
+  x = 0;
 
   c.lineWidth = A11Y.clear ? 4 : 2.5;
   c.strokeStyle = A11Y.clear ? '#000000' : pal.line;
@@ -377,4 +378,21 @@ function drawSegment(c: CanvasRenderingContext2D, x: number, y1: number, y2: num
   c.strokeRect(x - OH, capY, W + OH * 2, OBSTACLE.CAP_H);
   c.fillStyle = 'rgba(255,255,255,0.3)';
   c.fillRect(x - OH + 6, capY + 3, 6, OBSTACLE.CAP_H - 6);
+  c.restore();
+}
+
+/** Gradient thân ống theo từng canvas (màn chơi / canvas quay clip) và bảng màu. */
+const gradCache = new WeakMap<CanvasRenderingContext2D, Map<Palette, CanvasGradient>>();
+function pipeGradient(c: CanvasRenderingContext2D, pal: Palette): CanvasGradient {
+  let byPal = gradCache.get(c);
+  if (!byPal) gradCache.set(c, (byPal = new Map()));
+  let g = byPal.get(pal);
+  if (!g) {
+    g = c.createLinearGradient(-OH, 0, W + OH, 0);
+    g.addColorStop(0, pal.light);
+    g.addColorStop(0.45, pal.base);
+    g.addColorStop(1, pal.dark);
+    byPal.set(pal, g);
+  }
+  return g;
 }

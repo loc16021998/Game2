@@ -16,6 +16,8 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(arr: readonly T[]): T => arr[(Math.random() * arr.length) | 0];
 const MAX_PARTICLES = 300;
 
+const FEATHER_COLORS = ['#fff3c4', '#ffd23f', '#ffffff'] as const;
+
 export class Particles {
   private list: Particle[] = [];
   private pops: Popup[] = [];
@@ -43,7 +45,8 @@ export class Particles {
   }
 
   private add(p: Omit<Particle, 'max'>): void {
-    if (this.list.length < MAX_PARTICLES) this.list.push({ ...p, max: p.life });
+    // p luôn là object mới tạo ở nơi gọi → gắn thêm max, không cần sao chép
+    if (this.list.length < MAX_PARTICLES) this.list.push(Object.assign(p, { max: p.life }) as Particle);
   }
 
   /** Lông vũ + bụi khí nhỏ bay ra sau lưng khi vỗ cánh. */
@@ -51,7 +54,7 @@ export class Particles {
     for (let i = 0; i < 4; i++) {
       this.add({
         x, y, vx: rand(-140, -50), vy: rand(-20, 90), life: rand(0.45, 0.75), size: rand(2.5, 4.5),
-        color: pick(['#fff3c4', '#ffd23f', '#ffffff']), g: 220, rot: rand(0, 6), vr: rand(-9, 9), shape: 'feather',
+        color: pick(FEATHER_COLORS), g: 220, rot: rand(0, 6), vr: rand(-9, 9), shape: 'feather',
       });
     }
     for (let i = 0; i < 3; i++) {

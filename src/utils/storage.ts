@@ -1,5 +1,21 @@
+/** Mọi khóa của game bắt đầu bằng tiền tố này (sao lưu / xoá dữ liệu dựa vào nó). */
+export const KEY_PREFIX = 'flapRoast.';
+
 /** localStorage có thể bị chặn (Safari private, iframe sandbox) → luôn có fallback. */
 export const storage = {
+  /** Các khóa đang có, bắt đầu bằng `prefix`. */
+  keys(prefix: string = KEY_PREFIX): string[] {
+    const out: string[] = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(prefix)) out.push(k);
+      }
+    } catch {
+      /* localStorage bị chặn */
+    }
+    return out;
+  },
   getNumber(key: string, fallback: number): number {
     try {
       const v = localStorage.getItem(key);

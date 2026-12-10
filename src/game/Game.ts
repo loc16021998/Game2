@@ -25,6 +25,7 @@ import { DECOR } from './decor';
 import { REPLAY, ReplayBuffer, type ReplayPlayer } from './Replay';
 import type { BgSnap } from './Background';
 import { CAUSE_LABEL } from './death';
+import { keepWhere } from '../utils/array';
 
 export type GameState = 'ready' | 'playing' | 'dying' | 'over';
 
@@ -96,6 +97,10 @@ export interface HintStore {
   seen(id: HintId): boolean;
   mark(id: HintId): void;
 }
+
+/** Điều kiện giữ ống / vật phẩm (hàm cố định → không tạo closure mỗi bước). */
+const isOnScreen = (o: Obstacle): boolean => o.x + OW + OBSTACLE.CAP_OVERHANG > -4;
+const isLivePickup = (k: Pickup): boolean => !k.collected && k.x > -30;
 
 /** Trộn seed ngày với số thứ tự ống → RNG riêng cho từng ống. */
 const mixSeed = (seed: number, i: number) => (seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
@@ -343,7 +348,7 @@ export class Game implements DebugControls {
       if (o.kind === 'fakeout_gap' && o.isWarning) return this.showHint('fakeout');
       if (o.kind === 'decoy_bait' && o.x < near) return this.showHint('decoy');
     }
-    if (this.pickups.some((k) => k.active && !k.isBait && k.x < near)) this.showHint('pickup');
+    for (const k of this.pickups) if (k.active && !k.isBait && k.x < near) return this.showHint('pickup');
   }
 
   private renderHint(c: CanvasRenderingContext2D): void {
@@ -535,8 +540,9 @@ export class Game implements DebugControls {
 
     for (const o of this.obstacles) o.update(dt, speed, b.x, this.onFakeoutWarn);
     for (const k of this.pickups) k.update(dt, speed);
-    this.obstacles = this.obstacles.filter((o) => o.x + OW + OBSTACLE.CAP_OVERHANG > -4);
-    this.pickups = this.pickups.filter((k) => !k.collected && k.x > -30);
+    // lọc tại chỗ (120 lần/giây) — không tạo mảng mới mỗi bước
+    keepWhere(this.obstacles, isOnScreen);
+    keepWhere(this.pickups, isLivePickup);
     this.spawnIfNeeded();
 
     // ghi điểm khi vượt qua ống

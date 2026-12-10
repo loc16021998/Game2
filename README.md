@@ -145,6 +145,13 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Rà soát kỹ thuật (v1.7.1)
+Không đổi gameplay / luật / câu thoại / giao diện — chỉ dọn dẹp và gia cố:
+- **Dữ liệu lưu trữ:** mọi hàm đọc `localStorage` kiểm tra kiểu qua `src/utils/validate.ts` (thống kê, Thử thách ngày, nhiệm vụ, hồ sơ, ví, ải, câu thoại). Mã sao lưu khôi phục được mọi khóa `flapRoast.*` nên dữ liệu sai kiểu không còn gây NaN / văng lỗi (vd. nhiệm vụ thiếu `prog`).
+- **Xoá dữ liệu** xoá theo tiền tố `flapRoast.` (giữ tắt tiếng, gợi ý cài, sự kiện đã chào) — tính năng mới thêm khóa không phải nhớ cập nhật danh sách.
+- **Dọn trạng thái:** tắt tiếng giữa ván → ngừng hẳn bộ lên lịch nhạc; đóng bảng clip → dừng video lặp; rời app khi đang quay clip → huỷ clip (không ghi khung đứng hình).
+- **Hiệu năng:** lọc ống / vật phẩm / chớp màn hình tại chỗ (`src/utils/array.ts`) thay vì tạo mảng mới 120 lần/giây; gradient ống tạo 1 lần cho mỗi màu; gradient trời + màu đồi chỉ dựng lại khi màu đổi (màu chuyển stage nay chốt vào đích); replay chép vệt bay theo tham chiếu, dùng lại bảng màu nền. Đo trên Chrome (3000 bước mô phỏng): cấp phát phần mô phỏng ~9.5 MB → ~8.0 MB.
+
 ## Câu thoại thưởng & best hôm nay (v1.7.0)
 - **Bộ câu thoại thưởng:** xong cả 3 nhiệm vụ trong 1 ngày = +1 ngày (chơi thêm trong cùng ngày không tính lại). Mở 🎙️ **Bình Luận Viên** ở 1 ngày, 📱 **Tin Nhắn Của Mẹ** ở 3 ngày, 📜 **Thi Sĩ Lục Bát** ở 7 ngày. Bộ đã mở xen vào câu cà khịa ở Game Over với xác suất 30% (nhãn riêng, vd. “🎙️ BÌNH LUẬN VIÊN”); ván vừa mở bộ mới thì câu đầu tiên lấy luôn từ bộ đó. Dùng chung cơ chế chống lặp 10 câu.
 - Bảng 🎯 nhiệm vụ có mục **🎙️ Bộ câu thoại thưởng**: tiến độ `1/3`, câu mẫu, chạm để bật / tắt từng bộ. Lưu ở `flapRoast.voice` (có trong mã sao lưu).
@@ -213,7 +220,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 **Trình đọc màn hình** — vùng `#sr-live` (aria-live) đọc: lên stage, vượt điểm thách đấu, tạm dừng / tiếp tục, kết quả ván (nguyên nhân + điểm + câu cà khịa).
 
 ## Phát hành (Phase 10)
-**Test tự động** — `npm test` chạy 59 test logic + 5 test máy chủ (≈1 giây), `npm run build` tự chạy test trước, lỗi là dừng:
+**Test tự động** — `npm test` chạy 65 test logic + 5 test máy chủ (≈1 giây), `npm run build` tự chạy test trước, lỗi là dừng:
 | File | Kiểm tra |
 |---|---|
 | `tests/spawner.test.ts` | cùng seed → cùng chuỗi ống; 300 thế giới × 60 ống: khe luôn ≥ mức tối thiểu, vật phẩm luôn với tới được |
@@ -227,6 +234,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 | `tests/campaign.test.ts` | 12 ải hợp lệ (seed/id không trùng, mốc sao tăng, độ khó trong thang), sao theo số ống, mở khóa tuần tự, xu chỉ cho sao mới, thưởng trọn bộ 1 lần, dữ liệu sửa tay |
 | `tests/daily.test.ts` | dateKey đúng định dạng, PRNG theo seed ngày lặp lại được / khác ngày thì khác, nhiệm vụ đổi đúng lúc sang ngày |
 | `tests/voice.test.ts` | bộ câu thoại: mở theo số ngày, cùng ngày chỉ tính 1 lần, bật/tắt, dữ liệu hỏng, câu thay đủ placeholder + không lặp |
+| `tests/robustness.test.ts` | dữ liệu hỏng / sai kiểu (thống kê, ngày, nhiệm vụ thiếu tiến độ, hồ sơ, ví) không gây NaN / lỗi; xoá dữ liệu theo tiền tố; lọc mảng tại chỗ |
 | `tests/meta.test.ts` | thống kê, câu cà khịa không lặp 10 câu, chuỗi Thử thách ngày, sao lưu ↔ khôi phục |
 Test chạy thẳng mã nguồn `src/` (Node tự bỏ kiểu TS; `tests/ts-hooks.mjs` thêm đuôi `.ts`, `tests/setup.mjs` giả localStorage). Vì vậy trong `src/` **không dùng** parameter property / enum / namespace ở các module logic.
 
@@ -332,6 +340,7 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 14 ✓ (v1.4.0)** sự kiện theo mùa (Giáng Sinh, Tết): thời tiết, trang trí ống, xu ×1.5, đồ giới hạn.
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
 - **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
+- **v1.7.1** rà soát kỹ thuật: kiểm tra kiểu dữ liệu lưu trữ, xoá dữ liệu theo tiền tố, dọn nhạc / clip, giảm cấp phát mỗi khung hình.
 - **v1.7.0** câu thoại thưởng theo ngày xong nhiệm vụ (3 bộ), best hôm nay trên nút 📅, test seed ngày.
 - **v1.5.1** rà soát trải nghiệm: Space khi xem replay, nút Back, xoay ngang, vùng chạm 44px, toast khi chơi, màn chờ trên điện thoại.
 - **Tiếp theo** đặt link production (`config/share.ts`) + URL bảng xếp hạng thật.

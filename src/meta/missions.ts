@@ -2,6 +2,7 @@ import { ALL_DONE_XP, MISSION_XP, MISSIONS, missionById, type MissionDef, type M
 import type { DeathRecord } from '../game/death';
 import { createRng } from '../utils/rng';
 import { storage } from '../utils/storage';
+import { count, isObj } from '../utils/validate';
 import { dateKey, hashSeed } from './daily';
 
 /**
@@ -48,13 +49,23 @@ const fresh = (date: string): MissionState => ({
 
 export function loadMissions(): MissionState {
   const today = dateKey();
-  const s = storage.getJSON<MissionState>(MISSIONS_KEY);
-  if (!s || s.date !== today || !Array.isArray(s.ids) || s.ids.length !== 3 || s.ids.some((id) => !missionById(id))) {
+  const raw = storage.getJSON<unknown>(MISSIONS_KEY);
+  const ids = isObj(raw) && Array.isArray(raw.ids) ? raw.ids : null;
+  if (!isObj(raw) || raw.date !== today || !ids || ids.length !== 3 || ids.some((id) => typeof id !== 'string' || !missionById(id))) {
     const f = fresh(today);
     storage.setJSON(MISSIONS_KEY, f);
     return f;
   }
-  return s;
+  // tiến độ hỏng / thiếu → về 0 thay vì làm văng lỗi lúc cộng tiến độ
+  const arr = (v: unknown) => (Array.isArray(v) && v.length === 3 ? v : [0, 0, 0]);
+  return {
+    date: today,
+    ids: ids as string[],
+    prog: arr(raw.prog).map((n) => count(n)),
+    done: arr(raw.done).map((d) => d === true),
+    rerolled: raw.rerolled === true,
+    allDone: raw.allDone === true,
+  };
 }
 
 const save = (s: MissionState) => storage.setJSON(MISSIONS_KEY, s);

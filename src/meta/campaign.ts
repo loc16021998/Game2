@@ -1,5 +1,6 @@
 import { MAX_STARS, QUESTS, QUEST_COINS, questById, questIndex, type QuestDef } from '../data/campaign';
 import { storage } from '../utils/storage';
+import { count, finiteNum } from '../utils/validate';
 
 /** Phase 16: tiến độ Ải thử thách */
 export const CAMPAIGN_KEY = 'flapRoast.campaign';
@@ -24,7 +25,7 @@ function cleanMap(raw: unknown, max: number): Record<string, number> {
   if (!raw || typeof raw !== 'object') return out;
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!questById(k)) continue;
-    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = Math.min(max, Math.floor(v));
+    if (finiteNum(v) && v >= 0) out[k] = count(v, 0, max);
   }
   return out;
 }

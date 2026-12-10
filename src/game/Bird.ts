@@ -24,7 +24,8 @@ export class Bird {
   /** Phase 12: bản sao để vẽ lại trong replay (vệt mờ copy riêng). */
   clone(): Bird {
     const b: Bird = Object.create(Bird.prototype);
-    Object.assign(b, this, { trail: this.trail.map((p) => ({ x: p.x, y: p.y })) });
+    // điểm vệt bay là bất biến (chỉ thêm đầu / bỏ đuôi) → chép mảng tham chiếu là đủ, không tạo lại từng điểm
+    Object.assign(b, this, { trail: this.trail.slice() });
     return b;
   }
 

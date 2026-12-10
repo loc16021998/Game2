@@ -1,10 +1,9 @@
 import { ACHIEVEMENTS, RANKS, rankFor, type Achievement, type RankTier, type StatsView } from '../data/badges';
 import { STORAGE_KEYS } from '../game/config';
-import type { DeathRecord } from '../game/death';
-import { storage } from '../utils/storage';
+import { DEATH_CONTEXTS, type DeathRecord } from '../game/death';
+import { KEY_PREFIX, storage } from '../utils/storage';
+import { count, isObj, strList } from '../utils/validate';
 import { resetProgress } from './progress';
-import { MISSIONS_KEY } from './missions';
-import { CHALLENGE_KEY } from './challenge';
 
 /** Thống kê lưu trong localStorage['flapRoast.stats']. */
 export interface PlayerStats extends StatsView {
@@ -31,10 +30,18 @@ const empty = (): PlayerStats => ({
 });
 
 export function loadStats(): PlayerStats {
-  const raw = storage.getJSON<Partial<PlayerStats>>(STORAGE_KEYS.STATS);
-  const s: PlayerStats = { ...empty(), ...(raw ?? {}) };
-  if (!Array.isArray(s.unlockedBadges)) s.unlockedBadges = [];
-  if (typeof s.deaths !== 'object' || !s.deaths) s.deaths = {};
+  const stored = storage.getJSON<unknown>(STORAGE_KEYS.STATS);
+  const raw = isObj(stored) ? stored : null;
+  const s: PlayerStats = empty();
+  if (raw) {
+    // dữ liệu cũ / sửa tay / khôi phục từ mã sao lưu → chỉ nhận đúng kiểu
+    s.bestScore = count(raw.bestScore, 0, 1e5);
+    s.totalRuns = count(raw.totalRuns);
+    s.bestCombo = count(raw.bestCombo, 0, 1e5);
+    s.totalPickups = count(raw.totalPickups);
+    s.unlockedBadges = strList(raw.unlockedBadges, 40);
+    if (isObj(raw.deaths)) for (const c of DEATH_CONTEXTS) if (raw.deaths[c] !== undefined) s.deaths[c] = count(raw.deaths[c]);
+  }
   if (!raw) {
     // migrate Best của Phase 1–2
     s.bestScore = Math.max(s.bestScore, storage.getNumber(STORAGE_KEYS.BEST, 0));
@@ -49,19 +56,13 @@ export function saveStats(s: PlayerStats): void {
   storage.setJSON(STORAGE_KEYS.STATS, s);
 }
 
+/** Giữ lại khi xoá dữ liệu: lựa chọn theo máy, không phải tiến độ chơi. */
+const KEEP_ON_RESET: ReadonlySet<string> = new Set([STORAGE_KEYS.MUTED, 'flapRoast.installSnoozeUntil', 'flapRoast.eventSeen']);
+
 export function resetStats(): void {
-  storage.remove(STORAGE_KEYS.STATS);
-  storage.remove(STORAGE_KEYS.BEST);
-  storage.remove(STORAGE_KEYS.RECENT_LINES);
-  storage.remove(STORAGE_KEYS.LAST_DEATH);
-  storage.remove(STORAGE_KEYS.DAILY);
-  storage.remove(STORAGE_KEYS.SKIN);
-  storage.remove(STORAGE_KEYS.HINTS);
-  storage.remove(STORAGE_KEYS.MODE);
-  storage.remove(STORAGE_KEYS.GHOST);
-  storage.remove(STORAGE_KEYS.SETTINGS);
-  for (const k of ['flapRoast.history', 'flapRoast.lbOutbox', 'flapRoast.lbConfirmed', 'flapRoast.profile', 'flapRoast.practice', 'flapRoast.wallet', 'flapRoast.runlog', 'flapRoast.campaign', 'flapRoast.voice', MISSIONS_KEY, CHALLENGE_KEY]) storage.remove(k);
-  resetProgress();
+  // xoá theo tiền tố → khóa của tính năng mới tự được xoá, không phải nhớ thêm vào danh sách
+  for (const k of storage.keys(KEY_PREFIX)) if (!KEEP_ON_RESET.has(k)) storage.remove(k);
+  resetProgress(); // XP có bộ nhớ đệm trong module
 }
 
 /**

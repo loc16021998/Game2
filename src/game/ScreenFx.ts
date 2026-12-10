@@ -1,5 +1,8 @@
 import { FX_PRESETS, SCREEN_FX, type FlashSpec, type FxName } from '../config/effects';
 import { WORLD } from './config';
+import { keepWhere } from '../utils/array';
+
+const flashAlive = (f: ActiveFlash): boolean => f.t < f.dur;
 
 interface ActiveFlash extends FlashSpec {
   t: number;
@@ -66,8 +69,10 @@ export class ScreenFx {
   update(dt: number): void {
     this.t += dt;
     this.trauma = Math.max(0, this.trauma - SCREEN_FX.DECAY * dt);
-    for (const f of this.flashes) f.t += dt;
-    this.flashes = this.flashes.filter((f) => f.t < f.dur);
+    if (this.flashes.length) {
+      for (const f of this.flashes) f.t += dt;
+      keepWhere(this.flashes, flashAlive);
+    }
     if (this.fade && (this.fade.t += dt) >= this.fade.dur) this.fade = null;
   }
 

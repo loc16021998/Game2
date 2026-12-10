@@ -1,5 +1,6 @@
 import { STORAGE_KEYS } from '../game/config';
 import { storage } from '../utils/storage';
+import { count, isDateKey, isObj } from '../utils/validate';
 
 /**
  * Thử thách ngày: mọi người chơi cùng một "bộ đề" (seed theo ngày, giờ máy người chơi).
@@ -44,11 +45,18 @@ export function hashSeed(text: string): number {
 
 export const dailySeed = (key = dateKey()): number => hashSeed(`flap-roast:${key}`);
 
-const fresh = (): DailyState => ({ date: dateKey(), best: 0, attempts: 0, streak: 0, bestStreak: 0, lastDate: null, totalDays: 0 });
-
 export function loadDaily(): DailyState {
-  const raw = storage.getJSON<Partial<DailyState>>(STORAGE_KEYS.DAILY);
-  const s: DailyState = { ...fresh(), ...(raw ?? {}) };
+  const stored = storage.getJSON<unknown>(STORAGE_KEYS.DAILY);
+  const raw = isObj(stored) ? stored : {};
+  const s: DailyState = {
+    date: isDateKey(raw.date) ? raw.date : dateKey(),
+    best: count(raw.best, 0, 1e5),
+    attempts: count(raw.attempts),
+    streak: count(raw.streak),
+    bestStreak: count(raw.bestStreak),
+    lastDate: isDateKey(raw.lastDate) ? raw.lastDate : null,
+    totalDays: count(raw.totalDays),
+  };
   const today = dateKey();
   if (s.date !== today) {
     s.date = today;

@@ -1,4 +1,5 @@
 import { levelInfo } from '../data/levels';
+import { KEY_PREFIX, storage } from '../utils/storage';
 
 /**
  * Phase 10 — Sao lưu / khôi phục dữ liệu chơi (mọi tiến độ chỉ nằm trong localStorage của máy).
@@ -7,7 +8,6 @@ import { levelInfo } from '../data/levels';
  */
 export const BACKUP_PREFIX = 'FR1.';
 const APP = 'flap-roast';
-const KEY_PREFIX = 'flapRoast.';
 /** Không sao lưu: dữ liệu theo máy / tạm thời / quá lớn */
 const SKIP = new Set([
   'flapRoast.dailyGhost', // đường bay bóng ma (lớn, chỉ có giá trị trong ngày)
@@ -35,15 +35,7 @@ export interface BackupSummary {
 }
 
 function listKeys(): string[] {
-  const out: string[] = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(KEY_PREFIX) && !SKIP.has(k)) out.push(k);
-    }
-  } catch {
-    /* localStorage bị chặn */
-  }
+  const out = storage.keys(KEY_PREFIX).filter((k) => !SKIP.has(k));
   return out.sort();
 }
 

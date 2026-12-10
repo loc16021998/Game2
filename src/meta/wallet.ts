@@ -1,6 +1,7 @@
 import { COIN_RULES, TRAILS, itemId, trailById, type TrailDef } from '../data/shop';
 import type { MissionTier } from '../data/missions';
 import { storage } from '../utils/storage';
+import { count, strList } from '../utils/validate';
 
 /** Phase 13: ví xu + đồ đã mua + vệt bay đang dùng */
 export const WALLET_KEY = 'flapRoast.wallet';
@@ -16,15 +17,14 @@ export interface WalletState {
 
 const fresh = (): WalletState => ({ coins: 0, earned: 0, owned: [], trail: 'skin' });
 
-const okNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 export function loadWallet(): WalletState {
   const raw = storage.getJSON<Partial<WalletState>>(WALLET_KEY);
   if (!raw || typeof raw !== 'object') return fresh();
-  const owned = Array.isArray(raw.owned) ? [...new Set(raw.owned.filter((x): x is string => typeof x === 'string' && x.length < 40))] : [];
+  const owned = strList(raw.owned, 39);
   const st: WalletState = {
-    coins: okNum(raw.coins) ? Math.min(MAX_COINS, Math.floor(raw.coins)) : 0,
-    earned: okNum(raw.earned) ? Math.floor(raw.earned) : 0,
+    coins: count(raw.coins, 0, MAX_COINS),
+    earned: count(raw.earned, 0, Number.MAX_SAFE_INTEGER),
     owned,
     trail: typeof raw.trail === 'string' ? raw.trail : 'skin',
   };

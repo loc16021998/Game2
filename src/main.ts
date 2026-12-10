@@ -1628,6 +1628,8 @@ function closeSheets(restoreFocus = true): void {
 
 function hideSheets(): void {
   for (const s of ALL_SHEETS) s.hidden = true;
+  // video clip lặp vô hạn → dừng khi bảng đóng (không chạy ngầm tốn pin)
+  if (!clipEl.video.paused) clipEl.video.pause();
 }
 
 function renderBadgesSheet(): void {
@@ -1765,7 +1767,8 @@ function toggleMute(): void {
   storage.set(STORAGE_KEYS.MUTED, sfx.muted);
   renderMute();
   if (!sheetSettings.hidden) renderSettings();
-  if (!sfx.muted && game.state === 'playing' && !game.paused && !music.playing) music.resume();
+  if (sfx.muted) music.stop(0.1); // tắt tiếng → ngừng lên lịch nốt nhạc (đỡ tốn CPU), giữ "muốn phát" qua resume
+  else if (game.state === 'playing' && !game.paused && !music.playing) music.resume();
 }
 
 // ───────── Cài đặt ─────────
@@ -2377,6 +2380,8 @@ requestAnimationFrame(frame);
 function onLeave(): void {
   game.pause();
   sfx.suspend();
+  // đang quay clip mà rời app → khung hình đứng yên sẽ bị ghi vào clip → huỷ luôn
+  if (clipRec) game.stopReplay();
 }
 document.addEventListener('visibilitychange', () => {
   lastT = performance.now();

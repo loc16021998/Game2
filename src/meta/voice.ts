@@ -1,5 +1,6 @@
 import { VOICE_PACKS, voicePackById, type VoicePack } from '../data/voicePacks';
 import { storage } from '../utils/storage';
+import { count, isDateKey, isObj, strList } from '../utils/validate';
 
 /**
  * Phần thưởng câu thoại: đếm số ngày làm xong cả 3 nhiệm vụ → mở bộ câu thoại.
@@ -19,13 +20,12 @@ export interface VoiceState {
 const fresh = (): VoiceState => ({ fullDays: 0, lastFullDate: null, off: [] });
 
 export function loadVoice(): VoiceState {
-  const raw = storage.getJSON<Partial<VoiceState>>(VOICE_KEY);
-  if (!raw || typeof raw !== 'object') return fresh();
-  const n = raw.fullDays;
+  const raw = storage.getJSON<unknown>(VOICE_KEY);
+  if (!isObj(raw)) return fresh();
   return {
-    fullDays: typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.min(100000, Math.floor(n)) : 0,
-    lastFullDate: typeof raw.lastFullDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastFullDate) ? raw.lastFullDate : null,
-    off: Array.isArray(raw.off) ? [...new Set(raw.off.filter((id): id is string => typeof id === 'string' && !!voicePackById(id)))] : [],
+    fullDays: count(raw.fullDays, 0, 100000),
+    lastFullDate: isDateKey(raw.lastFullDate) ? raw.lastFullDate : null,
+    off: strList(raw.off).filter((id) => !!voicePackById(id)),
   };
 }
 
