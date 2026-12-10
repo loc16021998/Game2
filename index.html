@@ -131,6 +131,7 @@
           <div id="stats-grid" class="stats-grid"></div>
           <button id="btn-analysis" class="secondary-btn analysis-btn" type="button">📊 Phân tích lối chơi</button>
           <button id="btn-album" class="secondary-btn analysis-btn" type="button">📖 Sổ tay cà khịa</button>
+          <button id="btn-weekly" class="secondary-btn analysis-btn" type="button">📰 Bản tin tuần</button>
           <h4>🎨 Skin chim <small id="skin-count"></small></h4>
           <div id="skin-grid" class="skin-grid"></div>
           <h4>📅 Thử thách ngày</h4>
@@ -212,6 +213,31 @@
           <details class="fb-preview"><summary>Xem trước nội dung sẽ copy</summary><pre id="fb-preview"></pre></details>
           <button id="fb-copy" class="primary-btn fb-copy" type="button">📋 Copy góp ý</button>
           <textarea id="fb-manual" class="fb-text" rows="6" readonly hidden aria-label="Nội dung góp ý — giữ để chọn và copy"></textarea>
+        </div>
+      </section>
+
+      <!-- Phase 18: Bản tin tuần -->
+      <section id="sheet-weekly" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="wk-title">
+        <div class="sheet-card settings">
+          <header><h3 id="wk-title">📰 Bản tin tuần</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <div id="wk-tabs" class="seg wk-tabs" role="radiogroup" aria-label="Chọn tuần">
+            <button type="button" role="radio" data-wk="last" aria-checked="true">Tuần trước</button>
+            <button type="button" role="radio" data-wk="current" aria-checked="false">Tuần này</button>
+          </div>
+          <div id="wk-body" class="wk-body" aria-live="polite"></div>
+          <div id="wk-actions" class="wk-actions">
+            <button id="wk-card" class="primary-btn" type="button">🖼️ Thẻ ảnh để khoe</button>
+            <button id="wk-copy" class="secondary-btn" type="button">📋 Copy chữ</button>
+          </div>
+          <div id="wk-cardbox" class="wk-cardbox" hidden>
+            <img id="wk-img" alt="Thẻ bản tin tuần" />
+            <div class="wk-actions">
+              <button id="wk-share" class="primary-btn" type="button">📤 Gửi ảnh</button>
+              <button id="wk-dl" class="secondary-btn" type="button">⬇️ Tải PNG</button>
+            </div>
+          </div>
+          <textarea id="wk-manual" class="fb-text" rows="7" readonly hidden aria-label="Bản tin tuần — giữ để chọn và copy"></textarea>
+          <p class="set-note">Tính từ thứ Hai đến Chủ nhật, chỉ các ván được tính điểm (không tính luyện tập, ải). Sang tuần mới, lần mở game đầu tiên sẽ tự hiện bản tin tuần trước (một lần).</p>
         </div>
       </section>
 

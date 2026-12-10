@@ -51,7 +51,9 @@ import { displayUrl } from './config/share';
 import { TRAILS, itemId, type TrailDef } from './data/shop';
 import { buy, coinsForRun, currentTrail, earn, equipTrail, loadWallet, owns, ownsTrail, saveWallet, type WalletState } from './meta/wallet';
 import { drawTrail } from './game/trails';
-import { appendRun, loadRunLog } from './meta/runlog';
+import { appendRun, entryOf, loadRunLog } from './meta/runlog';
+import { loadWeekly, markRecapShown, recapToShow, recaps, recordWeekRun, type Recap } from './meta/weekly';
+import { WEEKLY_FILENAME, buildWeeklyText, fmtMinutes, renderWeeklyCard, vsLine } from './share/weeklyCard';
 import { INSIGHTS, analyze, stageIndexOf, type TipAction } from './meta/insights';
 import { activeEvent, eventOpen, setEventOverride, type ActiveEvent } from './meta/events';
 import { BIRD } from './config/balance';
@@ -505,6 +507,163 @@ $('set-feedback').addEventListener('click', () => {
   openFeedback();
 });
 
+// ───────── Phase 18: Bản tin tuần ─────────
+
+const wk = {
+  sheet: $('sheet-weekly'),
+  tabs: $('wk-tabs'),
+  body: $('wk-body'),
+  actions: $('wk-actions'),
+  card: $<HTMLButtonElement>('wk-card'),
+  copy: $<HTMLButtonElement>('wk-copy'),
+  cardBox: $('wk-cardbox'),
+  img: $<HTMLImageElement>('wk-img'),
+  share: $<HTMLButtonElement>('wk-share'),
+  dl: $<HTMLButtonElement>('wk-dl'),
+  manual: $<HTMLTextAreaElement>('wk-manual'),
+  which: 'last' as 'last' | 'current',
+  file: null as File | null,
+  url: '',
+};
+// lần đầu có tính năng: dựng lại 2 tuần gần nhất từ nhật ký ván
+loadWeekly(loadRunLog);
+
+function weeklyNow(): { last: Recap | null; current: Recap | null } {
+  return recaps(loadWeekly());
+}
+
+function shownRecap(): Recap | null {
+  const r = weeklyNow();
+  return wk.which === 'last' ? r.last : r.current;
+}
+
+function renderWeekly(): void {
+  const r = weeklyNow();
+  if (wk.which === 'last' && !r.last && r.current) wk.which = 'current';
+  for (const b of wk.tabs.querySelectorAll<HTMLButtonElement>('button[data-wk]')) {
+    const on = b.dataset.wk === wk.which;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  const rc = wk.which === 'last' ? r.last : r.current;
+  resetWeeklyCard();
+  wk.actions.hidden = !rc;
+  if (!rc) {
+    wk.body.replaceChildren(
+      h('p', 'an-empty', wk.which === 'last' ? '📭 Tuần trước bạn chưa bay ván nào được tính. Xem “Tuần này” nhé!' : '📭 Tuần này chưa có ván nào. Bay một ván rồi quay lại!'),
+    );
+    return;
+  }
+  const head = h('div', 'wk-head');
+  head.append(h('small', '', `${rc.range}${rc.live ? ' · đến hôm nay' : ''}`), h('span', 'wk-icon', rc.title.icon), h('b', '', rc.title.name), h('p', '', `“${rc.title.text}”`));
+  const kpis = h('div', 'an-kpis');
+  const tile = (label: string, value: string) => {
+    const d = h('div');
+    d.append(h('small', '', label), h('b', '', value));
+    return d;
+  };
+  kpis.append(
+    tile('Best tuần', String(rc.best)),
+    tile('Số ván', String(rc.runs)),
+    tile('Ống đã qua', String(rc.pipes)),
+    tile('Ngày chơi', `${rc.daysActive}/7`),
+  );
+  const facts = h('ul', 'wk-facts');
+  const li = (t: string) => facts.append(h('li', '', t));
+  li(`⏱️ Bay tổng ${fmtMinutes(rc.ms)} · 🎁 ${rc.picks} vật phẩm`);
+  if (rc.pb > 0) li(`🚀 Phá kỷ lục cá nhân ${rc.pb} lần`);
+  if (rc.topCause) li(`💀 Hay thua vì: ${CONTEXT_LABEL[rc.topCause.key]} (${Math.round(rc.topCause.pct * 100)}%)`);
+  li(vsLine(rc) ? `📊 ${vsLine(rc)}` : '📊 Tuần trước đó chưa chơi — chưa có gì để so.');
+  wk.body.replaceChildren(head, kpis, facts);
+}
+
+function resetWeeklyCard(): void {
+  wk.cardBox.hidden = true;
+  wk.manual.hidden = true;
+  wk.file = null;
+  if (wk.url) URL.revokeObjectURL(wk.url);
+  wk.url = '';
+}
+
+function openWeekly(which?: 'last' | 'current'): void {
+  if (which) wk.which = which;
+  renderWeekly();
+  openSheet(wk.sheet);
+}
+
+wk.tabs.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-wk]');
+  if (!b) return;
+  wk.which = b.dataset.wk === 'current' ? 'current' : 'last';
+  renderWeekly();
+});
+wk.copy.addEventListener('click', async () => {
+  const rc = shownRecap();
+  if (!rc) return;
+  sfx.unlock();
+  const text = buildWeeklyText(rc);
+  if (await copyText(text)) {
+    sfx.pop();
+    toast('📋 Đã copy bản tin — dán vào Zalo / Messenger nhé', 2600);
+  } else {
+    wk.manual.value = text;
+    wk.manual.hidden = false;
+    wk.manual.focus();
+    wk.manual.select();
+    toast('⚠️ Không copy tự động được — giữ vào ô bên dưới để copy', 3000);
+  }
+});
+wk.card.addEventListener('click', async () => {
+  const rc = shownRecap();
+  if (!rc) return;
+  sfx.unlock();
+  wk.card.disabled = true;
+  try {
+    const blob = await canvasToBlob(renderWeeklyCard(rc, equippedSkin(stats, daily)));
+    resetWeeklyCard();
+    if (!blob) return toast('⚠️ Máy này không tạo được ảnh — dùng “Copy chữ” nhé');
+    wk.url = URL.createObjectURL(blob);
+    wk.file = new File([blob], WEEKLY_FILENAME, { type: 'image/png' });
+    wk.img.src = wk.url;
+    wk.share.hidden = debug.shareFallback || !canShareFile(wk.file);
+    wk.cardBox.hidden = false;
+    wk.cardBox.scrollIntoView({ block: 'nearest' });
+  } finally {
+    wk.card.disabled = false;
+  }
+});
+wk.share.addEventListener('click', async () => {
+  const rc = shownRecap();
+  if (!wk.file || !rc) return;
+  try {
+    await navigator.share({ files: [wk.file], title: SHARE.GAME_NAME, text: buildWeeklyText(rc) });
+    toast('✅ Đã gửi bản tin!');
+  } catch (e) {
+    if (!(e instanceof DOMException && e.name === 'AbortError')) toast('⚠️ Không gửi được — thử “Tải PNG” hoặc nhấn giữ ảnh');
+  }
+});
+wk.dl.addEventListener('click', () => {
+  if (!wk.file) return;
+  downloadBlob(wk.file, WEEKLY_FILENAME);
+  toast('⬇️ Đang tải ảnh… (WebView: nhấn giữ ảnh để lưu)', 2600);
+});
+$('btn-weekly').addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openWeekly('last');
+});
+
+/** Sang tuần mới: tự bật bản tin tuần trước 1 lần (chỉ ở màn chờ, không chen bảng khác). */
+function maybeGreetWeekly(): void {
+  const wkKey = recapToShow(loadWeekly());
+  if (!wkKey) return;
+  setTimeout(() => {
+    if (game.state !== 'ready' || isSheetOpen()) return; // để lần mở sau
+    markRecapShown(wkKey);
+    openWeekly('last');
+  }, 1500);
+}
+
 function openAlbum(): void {
   renderAlbum();
   openSheet(sheetAlbum);
@@ -789,7 +948,10 @@ function onGameOver(record: DeathRecord): void {
   if (isDaily ? dres?.isNewDailyBest && record.score > 0 : result.isNewBest) setTimeout(() => haptic('newBest'), 500);
   // thách đấu: không vào kỷ lục / bảng xếp hạng (link có thể bị sửa tay)
   // Phase 16: ải bắt đầu ở độ khó riêng → không đưa vào phân tích / lịch sử / bảng xếp hạng
-  if (!cheated && runMode !== 'quest') appendRun(record); // Phase 15: nhật ký phân tích (cả thách đấu)
+  if (!cheated && runMode !== 'quest') {
+    appendRun(record); // Phase 15: nhật ký phân tích (cả thách đấu)
+    recordWeekRun(entryOf(record), result.isNewBest); // Phase 18: bản tin tuần
+  }
   if (!cheated && runMode !== 'challenge' && runMode !== 'quest') recordHistory({ score: record.score, context: record.context, at: record.at }, isDaily ? daily.date : null);
   if (!cheated && runMode !== 'challenge' && runMode !== 'quest') maybeSubmit(record, isDaily);
   if (qres?.allStarsNow) setTimeout(() => haptic('newBest'), 500);
@@ -2325,6 +2487,7 @@ game.setGhost(settings.ghost ? loadGhost() : null);
 renderMute();
 renderReady();
 renderInstallBanner();
+if (!incomingVs) maybeGreetWeekly();
 if (DEBUG_ALLOWED) installDebugUI(app, game, debug, (msg) => toast(msg, 1400)); // bản phát hành: bị loại khỏi bundle
 if (import.meta.env.DEV) {
   // truy cập từ console: meta.stats(), meta.recent(), meta.missions(), meta.xp(500), meta.reset()

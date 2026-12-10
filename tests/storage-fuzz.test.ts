@@ -18,6 +18,7 @@ import { equippedSkin } from '../src/meta/skins.ts';
 import { alreadyConfirmed, enqueue, pendingCount } from '../src/online/outbox.ts';
 import { collectLine, loadAlbum } from '../src/meta/album.ts';
 import { RARE_LINES } from '../src/data/album.ts';
+import { loadWeekly, recapToShow, recaps, recordWeekRun } from '../src/meta/weekly.ts';
 import { run } from './helpers.ts';
 
 /**
@@ -27,7 +28,7 @@ import { run } from './helpers.ts';
 const KEYS = [
   'album', 'best', 'campaign', 'challenge', 'daily', 'dailyGhost', 'eventSeen', 'hintsSeen', 'history', 'installSnoozeUntil', 'lastDeath',
   'lbConfirmed', 'lbOutbox', 'missions', 'mode', 'muted', 'practice', 'profile', 'progress', 'recentLines', 'runlog', 'settings',
-  'skin', 'stats', 'voice', 'wallet',
+  'skin', 'stats', 'voice', 'wallet', 'weekly',
 ].map((k) => KEY_PREFIX + k);
 
 const GARBAGE = ['5', '"chuỗi"', 'null', 'true', '[]', '[null,1,"x",{}]', '{}', '{"a":null}', 'không phải JSON {', '', '{"top":[null,5],"daily":7,"ys":"x","date":3}'];
@@ -55,6 +56,9 @@ const loadAll = () => {
   enqueue({ player: 'p', name: 'n', score: 3, pipes: 3, durationMs: 1, board: 'all', skin: 'classic', v: '1' } as never);
   pendingCount();
   alreadyConfirmed('all', 3);
+  recaps(loadWeekly(loadRunLog));
+  recapToShow(loadWeekly());
+  recordWeekRun({ at: Date.now(), s: 3, p: 3, c: 'hit_static', st: 'warmup', m: 'normal', d: 1, k: 0 }, false);
 };
 
 beforeEach(() => localStorage.clear());

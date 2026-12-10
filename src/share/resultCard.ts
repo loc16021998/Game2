@@ -163,12 +163,12 @@ export function canvasToBlob(cv: HTMLCanvasElement): Promise<Blob | null> {
 
 // ───────── helpers ─────────
 
-function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+export function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   c.beginPath();
   c.roundRect(x, y, w, h, r);
 }
 
-function outlined(c: CanvasRenderingContext2D, t: string, x: number, y: number, f: string, fill: string, stroke: number): void {
+export function outlined(c: CanvasRenderingContext2D, t: string, x: number, y: number, f: string, fill: string, stroke: number): void {
   c.font = f;
   c.lineJoin = 'round';
   c.lineWidth = stroke;
@@ -223,7 +223,7 @@ function pill(
   c.fillText(text, x + w / 2, y + h / 2 + 2, w - 30);
 }
 
-function hills(c: CanvasRenderingContext2D, W: number, base: number, amp: number, k: number, color: string, ph: number): void {
+export function hills(c: CanvasRenderingContext2D, W: number, base: number, amp: number, k: number, color: string, ph: number): void {
   c.fillStyle = color;
   c.beginPath();
   c.moveTo(0, base + 200);
@@ -233,7 +233,7 @@ function hills(c: CanvasRenderingContext2D, W: number, base: number, amp: number
   c.fill();
 }
 
-function wrap(c: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+export function wrap(c: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const words = text.split(/\s+/);
   const out: string[] = [];
   let cur = '';

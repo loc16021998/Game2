@@ -2631,3 +2631,76 @@ textarea {
 .fb-copy {
   width: 100%;
 }
+
+/* ───────── Phase 18: Bản tin tuần ───────── */
+.wk-tabs {
+  margin-bottom: 2cqw;
+}
+.wk-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2cqw;
+}
+.wk-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2.4cqw;
+  border-radius: 2.4cqw;
+  background: #fff3c4;
+  border: 0.5cqw solid var(--ink);
+}
+.wk-head small {
+  font-size: 3cqw;
+  font-weight: 800;
+  opacity: 0.7;
+}
+.wk-icon {
+  font-size: 11cqw;
+  line-height: 1.2;
+}
+.wk-head b {
+  font-size: 5.4cqw;
+}
+.wk-head p {
+  font-size: 3.4cqw;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-top: 1cqw;
+}
+.wk-facts {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1cqw;
+  font-size: 3.4cqw;
+  font-weight: 700;
+}
+.wk-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2cqw;
+  margin-top: 2.4cqw;
+}
+.wk-actions[hidden],
+.wk-cardbox[hidden],
+.wk-actions button[hidden] {
+  display: none;
+}
+.wk-actions button {
+  width: 100%;
+  font-size: 3.6cqw;
+}
+.wk-cardbox {
+  margin-top: 2.4cqw;
+}
+.wk-cardbox img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 2.4cqw;
+  border: 0.5cqw solid var(--ink);
+  background: #ddd;
+  -webkit-touch-callout: default;
+}
