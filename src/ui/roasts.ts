@@ -25,6 +25,8 @@ export interface Roast {
   text: string;
   /** câu gốc (chưa thay placeholder) — dùng làm khóa chống lặp */
   key: string;
+  /** nhãn riêng (câu từ bộ câu thoại thưởng) — không có thì dùng nhãn theo kind */
+  tag?: string;
 }
 
 let recent: string[] = (storage.getJSON<string[]>(STORAGE_KEYS.RECENT_LINES) ?? []).filter((x) => typeof x === 'string');
@@ -89,12 +91,22 @@ export function generateRoast({ record: r, best, isNewBest, rankName }: RoastInp
   // câu có thể được mượn từ pool kiểu còn lại → nhãn theo câu thực tế
   const finalKind: Roast['kind'] = contextPool(r, 'excuse').includes(raw) ? 'excuse' : 'roast';
 
-  const text = raw
+  return { kind: finalKind, text: fill(raw, r, best, rankName), key: raw };
+}
+
+function fill(raw: string, r: DeathRecord, best: number, rankName: string): string {
+  return raw
     .replaceAll('{score}', String(r.score))
     .replaceAll('{best}', String(best))
     .replaceAll('{pickups}', String(r.pickups))
     .replaceAll('{combo}', String(Math.max(2, r.maxCombo)))
     .replaceAll('{rank}', rankName)
     .replaceAll('{gap}', String(Math.max(0, best - r.score)));
-  return { kind: finalKind, text, key: raw };
+}
+
+/** Câu từ bộ câu thoại thưởng (dùng chung cơ chế chống lặp với kho chính). */
+export function packRoast({ record: r, best, rankName }: RoastInput, lines: readonly string[], tag: string): Roast {
+  const raw = pickFresh(lines, []);
+  remember(raw);
+  return { kind: 'roast', text: fill(raw, r, best, rankName), key: raw, tag };
 }

@@ -7,7 +7,9 @@ import { ACHIEVEMENTS, RANKS, nextRank, rankFor } from './data/badges';
 import { LINE_TAG } from './data/excuses';
 import { SHARE } from './config/share';
 import { Sfx } from './audio/Sfx';
-import { generateRoast, clearRecentLines, recentLines, type Roast } from './ui/roasts';
+import { generateRoast, clearRecentLines, packRoast, recentLines, type Roast } from './ui/roasts';
+import { VOICE_CHANCE, VOICE_PACKS, type VoicePack } from './data/voicePacks';
+import { activePacks, isPackUnlocked, loadVoice, nextPack, recordFullDay, saveVoice, togglePack } from './meta/voice';
 import { loadStats, recordRun, resetStats, topRank, type PlayerStats, type RunResult } from './meta/stats';
 import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareText, type ShareResult } from './share/share';
 import { BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
@@ -131,6 +133,8 @@ const misEl = {
   list: $('mission-list'),
   foot: $('mission-foot'),
   rewards: $('lv-rewards'),
+  voiceNote: $('voice-note'),
+  voicePacks: $('voice-packs'),
 };
 const lbEl = {
   tabs: $('lb-tabs'),
@@ -288,6 +292,17 @@ let practice = loadPractice();
 if (practice.on && mode !== 'normal') practice = { ...practice, on: false };
 const music = new Music(sfx);
 let profile = loadProfile();
+// Bộ câu thoại thưởng: tính cả ngày hôm nay nếu đã xong 3 nhiệm vụ từ trước khi có tính năng này
+let voice = loadVoice();
+{
+  const m = loadMissions();
+  if (m.allDone) {
+    const r = recordFullDay(voice, m.date);
+    if (r.state !== voice) saveVoice((voice = r.state));
+  }
+}
+/** bộ vừa mở ở ván này → câu thoại Game Over lấy luôn từ bộ đó */
+let freshPack: VoicePack | null = null;
 
 // ───────── Toast ─────────
 
@@ -309,8 +324,12 @@ function showRoast(): void {
   if (!last) return;
   if (last.vs && challenge) return showChallengeRoast(last.vs, challenge.name);
   const rank = rankFor(last.record.score);
-  last.roast = generateRoast({ record: last.record, best: stats.bestScore, isNewBest: last.result.isNewBest, rankName: rank.name });
-  el.roastTag.textContent = LINE_TAG[last.roast.kind];
+  const input = { record: last.record, best: stats.bestScore, isNewBest: last.result.isNewBest, rankName: rank.name };
+  const packs = activePacks(voice);
+  const pack = freshPack ?? (packs.length && Math.random() < VOICE_CHANCE ? packs[Math.floor(Math.random() * packs.length)] : null);
+  freshPack = null;
+  last.roast = pack ? packRoast(input, pack.lines, pack.tag) : generateRoast(input);
+  el.roastTag.textContent = last.roast.tag ?? LINE_TAG[last.roast.kind];
   el.roastTag.dataset.kind = last.roast.kind;
   el.roastText.textContent = last.roast.text;
 }
@@ -508,6 +527,13 @@ function onGameOver(record: DeathRecord): void {
   if (runMode === 'daily') game.setMode('daily', dailySeed()); // qua ngày mới giữa chừng → ván sau dùng đề mới
   // Phase 8: nhiệm vụ + XP (trước khi so skin → skin mở theo cấp hiện ngay ván này)
   const mres = cheated ? null : applyRun(record);
+  // xong cả 3 nhiệm vụ hôm nay → +1 ngày, có thể mở bộ câu thoại mới
+  const vres2 = mres?.allDoneNow ? recordFullDay(voice, mres.state.date) : null;
+  if (vres2) {
+    voice = vres2.state;
+    saveVoice(voice);
+    freshPack = vres2.unlocked[0] ?? null;
+  }
   const gain = cheated ? null : addXp(xpForRun(record) + (mres?.xp ?? 0));
   // Phase 13: xu
   const coinGain = cheated
@@ -579,6 +605,7 @@ function onGameOver(record: DeathRecord): void {
   const questChips = [
     ...(qres?.allStarsNow ? [`👑 Đủ ${MAX_STARS} sao!`] : []),
     ...(qres?.unlocked ? [`🔓 Mở ải ${questIndex(qres.unlocked.id) + 1}`] : []),
+    ...(vres2?.unlocked ?? []).map((p) => `${p.icon} Mở câu thoại: ${p.name}`),
   ];
   renderUnlocks(result, rankIsNew, newSkins, [...questChips, ...(vres?.firstWin ? [`⚔️ Thắng ${vres.state.name}!`] : []), ...progressChips(mres, gain)]);
   renderOverProg(gain, practiceRun ? '🐢 luyện tập: không tính' : 'debug: không tính XP', coinTotal);
@@ -676,6 +703,7 @@ function renderMissionsSheet(): void {
     (st.rerolled ? 'Đã dùng lượt đổi hôm nay. ' : 'Được đổi 1 nhiệm vụ mỗi ngày. ') +
     `Bộ mới sau ${fmtLeft(msUntilReset())}.`;
   const lvSkins = SKINS.filter((k) => k.unlock !== 'free' && 'level' in k.unlock);
+  renderVoicePacks();
   misEl.rewards.replaceChildren(
     ...lvSkins.map((k) => {
       const need = (k.unlock as { level: number }).level;
@@ -690,6 +718,31 @@ function renderMissionsSheet(): void {
 function openMissions(): void {
   renderMissionsSheet();
   openSheet(sheetMissions);
+}
+
+/** Bộ câu thoại thưởng trong bảng nhiệm vụ: đã mở → chạm để bật/tắt. */
+function renderVoicePacks(): void {
+  const nx = nextPack(voice);
+  misEl.voiceNote.textContent =
+    `Xong cả 3 nhiệm vụ trong ngày = +1 ngày (đã có ${voice.fullDays}). ` +
+    (nx ? `Còn ${nx.need - voice.fullDays} ngày nữa mở “${nx.name}”.` : 'Đã mở hết — chạm để bật / tắt từng bộ.');
+  misEl.voicePacks.replaceChildren(
+    ...VOICE_PACKS.map((p) => {
+      const open = isPackUnlocked(voice, p);
+      const on = open && !voice.off.includes(p.id);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `voice-pack${open ? '' : ' locked'}${on ? ' on' : ''}`;
+      b.dataset.pack = p.id;
+      b.disabled = !open;
+      if (open) b.setAttribute('aria-pressed', String(on));
+      b.innerHTML =
+        `<span class="vp-icon" aria-hidden="true">${open ? p.icon : '🔒'}</span>` +
+        `<span class="vp-text"><b>${esc(p.name)}</b><small>${open ? `“${esc(p.lines[0].replace(/{w+}/g, '…'))}”` : `Xong 3 nhiệm vụ trong ${p.need} ngày`}</small></span>` +
+        `<span class="vp-state">${open ? (on ? 'Bật' : 'Tắt') : `${Math.min(voice.fullDays, p.need)}/${p.need}`}</span>`;
+      return b;
+    }),
+  );
 }
 
 function onReroll(e: Event): void {
@@ -2062,6 +2115,12 @@ if (import.meta.env.DEV) {
     daily: () => daily,
     recent: () => recentLines(),
     missions: () => slots(loadMissions()).map((m) => `${m.done ? '✓' : '·'} ${missionText(m.def)} ${m.prog}/${m.def.target}`),
+    /** meta.fullDays(7) → đặt số ngày xong 3 nhiệm vụ để test bộ câu thoại */
+    fullDays: (n: number) => {
+      voice = { ...voice, fullDays: Math.max(0, Math.floor(n)), lastFullDate: null };
+      saveVoice(voice);
+      return activePacks(voice).map((p) => p.name);
+    },
     /** meta.coins(500) → cộng xu để test cửa hàng */
     coins: (n: number) => {
       wallet = earn(wallet, n);
@@ -2215,6 +2274,15 @@ btnLb.addEventListener('click', openLeaderboard);
 misEl.readyProg.addEventListener('click', openMissions);
 misEl.overProg.addEventListener('click', openMissions);
 misEl.list.addEventListener('click', onReroll);
+misEl.voicePacks.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-pack]');
+  if (!b || b.disabled) return;
+  voice = togglePack(voice, b.dataset.pack!);
+  saveVoice(voice);
+  sfx.unlock();
+  sfx.pop();
+  renderVoicePacks();
+});
 lbEl.tabs.addEventListener('click', (e) => {
   const t = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tab]')?.dataset.tab as LbTab | undefined;
   if (t && t !== lbTab) {

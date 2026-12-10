@@ -2356,3 +2356,66 @@ textarea {
   background: #fff;
   color: #d63a3a;
 }
+
+/* ───── Bộ câu thoại thưởng (bảng nhiệm vụ) ───── */
+.voice-packs {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+}
+.voice-pack {
+  display: flex;
+  align-items: center;
+  gap: 2.4cqw;
+  min-height: 48px;
+  padding: 1.6cqw 2.6cqw;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: #f1e3b5;
+  border: 0.5cqw solid transparent;
+  border-radius: 2.6cqw;
+  cursor: pointer;
+}
+.voice-pack.on {
+  background: #fff;
+  border-color: var(--ink);
+  box-shadow: 0 0.6cqw 0 var(--ink);
+}
+.voice-pack.locked {
+  cursor: default;
+  opacity: 0.6;
+}
+.vp-icon {
+  font-size: 6.4cqw;
+  line-height: 1;
+}
+.vp-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.3cqw;
+}
+.vp-text b {
+  font-size: 3.4cqw;
+}
+.vp-text small {
+  font-size: 2.7cqw;
+  font-weight: 700;
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vp-state {
+  flex-shrink: 0;
+  padding: 0.6cqw 2cqw;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.08);
+  font-size: 2.8cqw;
+  font-weight: 900;
+}
+.voice-pack.on .vp-state {
+  background: #7dffb0;
+}
