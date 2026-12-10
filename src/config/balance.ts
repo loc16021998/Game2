@@ -24,9 +24,9 @@ export const PHYSICS = {
   /**
    * Khung hình dài nhất được "chạy bù" (giây). Khung bị khựng lâu hơn (GC, kéo thanh thông báo, máy yếu)
    * thì game chậm lại một nhịp thay vì chạy dồn nhiều bước trong 1 khung → chim không tụt / ống không lao tới đột ngột.
-   * 0.1s = vẫn đúng tốc độ thật ở 10+ fps.
+   * 0.05s = đúng tốc độ thật ở 20+ fps (tối đa 6 bước vật lý / khung, máy yếu không bị "dồn bước" làm khung sau còn chậm hơn).
    */
-  MAX_FRAME_DT: 0.1,
+  MAX_FRAME_DT: 0.05,
 } as const;
 
 export const BIRD = {

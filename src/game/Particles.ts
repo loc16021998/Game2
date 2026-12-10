@@ -1,9 +1,13 @@
 import { FONT } from './config';
 
-type Shape = 'dot' | 'feather' | 'spark';
+/** 0 = chấm tròn, 1 = lông vũ (ellipse xoay), 2 = tia (vuông xoay) */
+type Shape = 0 | 1 | 2;
+const DOT: Shape = 0;
+const FEATHER: Shape = 1;
+const SPARK: Shape = 2;
 
 interface Popup {
-  x: number; y: number; text: string; color: string; size: number; life: number; max: number;
+  x: number; y: number; text: string; color: string; size: number; life: number; max: number; font: string;
 }
 
 interface Particle {
@@ -14,140 +18,179 @@ interface Particle {
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(arr: readonly T[]): T => arr[(Math.random() * arr.length) | 0];
-const MAX_PARTICLES = 300;
+const TAU = Math.PI * 2;
+
+/**
+ * Trần số hạt. Chơi bình thường chỉ ~30–50 hạt cùng lúc; lúc dày nhất (chết + nổ vật phẩm liên tiếp) ~150.
+ * Đầy thì hạt mới GHI ĐÈ hạt cũ nhất (hiệu ứng mới — vd. lúc chết — luôn hiện đủ, không bị bỏ).
+ */
+const MAX_PARTICLES = 160;
+/** Trần chữ nổi cùng lúc (+3, COMBO…) — quá số này thì bỏ chữ cũ nhất. */
+const MAX_POPUPS = 10;
 
 const FEATHER_COLORS = ['#fff3c4', '#ffd23f', '#ffffff'] as const;
+const HIT_COLORS = ['#ffffff', '#ffd23f', '#ff6b6b', '#ffb703'] as const;
+const PUFF_COLOR = 'rgba(255,255,255,0.9)';
 
+/** Chuỗi font theo cỡ chữ — tạo 1 lần, tránh dựng chuỗi + parse font mỗi khung. */
+const fontCache = new Map<number, string>();
+const fontFor = (size: number): string => {
+  let f = fontCache.get(size);
+  if (!f) fontCache.set(size, (f = `900 ${size}px ${FONT}`));
+  return f;
+};
+
+/**
+ * Hạt hiệu ứng dùng POOL CỐ ĐỊNH: MAX_PARTICLES object tạo sẵn 1 lần, tái sử dụng mãi
+ * → không cấp phát object nào trong vòng lặp, không sinh rác cho GC (nguyên nhân giật trên máy yếu).
+ * `pool[0..count)` là hạt đang sống; hạt chết được đổi chỗ với hạt cuối (O(1), không dịch mảng).
+ */
 export class Particles {
-  private list: Particle[] = [];
+  private readonly pool: Particle[] = Array.from({ length: MAX_PARTICLES }, () => ({
+    x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 0, color: '', g: 0, rot: 0, vr: 0, shape: DOT,
+  }));
+  private count = 0;
+  /** vị trí ghi đè kế tiếp khi pool đầy (xoay vòng) */
+  private overwrite = 0;
   private pops: Popup[] = [];
 
+  /** Số hạt đang sống (debug / đo hiệu năng). */
+  get active(): number {
+    return this.count;
+  }
+
   clear(): void {
-    this.list.length = 0;
+    this.count = 0;
     this.pops.length = 0;
   }
 
   /** Chữ nổi (+3, COMBO x2...). */
   text(x: number, y: number, text: string, color: string, size = 20, life = 0.9): void {
-    this.pops.push({ x, y, text, color, size, life, max: life });
+    if (this.pops.length >= MAX_POPUPS) this.pops.shift();
+    this.pops.push({ x, y, text, color, size, life, max: life, font: fontFor(size) });
+  }
+
+  private add(x: number, y: number, vx: number, vy: number, life: number, size: number, color: string, g: number, rot: number, vr: number, shape: Shape): void {
+    let p: Particle;
+    if (this.count < MAX_PARTICLES) p = this.pool[this.count++];
+    else {
+      p = this.pool[this.overwrite];
+      this.overwrite = (this.overwrite + 1) % MAX_PARTICLES;
+    }
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.life = life; p.max = life; p.size = size;
+    p.color = color; p.g = g; p.rot = rot; p.vr = vr; p.shape = shape;
   }
 
   /** Bùng nổ nhiều màu khi ăn vật phẩm. */
   burst(x: number, y: number, colors: readonly string[], n = 18, speed = 240): void {
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + rand(-0.2, 0.2);
+      const a = (i / n) * TAU + rand(-0.2, 0.2);
       const s = rand(speed * 0.4, speed);
-      this.add({
-        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.35, 0.7), size: rand(2, 4),
-        color: pick(colors), g: 260, rot: rand(0, 6), vr: rand(-14, 14), shape: i % 2 ? 'spark' : 'dot',
-      });
+      this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.35, 0.7), rand(2, 4), pick(colors), 260, rand(0, 6), rand(-14, 14), i % 2 ? SPARK : DOT);
     }
-  }
-
-  private add(p: Omit<Particle, 'max'>): void {
-    // p luôn là object mới tạo ở nơi gọi → gắn thêm max, không cần sao chép
-    if (this.list.length < MAX_PARTICLES) this.list.push(Object.assign(p, { max: p.life }) as Particle);
   }
 
   /** Lông vũ + bụi khí nhỏ bay ra sau lưng khi vỗ cánh. */
   flap(x: number, y: number): void {
     for (let i = 0; i < 4; i++) {
-      this.add({
-        x, y, vx: rand(-140, -50), vy: rand(-20, 90), life: rand(0.45, 0.75), size: rand(2.5, 4.5),
-        color: pick(FEATHER_COLORS), g: 220, rot: rand(0, 6), vr: rand(-9, 9), shape: 'feather',
-      });
+      this.add(x, y, rand(-140, -50), rand(-20, 90), rand(0.45, 0.75), rand(2.5, 4.5), pick(FEATHER_COLORS), 220, rand(0, 6), rand(-9, 9), FEATHER);
     }
     for (let i = 0; i < 3; i++) {
-      this.add({
-        x: x + rand(-4, 4), y: y + rand(-4, 6), vx: rand(-90, -30), vy: rand(10, 60), life: rand(0.25, 0.4),
-        size: rand(2, 3.5), color: 'rgba(255,255,255,0.9)', g: 0, rot: 0, vr: 0, shape: 'dot',
-      });
+      this.add(x + rand(-4, 4), y + rand(-4, 6), rand(-90, -30), rand(10, 60), rand(0.25, 0.4), rand(2, 3.5), PUFF_COLOR, 0, 0, 0, DOT);
     }
   }
 
   hit(x: number, y: number): void {
     for (let i = 0; i < 22; i++) {
-      const a = rand(0, Math.PI * 2);
+      const a = rand(0, TAU);
       const s = rand(120, 340);
-      this.add({
-        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.4, 0.8), size: rand(2, 4.5),
-        color: pick(['#ffffff', '#ffd23f', '#ff6b6b', '#ffb703']), g: 600, rot: rand(0, 6), vr: rand(-12, 12),
-        shape: i % 3 === 0 ? 'feather' : 'spark',
-      });
+      this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.4, 0.8), rand(2, 4.5), pick(HIT_COLORS), 600, rand(0, 6), rand(-12, 12), i % 3 === 0 ? FEATHER : SPARK);
     }
   }
 
   score(x: number, y: number, color: string): void {
     for (let i = 0; i < 7; i++) {
-      this.add({
-        x: x + rand(-6, 6), y: y + rand(-10, 10), vx: rand(-40, 40), vy: rand(-160, -60), life: rand(0.35, 0.6),
-        size: rand(1.8, 3), color, g: 120, rot: 0, vr: 0, shape: 'dot',
-      });
+      this.add(x + rand(-6, 6), y + rand(-10, 10), rand(-40, 40), rand(-160, -60), rand(0.35, 0.6), rand(1.8, 3), color, 120, 0, 0, DOT);
     }
   }
 
   update(dt: number): void {
-    const l = this.list;
-    for (let i = l.length - 1; i >= 0; i--) {
+    const l = this.pool;
+    const drag = 1 - 1.6 * dt;
+    for (let i = this.count - 1; i >= 0; i--) {
       const p = l[i];
       p.life -= dt;
       if (p.life <= 0) {
-        l[i] = l[l.length - 1];
-        l.pop();
+        // đổi chỗ với hạt sống cuối cùng — object chết quay về cuối pool để dùng lại
+        const last = --this.count;
+        l[i] = l[last];
+        l[last] = p;
         continue;
       }
-      p.vx *= 1 - 1.6 * dt;
+      p.vx *= drag;
       p.vy += p.g * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.rot += p.vr * dt;
     }
-    for (let i = this.pops.length - 1; i >= 0; i--) {
-      const p = this.pops[i];
+    if (this.overwrite >= this.count) this.overwrite = 0;
+    const pops = this.pops;
+    let n = 0;
+    for (let i = 0; i < pops.length; i++) {
+      const p = pops[i];
       p.life -= dt;
       p.y -= 38 * dt;
-      if (p.life <= 0) this.pops.splice(i, 1);
+      if (p.life > 0) pops[n++] = p;
     }
+    pops.length = n;
   }
 
+  /**
+   * Hạt xoay vẽ bằng setTransform tính sẵn (ma trận nền × dịch × xoay) thay cho save/translate/rotate/restore
+   * từng hạt — save/restore sao chép toàn bộ trạng thái canvas, đắt khi có hàng trăm hạt.
+   */
   render(c: CanvasRenderingContext2D): void {
-    for (const p of this.list) {
-      c.globalAlpha = Math.max(0, p.life / p.max);
-      c.fillStyle = p.color;
-      if (p.shape === 'dot') {
+    if (!this.count && !this.pops.length) return;
+    // ma trận nền (scale màn hình + rung) — lấy 1 lần mỗi khung
+    const { a, b, c: mc, d, e, f } = c.getTransform();
+    if (this.count) {
+      for (let i = 0; i < this.count; i++) {
+        const p = this.pool[i];
+        c.globalAlpha = p.life > 0 ? p.life / p.max : 0;
+        c.fillStyle = p.color;
         c.beginPath();
-        c.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        if (p.shape === DOT) {
+          c.arc(p.x, p.y, p.size, 0, TAU);
+        } else {
+          const cos = Math.cos(p.rot);
+          const sin = Math.sin(p.rot);
+          c.setTransform(a * cos + mc * sin, b * cos + d * sin, mc * cos - a * sin, d * cos - b * sin, a * p.x + mc * p.y + e, b * p.x + d * p.y + f);
+          if (p.shape === FEATHER) c.ellipse(0, 0, p.size * 1.7, p.size * 0.65, 0, 0, TAU);
+          else c.rect(-p.size / 2, -p.size / 2, p.size, p.size);
+          c.setTransform(a, b, mc, d, e, f);
+        }
         c.fill();
-      } else {
-        c.save();
-        c.translate(p.x, p.y);
-        c.rotate(p.rot);
-        c.beginPath();
-        if (p.shape === 'feather') c.ellipse(0, 0, p.size * 1.7, p.size * 0.65, 0, 0, Math.PI * 2);
-        else c.rect(-p.size / 2, -p.size / 2, p.size, p.size);
-        c.fill();
-        c.restore();
       }
+      c.globalAlpha = 1;
     }
-    c.globalAlpha = 1;
 
+    if (!this.pops.length) return;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
+    c.strokeStyle = '#2b1d0e';
     for (const p of this.pops) {
       const age = p.max - p.life;
-      const scale = age < 0.12 ? 0.6 + (age / 0.12) * 0.5 : 1.1 - Math.min(0.1, (age - 0.12) * 0.4);
-      c.save();
+      const s = age < 0.12 ? 0.6 + (age / 0.12) * 0.5 : 1.1 - Math.min(0.1, (age - 0.12) * 0.4);
       c.globalAlpha = Math.min(1, p.life / (p.max * 0.4));
-      c.translate(p.x, p.y);
-      c.scale(scale, scale);
-      c.font = `900 ${p.size}px ${FONT}`;
+      c.setTransform(a * s, b * s, mc * s, d * s, a * p.x + mc * p.y + e, b * p.x + d * p.y + f);
+      c.font = p.font;
       c.lineWidth = p.size * 0.18;
-      c.strokeStyle = '#2b1d0e';
       c.strokeText(p.text, 0, 0);
       c.fillStyle = p.color;
       c.fillText(p.text, 0, 0);
-      c.restore();
     }
+    c.setTransform(a, b, mc, d, e, f);
+    c.globalAlpha = 1;
   }
 }

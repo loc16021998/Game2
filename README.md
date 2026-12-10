@@ -145,6 +145,14 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Tối ưu máy yếu (v1.0.1)
+Gameplay và cảm giác chơi giữ nguyên; chỉ đổi cách vẽ / giới hạn tài nguyên.
+- **Vòng lặp**: `PHYSICS.MAX_FRAME_DT` 0.1 → 0.05s (tối đa 6 bước vật lý / khung, máy yếu không bị dồn bước). Canvas giới hạn DPR 2 (`MAX_DPR` trong main.ts) — màn 3x bớt 2,25 lần số pixel; chỉ cấp phát lại canvas khi kích thước đổi thật.
+- **Particle**: pool cố định 160 object tạo sẵn (trước: tạo object mới mỗi hạt, trần 300); đầy thì ghi đè hạt cũ nhất. Hạt xoay vẽ bằng `setTransform` tính sẵn thay cho save/restore từng hạt. Chữ nổi tối đa 10, chuỗi font cache theo cỡ.
+- **Rung / chớp**: chớp tối đa 3 lớp, màu dựng sẵn + `globalAlpha` (không tạo chuỗi rgba mỗi khung); rung < 0.05px bỏ hẳn transform; vignette dùng 1 gradient cache. Biên độ / thời lượng không đổi (rung ≤ 9px, tắt hẳn sau ≤ 0,53s; chớp ≤ 0,45s).
+- **Tự nhận máy yếu**: đang chơi mà ≥ 1/2 số khung > 25ms ở 2 đợt đo liên tiếp (90 khung/đợt) → rung bỏ góc xoay (vẫn lệch vị trí). Góc xoay làm cả cảnh lệch khỏi lưới pixel — bench: bỏ xoay 20 → 36 fps ở cảnh hiệu ứng dày, CPU chậm 6×. Dev: xem `perf` trong console.
+- Đo: CPU throttle 6×, cảnh fx dày (chết + nổ + chớp mỗi 0,25s), màn 3x: 17,8 → 24,6 fps nhờ DPR 2; cấp phát JS 6,3 → 5,3 KB/khung, particle không còn cấp phát.
+
 ## Bản phát hành đầu tiên (v1.0.0)
 Các bản 1.1–1.7.2 là bản phát triển nội bộ; số phiên bản cho người chơi bắt đầu lại từ **1.0.0** (chỉ để hiển thị — Service Worker cập nhật theo hash nội dung nên không ảnh hưởng máy đã cài).
 - **Không còn công cụ debug trong bản phát hành**: `npm run build` loại bảng 🐞, phím tắt (1–4, G, K, F…) và mọi tham số `?debug=1`/`?god`/`?stage`… khỏi bundle. Cần test trên máy thật → `npm run build:debug` (ra `dist-debug/`, hiện `v1.0.0-debug`). `npm run deploy` từ chối nếu `dist/` có công cụ debug.
@@ -247,6 +255,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 | `tests/daily.test.ts` | dateKey đúng định dạng, PRNG theo seed ngày lặp lại được / khác ngày thì khác, nhiệm vụ đổi đúng lúc sang ngày |
 | `tests/voice.test.ts` | bộ câu thoại: mở theo số ngày, cùng ngày chỉ tính 1 lần, bật/tắt, dữ liệu hỏng, câu thay đủ placeholder + không lặp |
 | `tests/robustness.test.ts` | dữ liệu hỏng / sai kiểu (thống kê, ngày, nhiệm vụ thiếu tiến độ, hồ sơ, ví) không gây NaN / lỗi; xoá dữ liệu theo tiền tố; lọc mảng tại chỗ |
+| `tests/particles.test.ts` | pool particle không vượt trần, tái sử dụng object, chữ nổi tối đa 10 |
 | `tests/storage-fuzz.test.ts` | lần đầu mở (trống) + 11 kiểu dữ liệu rác ở MỌI khóa `flapRoast.*` → không loader nào ném lỗi; thách đấu / lịch sử cũ được điền giá trị an toàn |
 | `tests/meta.test.ts` | thống kê, câu cà khịa không lặp 10 câu, chuỗi Thử thách ngày, sao lưu ↔ khôi phục |
 Test chạy thẳng mã nguồn `src/` (Node tự bỏ kiểu TS; `tests/ts-hooks.mjs` thêm đuôi `.ts`, `tests/setup.mjs` giả localStorage). Vì vậy trong `src/` **không dùng** parameter property / enum / namespace ở các module logic.

@@ -144,6 +144,7 @@ export class Game implements DebugControls {
   private lastBaitT = -99;
   private lastComboLostT = -99;
   private debugKillIdx = 0;
+  private vignetteGrad: CanvasGradient | null = null;
 
   // juice
   readonly screen = new ScreenFx();
@@ -1090,11 +1091,17 @@ export class Game implements DebugControls {
     const late = this.params.idx >= 2 && this.state === 'playing';
     const a = (late ? 0.08 + this.pulse * (this.params.idx === 3 ? 0.12 : 0.06) : 0) + this.warnPulse * 0.35;
     if (a <= 0.01) return;
-    const g = c.createRadialGradient(WORLD.W / 2, WORLD.H / 2, WORLD.H * 0.3, WORLD.W / 2, WORLD.H / 2, WORLD.H * 0.62);
-    g.addColorStop(0, 'rgba(255,40,80,0)');
-    g.addColorStop(1, `rgba(255,40,80,${a})`);
+    // gradient tạo 1 lần (đỉnh alpha = 1), độ đậm điều khiển bằng globalAlpha → không dựng gradient + chuỗi màu mỗi khung
+    let g = this.vignetteGrad;
+    if (!g) {
+      g = this.vignetteGrad = c.createRadialGradient(WORLD.W / 2, WORLD.H / 2, WORLD.H * 0.3, WORLD.W / 2, WORLD.H / 2, WORLD.H * 0.62);
+      g.addColorStop(0, 'rgba(255,40,80,0)');
+      g.addColorStop(1, 'rgba(255,40,80,1)');
+    }
+    c.globalAlpha = Math.min(1, a);
     c.fillStyle = g;
     c.fillRect(0, 0, WORLD.W, WORLD.H);
+    c.globalAlpha = 1;
   }
 
   /** Phase 16: "★★☆ · 3 ống nữa" dưới chip stage */

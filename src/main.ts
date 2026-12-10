@@ -2153,11 +2153,20 @@ if (import.meta.env.DEV) {
   Object.assign(window, { game, debug, meta, music });
 }
 
+/**
+ * Trần độ phân giải canvas. Màn 3x (nhiều máy Android rẻ) → vẽ ở 2x: ít hơn 2,25 lần số pixel phải tô mỗi khung,
+ * hình hoạt hoạ gần như không khác. Đổi ở đây nếu muốn nét hơn (3) hoặc nhẹ hơn nữa (1.5).
+ */
+const MAX_DPR = 2;
+
 function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
   const rect = app.getBoundingClientRect();
-  canvas.width = Math.max(1, Math.round(rect.width * dpr));
-  canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  const w = Math.max(1, Math.round(rect.width * dpr));
+  const h = Math.max(1, Math.round(rect.height * dpr));
+  // chỉ gán khi đổi thật: gán width/height luôn cấp phát lại bộ đệm canvas (giật khi thanh địa chỉ iOS co/giãn)
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   game.setScale(canvas.width / WORLD.W);
   game.render();
 }
@@ -2364,7 +2373,27 @@ document.addEventListener('contextmenu', (e) => {
 
 let lastT = performance.now();
 let acc = 0;
+/**
+ * Phát hiện máy yếu: trong lúc đang chơi, nếu ≥ 1/2 số khung chậm hơn 25ms (< 40fps) ở 2 đợt đo liên tiếp
+ * (mỗi đợt 90 khung ≈ 1,5–4s) → bật chế độ nhẹ cho hiệu ứng rung. Chỉ bật một chiều trong phiên (không bật/tắt qua lại).
+ */
+const perf = { frames: 0, slow: 0, strikes: 0, lite: false };
+function watchPerf(gapMs: number): void {
+  if (perf.lite || game.state !== 'playing' || game.paused || gapMs > 250) return; // khung > 250ms = vừa quay lại app, không tính
+  perf.frames++;
+  if (gapMs > 25) perf.slow++;
+  if (perf.frames < 90) return;
+  perf.strikes = perf.slow * 2 >= perf.frames ? perf.strikes + 1 : 0;
+  perf.frames = perf.slow = 0;
+  if (perf.strikes >= 2) {
+    perf.lite = true;
+    game.screen.lite = true;
+  }
+}
+if (import.meta.env.DEV) Object.assign(window, { perf });
+
 function frame(now: number): void {
+  watchPerf(now - lastT);
   const dt = Math.min(PHYSICS.MAX_FRAME_DT, Math.max(0, now - lastT) / 1000) * debug.timeScale * (game.isPractice ? practice.speed : 1);
   lastT = now;
   acc += dt;
