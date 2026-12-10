@@ -145,6 +145,13 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Ống di động dễ đọc hơn (v1.1.2)
+Bot mô phỏng: ống di động là loại gây chết nhiều nhất (16–23% mỗi lần gặp, ống đứng yên 1–7%) và gần như không dễ hơn khi chơi giỏi lên — người chơi không biết khe sẽ chạy tới đâu.
+- **Thanh hành trình** phía trước ống (phía chim bay tới): đoạn tâm khe sẽ chạy qua, chấm = vị trí hiện tại.
+- **Mũi tên ▲▼ trên 2 nắp ống**: hướng khe đang chạy, mờ dần lúc sắp đổi chiều.
+- Chỉ là hình vẽ — tốc độ, biên độ, hitbox, độ khó không đổi. Chỉnh trong `OBSTACLE.moving.cue` (`config/balance.ts`).
+- Giá trị của thông tin này (bot nhắm khe hiện tại → bot đoán trước khe khi tới nơi, 200 ván): chết ở ống di động 16,9% → 12,7% (trung bình), 22% → 16,1% (mới chơi) — mức tối đa nếu người chơi tận dụng hết.
+
 ## Nhãn "Chết vì tham" công bằng hơn (v1.1.1)
 Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn 🤑 tham ở 22–26% số lần chết. Nguyên nhân: chỉ cần có đồng xu trong bán kính 72px lúc chết, hoặc vừa nhặt một đồng xu nằm sẵn trên đường bay, là bị tính tham.
 - Giờ chỉ tính tham khi có **ý định**: vật phẩm nằm lệch > 40px khỏi đường bay an toàn (nối tâm các khe thật; ống đổi khe → khe đích) **và** (vừa nhặt nó, hoặc chim đã lệch ≥ 24px về phía nó). Đứt combo chỉ tính khi combo có ≥ 1 vật phẩm phải đi vòng. "Cắn câu mồi nhử" giữ nguyên.
@@ -381,6 +388,7 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
 - **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
 - **Phase 17 ✓ (v1.1.0)** Sổ tay cà khịa: sưu tầm 161 câu theo chương, câu hiếm, câu yêu thích, xu thưởng đủ chương.
+- **v1.1.2** ống di động có thanh hành trình + mũi tên hướng (chỉ hình vẽ).
 - **v1.1.1** nhãn “Chết vì tham” theo ý định (lệch khỏi đường bay để lấy đồ), đo bằng bot mô phỏng.
 - **v1.7.2** sửa lỗi máy thật: kẹp khung hình khựng 0.1s, mở âm thanh iOS ở touchend/click, bộ giới hạn chống rè, khôi phục bfcache.
 - **v1.7.1** rà soát kỹ thuật: kiểm tra kiểu dữ liệu lưu trữ, xoá dữ liệu theo tiền tố, dọn nhạc / clip, giảm cấp phát mỗi khung hình.

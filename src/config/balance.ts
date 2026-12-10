@@ -48,6 +48,8 @@ export const OBSTACLE = {
 
   moving: {
     freq: [1.1, 2.0] as Range, // rad/s — tốc độ dao động sin (biên độ nằm trong từng stage)
+    /** Dấu hiệu chuyển động (chỉ hình vẽ): thanh hành trình cách mép nắp ống railGap px, độ mờ; cỡ mũi tên trên nắp */
+    cue: { railGap: 7, railAlpha: 0.45, arrow: 6 },
   },
 
   fakeout: {

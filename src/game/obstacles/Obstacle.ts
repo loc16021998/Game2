@@ -169,6 +169,7 @@ export class Obstacle {
     drawSegment(c, x, -4, this.topY, true, blink && topMoves ? RED : pal);
     drawSegment(c, x, this.botY, GROUND_Y + 2, false, blink && botMoves ? RED : pal);
     if (DECOR.pipes) drawDecor(c, x, this.topY, this.botY, DECOR.pipes);
+    if (this.kind === 'moving_vertical' && this.amp > 4) this.renderMotionCue(c, x);
     if (A11Y.clear) {
       // phân biệt bằng HÌNH, không chỉ bằng màu (mù màu đỏ-lục)
       if (this.kind === 'moving_vertical') {
@@ -182,6 +183,62 @@ export class Obstacle {
     }
 
     if (warn) this.renderWarning(c, x, blink, topMoves, botMoves);
+  }
+
+/**
+   * Dấu hiệu chuyển động cho ống di động (chỉ là hình vẽ, không đổi vật lý):
+   *  - thanh hành trình phía trước ống: tâm khe sẽ chạy trong đoạn này, chấm = vị trí hiện tại
+   *  - mũi tên trên 2 nắp ống: hướng khe đang chạy, mờ dần lúc sắp đổi chiều
+   * (bot mô phỏng: ống di động là loại chết nhiều nhất và gần như không dễ hơn khi chơi giỏi lên)
+   */
+  private renderMotionCue(c: CanvasRenderingContext2D, x: number): void {
+    const M = OBSTACLE.moving.cue;
+    const c0 = (this.top0 + this.bot0) / 2;
+    const cy = this.centerY;
+    const rx = x - OH - M.railGap;
+    const v = Math.cos(this.t * this.freq + this.phase); // vận tốc chuẩn hoá −1..1
+    c.save();
+    c.lineCap = 'round';
+    // thanh hành trình
+    c.globalAlpha = M.railAlpha;
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(rx, c0 - this.amp);
+    c.lineTo(rx, c0 + this.amp);
+    c.moveTo(rx - 4, c0 - this.amp);
+    c.lineTo(rx + 4, c0 - this.amp);
+    c.moveTo(rx - 4, c0 + this.amp);
+    c.lineTo(rx + 4, c0 + this.amp);
+    c.stroke();
+    c.globalAlpha = 0.95;
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = TEAL.line;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(rx, cy, 4, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    // mũi tên hướng trên nắp ống
+    const a = Math.abs(v);
+    if (a > 0.15) {
+      const dir = Math.sign(v);
+      const ax = x + W / 2;
+      c.globalAlpha = Math.min(1, a * 1.2);
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = TEAL.line;
+      c.lineWidth = 1.5;
+      for (const ay of [this.topY - OBSTACLE.CAP_H / 2, this.botY + OBSTACLE.CAP_H / 2]) {
+        c.beginPath();
+        c.moveTo(ax, ay + dir * M.arrow);
+        c.lineTo(ax + M.arrow * 1.3, ay - dir * M.arrow * 0.6);
+        c.lineTo(ax - M.arrow * 1.3, ay - dir * M.arrow * 0.6);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+    }
+    c.restore();
   }
 
   private renderWarning(c: CanvasRenderingContext2D, x: number, blink: boolean, topMoves: boolean, botMoves: boolean): void {
