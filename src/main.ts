@@ -2364,7 +2364,7 @@ document.addEventListener('contextmenu', (e) => {
 let lastT = performance.now();
 let acc = 0;
 function frame(now: number): void {
-  const dt = Math.min(0.25, (now - lastT) / 1000) * debug.timeScale * (game.isPractice ? practice.speed : 1);
+  const dt = Math.min(PHYSICS.MAX_FRAME_DT, Math.max(0, now - lastT) / 1000) * debug.timeScale * (game.isPractice ? practice.speed : 1);
   lastT = now;
   acc += dt;
   while (acc >= PHYSICS.STEP) {
@@ -2396,4 +2396,18 @@ landscapeMq.addEventListener?.('change', (e) => {
   if (e.matches) game.pause();
 });
 window.addEventListener('pagehide', onLeave);
+// iOS Safari khôi phục trang từ bộ nhớ đệm (bfcache) khi vuốt quay lại: đặt lại đồng hồ, cho phép bật lại âm thanh
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  lastT = performance.now();
+  acc = 0;
+  sfx.allowResume();
+});
+// iOS chỉ cho mở âm thanh ở touchend / click (pointerdown sinh từ touchstart không đủ) → thử mở ở mọi lần nhả tay.
+// capture + passive: chạy trước mọi handler, không chặn gì, tự gỡ khi âm thanh đã chạy.
+const unlockAudio = (): void => {
+  sfx.unlock();
+  if (sfx.running) for (const t of ['touchend', 'click'] as const) document.removeEventListener(t, unlockAudio, true);
+};
+for (const t of ['touchend', 'click'] as const) document.addEventListener(t, unlockAudio, { capture: true, passive: true });
 window.addEventListener('focus', () => sfx.allowResume());

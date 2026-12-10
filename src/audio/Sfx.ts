@@ -26,18 +26,44 @@ export class Sfx {
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       this.ctx = new AC();
+      // bộ giới hạn chung: nhiều tiếng chồng nhau (tap liên tục + nhạc + va chạm) không vượt ngưỡng → không rè
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 12;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.12;
+      limiter.connect(this.ctx.destination);
       this.master = this.ctx.createGain();
       this.master.gain.value = this.gainTarget;
-      this.master.connect(this.ctx.destination);
+      this.master.connect(limiter);
       this.musicBus = this.ctx.createGain();
       this.musicBus.gain.value = this.musicGain;
-      this.musicBus.connect(this.ctx.destination);
+      this.musicBus.connect(limiter);
+      // iOS: phát 1 mẫu im lặng ngay trong thao tác đầu tiên → "mở khoá" đường ra loa
+      const silent = this.ctx.createBufferSource();
+      silent.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      silent.connect(this.ctx.destination);
+      silent.start(0);
     }
     // iOS Safari: sau khi chuyển app, state = 'interrupted' (không phải 'suspended') → resume mọi trạng thái khác running
-    if (this.ctx.state !== 'running' && !this.suspendedByApp) void this.ctx.resume().catch(() => undefined);
+    if (this.ctx.state !== 'running' && !this.suspendedByApp && !this.resuming) {
+      this.resuming = true;
+      void this.ctx
+        .resume()
+        .catch(() => undefined)
+        .finally(() => (this.resuming = false));
+    }
   }
 
   private suspendedByApp = false;
+  /** đang chờ resume() xong (ngay trong lần chạm đầu) */
+  private resuming = false;
+
+  /** Âm thanh đã chạy thật (để gỡ các listener mở khoá). */
+  get running(): boolean {
+    return this.ctx?.state === 'running';
+  }
 
   /** Tab ẩn / chuyển app: tắt hẳn audio để không kêu nền và tiết kiệm pin. */
   suspend(): void {
@@ -154,7 +180,9 @@ export class Sfx {
   // ───────── primitives ─────────
 
   private ready(): AudioContext | null {
-    if (this._muted || !this.ctx || !this.master || this.ctx.state !== 'running') return null;
+    if (this._muted || !this.ctx || !this.master) return null;
+    // lần chạm đầu: context vừa tạo, resume() chưa xong → vẫn lên lịch (kêu ngay khi context chạy) thay vì nuốt mất tiếng vỗ cánh đầu
+    if (this.ctx.state !== 'running' && !this.resuming) return null;
     return this.ctx;
   }
 

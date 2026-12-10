@@ -145,6 +145,12 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Sửa lỗi máy thật (v1.7.2)
+- **Khung hình bị khựng** (GC, kéo thanh thông báo, máy yếu): trước đây chạy bù tới 0.25s trong 1 khung → chim tụt / ống lao tới đột ngột. Nay chạy bù tối đa `PHYSICS.MAX_FRAME_DT` = 0.1s, khựng lâu hơn thì game chậm lại một nhịp.
+- **iOS chưa có tiếng ở lần chạm đầu:** iOS chỉ mở âm thanh ở `touchend` / `click` (pointerdown sinh từ touchstart không đủ) → thêm listener mở khoá ở 2 sự kiện đó (tự gỡ khi âm thanh đã chạy), phát 1 mẫu im lặng khi tạo AudioContext, tiếng vỗ cánh đầu được lên lịch trong lúc `resume()` chưa xong thay vì bị bỏ.
+- **Rè khi nhiều tiếng chồng nhau:** hiệu ứng + nhạc đi qua 1 bộ giới hạn (DynamicsCompressor) trước khi ra loa.
+- **iOS vuốt quay lại trang (bfcache):** `pageshow` đặt lại đồng hồ vòng lặp và cho phép bật lại âm thanh.
+
 ## Rà soát kỹ thuật (v1.7.1)
 Không đổi gameplay / luật / câu thoại / giao diện — chỉ dọn dẹp và gia cố:
 - **Dữ liệu lưu trữ:** mọi hàm đọc `localStorage` kiểm tra kiểu qua `src/utils/validate.ts` (thống kê, Thử thách ngày, nhiệm vụ, hồ sơ, ví, ải, câu thoại). Mã sao lưu khôi phục được mọi khóa `flapRoast.*` nên dữ liệu sai kiểu không còn gây NaN / văng lỗi (vd. nhiệm vụ thiếu `prog`).
@@ -340,6 +346,7 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 14 ✓ (v1.4.0)** sự kiện theo mùa (Giáng Sinh, Tết): thời tiết, trang trí ống, xu ×1.5, đồ giới hạn.
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
 - **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
+- **v1.7.2** sửa lỗi máy thật: kẹp khung hình khựng 0.1s, mở âm thanh iOS ở touchend/click, bộ giới hạn chống rè, khôi phục bfcache.
 - **v1.7.1** rà soát kỹ thuật: kiểm tra kiểu dữ liệu lưu trữ, xoá dữ liệu theo tiền tố, dọn nhạc / clip, giảm cấp phát mỗi khung hình.
 - **v1.7.0** câu thoại thưởng theo ngày xong nhiệm vụ (3 bộ), best hôm nay trên nút 📅, test seed ngày.
 - **v1.5.1** rà soát trải nghiệm: Space khi xem replay, nút Back, xoay ngang, vùng chạm 44px, toast khi chơi, màn chờ trên điện thoại.

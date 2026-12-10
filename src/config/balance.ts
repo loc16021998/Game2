@@ -21,6 +21,12 @@ export const PHYSICS = {
   FLAP_VY: -430, // vận tốc tức thời khi vỗ cánh
   MAX_FALL: 620,
   STEP: 1 / 120, // fixed timestep
+  /**
+   * Khung hình dài nhất được "chạy bù" (giây). Khung bị khựng lâu hơn (GC, kéo thanh thông báo, máy yếu)
+   * thì game chậm lại một nhịp thay vì chạy dồn nhiều bước trong 1 khung → chim không tụt / ống không lao tới đột ngột.
+   * 0.1s = vẫn đúng tốc độ thật ở 10+ fps.
+   */
+  MAX_FRAME_DT: 0.1,
 } as const;
 
 export const BIRD = {
