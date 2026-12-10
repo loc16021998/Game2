@@ -16,6 +16,8 @@ import { loadSettings } from '../src/meta/settings.ts';
 import { loadVoice } from '../src/meta/voice.ts';
 import { equippedSkin } from '../src/meta/skins.ts';
 import { alreadyConfirmed, enqueue, pendingCount } from '../src/online/outbox.ts';
+import { collectLine, loadAlbum } from '../src/meta/album.ts';
+import { RARE_LINES } from '../src/data/album.ts';
 import { run } from './helpers.ts';
 
 /**
@@ -23,7 +25,7 @@ import { run } from './helpers.ts';
  * Mọi hàm đọc phải trả về giá trị an toàn, KHÔNG BAO GIỜ ném lỗi (lỗi lúc khởi động = màn hình đen).
  */
 const KEYS = [
-  'best', 'campaign', 'challenge', 'daily', 'dailyGhost', 'eventSeen', 'hintsSeen', 'history', 'installSnoozeUntil', 'lastDeath',
+  'album', 'best', 'campaign', 'challenge', 'daily', 'dailyGhost', 'eventSeen', 'hintsSeen', 'history', 'installSnoozeUntil', 'lastDeath',
   'lbConfirmed', 'lbOutbox', 'missions', 'mode', 'muted', 'practice', 'profile', 'progress', 'recentLines', 'runlog', 'settings',
   'skin', 'stats', 'voice', 'wallet',
 ].map((k) => KEY_PREFIX + k);
@@ -49,6 +51,7 @@ const loadAll = () => {
   loadRunLog();
   loadSettings();
   loadVoice();
+  collectLine(loadAlbum(), RARE_LINES[0]);
   enqueue({ player: 'p', name: 'n', score: 3, pipes: 3, durationMs: 1, board: 'all', skin: 'classic', v: '1' } as never);
   pendingCount();
   alreadyConfirmed('all', 3);

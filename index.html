@@ -105,9 +105,9 @@
           <p id="run-stats" class="run-stats"></p>
           <button id="over-prog" class="prog-row" type="button" aria-label="Cấp độ & nhiệm vụ hôm nay"></button>
           <div class="roast">
-            <span id="roast-tag" class="tag">🔥 CÀ KHỊA</span>
+            <div class="roast-head"><span id="roast-tag" class="tag">🔥 CÀ KHỊA</span><button id="roast-new" class="roast-new" type="button" hidden aria-label="Câu mới vào Sổ tay cà khịa — mở sổ tay"></button></div>
             <p id="roast-text"></p>
-            <button id="btn-reroll" class="link-btn" type="button">🎲 Đổi câu cà khịa khác</button>
+            <div class="roast-actions"><button id="btn-reroll" class="link-btn" type="button">🎲 Đổi câu cà khịa khác</button><button id="btn-fav" class="fav-btn" type="button" aria-pressed="false" aria-label="Lưu câu này vào mục yêu thích">♡</button></div>
           </div>
           <button id="btn-retry" class="primary-btn" type="button">↻ CHƠI LẠI<small><span class="kb-only">Space · Enter · </span><span class="kb-only">tap ra ngoài</span><span class="touch-only">Chạm ra ngoài cũng được</span></small></button>
           <div class="share-row three">
@@ -130,6 +130,7 @@
           <header><h3 id="badges-title">🎖️ Bộ sưu tập</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
           <div id="stats-grid" class="stats-grid"></div>
           <button id="btn-analysis" class="secondary-btn analysis-btn" type="button">📊 Phân tích lối chơi</button>
+          <button id="btn-album" class="secondary-btn analysis-btn" type="button">📖 Sổ tay cà khịa</button>
           <h4>🎨 Skin chim <small id="skin-count"></small></h4>
           <div id="skin-grid" class="skin-grid"></div>
           <h4>📅 Thử thách ngày</h4>
@@ -195,6 +196,16 @@
           <p class="set-note">Mỗi ải có chuỗi ống <b>cố định</b> — chơi lại là thuộc đường. Vượt đủ số ống để lấy ⭐; có 1 sao là mở ải tiếp theo. Sao mới đạt được thưởng xu.</p>
           <p id="quest-total" class="quest-total"></p>
           <div id="quest-grid" class="quest-grid"></div>
+        </div>
+      </section>
+
+      <!-- Phase 17: Sổ tay cà khịa -->
+      <section id="sheet-album" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="album-title">
+        <div class="sheet-card settings">
+          <header><h3 id="album-title">📖 Sổ tay cà khịa</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Mỗi ván, câu <b>đầu tiên</b> bạn nhận sẽ vào sổ (đổi câu hay ván luyện tập không tính). Đủ một chương được xu. Câu ✨ hiếm thỉnh thoảng mới rơi ra.</p>
+          <p id="album-total" class="quest-total"></p>
+          <div id="album-list" class="album-list"></div>
         </div>
       </section>
 

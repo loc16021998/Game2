@@ -2419,3 +2419,134 @@ textarea {
 .voice-pack.on .vp-state {
   background: #7dffb0;
 }
+
+/* ───────── Phase 17: Sổ tay cà khịa ───────── */
+.roast-head,
+.roast-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  flex-wrap: wrap;
+}
+.roast-new {
+  font: inherit;
+  font-size: 3cqw;
+  font-weight: 900;
+  padding: 0.5cqw 2.2cqw;
+  border-radius: 999px;
+  color: #6b4100;
+  background: #ffe27a;
+  border: 0.4cqw solid #e0a400;
+  cursor: pointer;
+  animation: pop-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.roast-new[hidden],
+.fav-btn[hidden] {
+  display: none;
+}
+.tag[data-kind='rare'] {
+  background: linear-gradient(90deg, #b25cff, #ff6ad5, #ffb347);
+  box-shadow: 0 0 0 0.4cqw rgba(255, 214, 90, 0.6);
+}
+.fav-btn {
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  font-size: 5.4cqw;
+  line-height: 1;
+  color: #c2185b;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.fav-btn.on {
+  color: #e91e63;
+}
+.roast-actions .fav-btn {
+  min-height: 36px;
+  min-width: 40px;
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.album-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.8cqw;
+}
+.album-ch {
+  background: #f1e3b5;
+  border-radius: 2.6cqw;
+  border: 0.5cqw solid transparent;
+}
+.album-ch.done {
+  border-color: #2fbf71;
+}
+.album-ch.fav {
+  background: #ffe3ee;
+}
+.album-ch.locked {
+  opacity: 0.7;
+}
+.album-ch summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 2cqw;
+  row-gap: 1cqw;
+  min-height: 48px;
+  padding: 1.6cqw 2.6cqw;
+  cursor: pointer;
+  list-style: none;
+}
+.album-ch summary::-webkit-details-marker {
+  display: none;
+}
+.album-ch summary .ic {
+  font-size: 5.4cqw;
+}
+.album-ch summary b {
+  font-size: 3.8cqw;
+}
+.album-ch summary .pr {
+  font-size: 3.2cqw;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.album-ch summary .xpbar {
+  grid-column: 2 / 4;
+  width: 100%;
+}
+.album-ch ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 2cqw 1cqw 2.6cqw;
+}
+.album-ch li {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  font-size: 3.5cqw;
+  line-height: 1.35;
+  border-top: 0.3cqw dashed rgba(43, 29, 14, 0.2);
+}
+.album-ch li span {
+  flex: 1;
+  padding: 1.2cqw 0;
+}
+.album-ch .more {
+  margin: 0;
+  padding: 0 2.6cqw 2cqw;
+  font-size: 3.2cqw;
+  font-weight: 700;
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: reduce) {
+  .roast-new {
+    animation: none;
+  }
+}

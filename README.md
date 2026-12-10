@@ -145,6 +145,15 @@ server/
 
 **Gợi ý lần đầu** — 4 gợi ý, mỗi cái hiện 1 lần: tap, ống nhấp nháy (làm chậm 50% trong 0.7s), mồi nhử (0.6s), vật phẩm. Lưu `flapRoast.hintsSeen`.
 
+## Sổ tay cà khịa (Phase 17, v1.1.0)
+- **Sưu tầm câu thoại**: 161 câu chia 12 chương — 6 kiểu thua (gồm câu tham / câu bẫy), tình huống điểm, thách đấu, 3 bộ câu thoại thưởng (khóa đến khi mở bộ), và chương ✨ **Câu hiếm** mới (12 câu, 6% ở câu đầu ván, ưu tiên câu chưa có).
+- **Luật chống cày**: chỉ câu ĐẦU TIÊN của mỗi ván được tính mới vào sổ; bấm 🎲 đổi câu, ván luyện tập, ván debug gian lận không tính.
+- **Thưởng**: đủ 1 chương +30 xu (chương hiếm +100), đủ cả sổ +200 — mỗi mốc 1 lần.
+- **Màn thua**: nhãn “📖 MỚI · n/161” cạnh nhãn câu (chạm để mở sổ), nút ♡ lưu câu yêu thích.
+- **Sổ tay** (🎖️ → 📖 Sổ tay cà khịa): mục ♥ Yêu thích, từng chương có tiến độ + xu thưởng, câu chưa gặp chỉ hiện số lượng.
+- Lần đầu cập nhật: các câu gần đây (10 câu chống lặp) được nhận sẵn vào sổ, không phát thưởng.
+- Dữ liệu: `src/data/album.ts` (chương, câu hiếm, xu), `src/meta/album.ts` (`flapRoast.album`: id câu = hash FNV-1a của câu gốc). Sửa nội dung một câu → câu đó tính là câu mới.
+
 ## Tối ưu máy yếu (v1.0.1)
 Gameplay và cảm giác chơi giữ nguyên; chỉ đổi cách vẽ / giới hạn tài nguyên.
 - **Vòng lặp**: `PHYSICS.MAX_FRAME_DT` 0.1 → 0.05s (tối đa 6 bước vật lý / khung, máy yếu không bị dồn bước). Canvas giới hạn DPR 2 (`MAX_DPR` trong main.ts) — màn 3x bớt 2,25 lần số pixel; chỉ cấp phát lại canvas khi kích thước đổi thật.
@@ -255,6 +264,7 @@ Ví lưu ở `flapRoast.wallet` (đã nằm trong mã sao lưu; dữ liệu sử
 | `tests/daily.test.ts` | dateKey đúng định dạng, PRNG theo seed ngày lặp lại được / khác ngày thì khác, nhiệm vụ đổi đúng lúc sang ngày |
 | `tests/voice.test.ts` | bộ câu thoại: mở theo số ngày, cùng ngày chỉ tính 1 lần, bật/tắt, dữ liệu hỏng, câu thay đủ placeholder + không lặp |
 | `tests/robustness.test.ts` | dữ liệu hỏng / sai kiểu (thống kê, ngày, nhiệm vụ thiếu tiến độ, hồ sơ, ví) không gây NaN / lỗi; xoá dữ liệu theo tiền tố; lọc mảng tại chỗ |
+| `tests/album.test.ts` | id câu không trùng, ghi câu mới/cũ, thưởng chương & cả sổ đúng 1 lần, yêu thích, câu hiếm ưu tiên câu chưa có, nhận câu gần đây lần đầu, lọc dữ liệu hỏng |
 | `tests/particles.test.ts` | pool particle không vượt trần, tái sử dụng object, chữ nổi tối đa 10 |
 | `tests/storage-fuzz.test.ts` | lần đầu mở (trống) + 11 kiểu dữ liệu rác ở MỌI khóa `flapRoast.*` → không loader nào ném lỗi; thách đấu / lịch sử cũ được điền giá trị an toàn |
 | `tests/meta.test.ts` | thống kê, câu cà khịa không lặp 10 câu, chuỗi Thử thách ngày, sao lưu ↔ khôi phục |
@@ -362,6 +372,7 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 14 ✓ (v1.4.0)** sự kiện theo mùa (Giáng Sinh, Tết): thời tiết, trang trí ống, xu ×1.5, đồ giới hạn.
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
 - **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
+- **Phase 17 ✓ (v1.1.0)** Sổ tay cà khịa: sưu tầm 161 câu theo chương, câu hiếm, câu yêu thích, xu thưởng đủ chương.
 - **v1.7.2** sửa lỗi máy thật: kẹp khung hình khựng 0.1s, mở âm thanh iOS ở touchend/click, bộ giới hạn chống rè, khôi phục bfcache.
 - **v1.7.1** rà soát kỹ thuật: kiểm tra kiểu dữ liệu lưu trữ, xoá dữ liệu theo tiền tố, dọn nhạc / clip, giảm cấp phát mỗi khung hình.
 - **v1.7.0** câu thoại thưởng theo ngày xong nhiệm vụ (3 bộ), best hôm nay trên nút 📅, test seed ngày.

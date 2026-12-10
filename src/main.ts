@@ -9,6 +9,8 @@ import { SHARE } from './config/share';
 import { Sfx } from './audio/Sfx';
 import { generateRoast, clearRecentLines, packRoast, recentLines, type Roast } from './ui/roasts';
 import { VOICE_CHANCE, VOICE_PACKS, type VoicePack } from './data/voicePacks';
+import { CHAPTERS, LINE_INDEX, RARE_CHANCE, RARE_TAG, TOTAL_LINES, albumText, lineId } from './data/album';
+import { chapterProgress, collectLine, isFav, loadAlbum, rarePool, saveAlbum, toggleFav, totalSeen, type AlbumState } from './meta/album';
 import { activePacks, isPackUnlocked, loadVoice, nextPack, recordFullDay, saveVoice, togglePack } from './meta/voice';
 import { loadStats, recordRun, resetStats, topRank, type PlayerStats, type RunResult } from './meta/stats';
 import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareText, type ShareResult } from './share/share';
@@ -189,6 +191,11 @@ const sheetShop = $('sheet-shop');
 const sheetAnalysis = $('sheet-analysis');
 const anBody = $('an-body');
 const btnAnalysis = $<HTMLButtonElement>('btn-analysis');
+// Phase 17: Sổ tay cà khịa
+const btnAlbum = $<HTMLButtonElement>('btn-album');
+const btnFav = $<HTMLButtonElement>('btn-fav');
+const roastNew = $<HTMLButtonElement>('roast-new');
+const sheetAlbum = $('sheet-album');
 const evEl = {
   chip: $<HTMLButtonElement>('event-chip'),
   icon: $('event-icon'),
@@ -321,18 +328,99 @@ function toast(msg: string, ms = 2200): void {
 
 // ───────── Game Over UI ─────────
 
+// Phase 17: chỉ câu ĐẦU TIÊN của ván được tính mới vào sổ tay (đổi câu không cày được)
+let collectNext = false;
+/** câu vừa vào sổ ở ván này (để hiện nhãn MỚI khi đổi qua đổi lại) */
+let newLineKey = '';
+let album: AlbumState = loadAlbum();
+
 function showRoast(): void {
   if (!last) return;
-  if (last.vs && challenge) return showChallengeRoast(last.vs, challenge.name);
-  const rank = rankFor(last.record.score);
-  const input = { record: last.record, best: stats.bestScore, isNewBest: last.result.isNewBest, rankName: rank.name };
-  const packs = activePacks(voice);
-  const pack = freshPack ?? (packs.length && Math.random() < VOICE_CHANCE ? packs[Math.floor(Math.random() * packs.length)] : null);
-  freshPack = null;
-  last.roast = pack ? packRoast(input, pack.lines, pack.tag) : generateRoast(input);
-  el.roastTag.textContent = last.roast.tag ?? LINE_TAG[last.roast.kind];
-  el.roastTag.dataset.kind = last.roast.kind;
-  el.roastText.textContent = last.roast.text;
+  const first = collectNext;
+  collectNext = false;
+  if (last.vs && challenge) showChallengeRoast(last.vs, challenge.name);
+  else {
+    const rank = rankFor(last.record.score);
+    const input = { record: last.record, best: stats.bestScore, isNewBest: last.result.isNewBest, rankName: rank.name };
+    const packs = activePacks(voice);
+    const pack = freshPack ?? (packs.length && Math.random() < VOICE_CHANCE ? packs[Math.floor(Math.random() * packs.length)] : null);
+    freshPack = null;
+    const rare = first && !pack && Math.random() < RARE_CHANCE;
+    last.roast = pack ? packRoast(input, pack.lines, pack.tag) : rare ? packRoast(input, rarePool(album), RARE_TAG) : generateRoast(input);
+    el.roastTag.textContent = last.roast.tag ?? LINE_TAG[last.roast.kind];
+    el.roastTag.dataset.kind = rare ? 'rare' : last.roast.kind;
+    el.roastText.textContent = last.roast.text;
+  }
+  if (first) collect(last.roast.key);
+  renderRoastExtras();
+}
+
+function collect(raw: string): void {
+  const res = collectLine(album, raw);
+  if (!res.isNew) return;
+  album = res.state;
+  saveAlbum(album);
+  newLineKey = raw;
+  if (res.coins > 0) {
+    wallet = earn(wallet, res.coins);
+    saveWallet(wallet);
+    renderCoins(true);
+    const msg = res.allNow ? `📖 ĐỦ CẢ SỔ TAY! +${res.coins} xu` : `📖 Đủ chương “${res.completed?.name}”! +${res.coins} xu`;
+    setTimeout(() => {
+      toast(msg, 2800);
+      sfx.badge();
+      haptic('star');
+    }, 1300);
+  }
+}
+
+function renderRoastExtras(): void {
+  const key = last?.roast.key ?? '';
+  const inAlbum = LINE_INDEX.has(lineId(key));
+  roastNew.hidden = !key || key !== newLineKey;
+  roastNew.textContent = `📖 MỚI · ${totalSeen(album)}/${TOTAL_LINES}`;
+  btnFav.hidden = !inAlbum;
+  const fav = inAlbum && isFav(album, key);
+  btnFav.textContent = fav ? '♥' : '♡';
+  btnFav.setAttribute('aria-pressed', String(fav));
+  btnFav.classList.toggle('on', fav);
+}
+
+function renderAlbum(): void {
+  const total = totalSeen(album);
+  $('album-total').textContent = `Đã sưu tầm ${total}/${TOTAL_LINES} câu · ♥ ${album.fav.length}`;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
+  const favSet = new Set(album.fav);
+  const line = (raw: string) => {
+    const id = lineId(raw);
+    const on = favSet.has(id);
+    return `<li><span>${esc(albumText(raw))}</span><button type="button" class="fav-btn${on ? ' on' : ''}" data-fav="${id}" aria-pressed="${on}" aria-label="Yêu thích">${on ? '♥' : '♡'}</button></li>`;
+  };
+  const favs = album.fav.map((id) => LINE_INDEX.get(id)?.raw).filter((x): x is string => !!x);
+  const seen = new Set(album.seen);
+  const parts: string[] = [];
+  if (favs.length) parts.push(`<details class="album-ch fav" data-ch="fav" open><summary><span class="ic">♥</span><b>Yêu thích</b><span class="pr">${favs.length}</span></summary><ul>${favs.map(line).join('')}</ul></details>`);
+  for (const ch of CHAPTERS) {
+    const p = chapterProgress(album, ch);
+    const pack = ch.pack ? VOICE_PACKS.find((v) => v.id === ch.pack) : undefined;
+    const locked = !!pack && !isPackUnlocked(voice, pack) && p.got === 0;
+    const done = album.claimed.includes(ch.id);
+    const got = ch.lines.filter((raw) => seen.has(lineId(raw)));
+    const reward = done ? '✓' : `🪙${ch.coins}`;
+    const more = p.total - p.got;
+    const body = locked
+      ? `<p class="more">🔒 Mở bộ câu thoại thưởng “${pack!.name}” (xong 3 nhiệm vụ trong ${pack!.need} ngày) để gặp các câu này.</p>`
+      : (got.length ? `<ul>${got.map(line).join('')}</ul>` : '') + (more ? `<p class="more">${ch.id === 'rare' ? '✨' : '❔'} Còn ${more} câu chưa gặp</p>` : '');
+    parts.push(
+      `<details class="album-ch${done ? ' done' : ''}${locked ? ' locked' : ''}" data-ch="${ch.id}"><summary><span class="ic">${locked ? '🔒' : ch.icon}</span><b>${esc(ch.name)}</b><span class="pr">${p.got}/${p.total} · ${reward}</span><span class="xpbar"><i style="--p:${Math.round((p.got / p.total) * 100)}%"></i></span></summary>${body}</details>`,
+    );
+  }
+  $('album-list').innerHTML = parts.join('');
+}
+
+function openAlbum(): void {
+  renderAlbum();
+  openSheet(sheetAlbum);
 }
 
 /** Câu cà khịa riêng cho thách đấu (không lặp câu vừa hiện khi bấm đổi câu). */
@@ -620,6 +708,8 @@ function onGameOver(record: DeathRecord): void {
   if (qres?.allStarsNow) setTimeout(() => haptic('newBest'), 500);
   if (vres?.firstWin) setTimeout(() => haptic('newBest'), 500);
   if (dres?.streakUp && dres.state.streak > 1) toast(`🔥 Chuỗi ${dres.state.streak} ngày Thử thách liên tiếp!`, 2600);
+  collectNext = !cheated;
+  newLineKey = '';
   showRoast();
   renderModeUI(); // cập nhật best hôm nay trên nút 📅
   announce(`Thua: ${CAUSE_LABEL[record.cause].replace(/^\S+\s/, '')}. ${record.score} điểm. ${el.roastText.textContent ?? ''}`);
@@ -1457,6 +1547,42 @@ btnAnalysis.addEventListener('click', () => {
   openAnalysis();
 });
 
+btnAlbum.addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openAlbum();
+});
+roastNew.addEventListener('click', () => {
+  sfx.unlock();
+  openAlbum();
+});
+btnFav.addEventListener('click', () => {
+  const key = last?.roast.key;
+  if (!key) return;
+  sfx.unlock();
+  album = toggleFav(album, key);
+  saveAlbum(album);
+  const on = isFav(album, key);
+  if (on) {
+    sfx.pop();
+    haptic('ui');
+  }
+  renderRoastExtras();
+  toast(on ? '♥ Đã lưu vào Sổ tay cà khịa' : 'Đã bỏ khỏi mục yêu thích', 1400);
+});
+$('album-list').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-fav]');
+  const raw = b ? LINE_INDEX.get(b.dataset.fav!)?.raw : undefined;
+  if (!raw) return;
+  album = toggleFav(album, raw);
+  saveAlbum(album);
+  // vẽ lại nhưng giữ nguyên các chương đang mở
+  const open = new Set([...document.querySelectorAll<HTMLDetailsElement>('#album-list details[open]')].map((d) => d.dataset.ch));
+  renderAlbum();
+  for (const d of document.querySelectorAll<HTMLDetailsElement>('#album-list details')) d.open = d.dataset.ch === 'fav' || open.has(d.dataset.ch);
+  if (last?.roast.key === raw) renderRoastExtras();
+});
+
 // ───────── Phase 12: replay pha thua + clip ─────────
 
 const CLIP_MIME = clipMime();
@@ -1648,6 +1774,7 @@ function renderBadgesSheet(): void {
   ).join('');
   el.deathGrid.innerHTML = DEATH_CONTEXTS.map((c) => `<span>${CONTEXT_LABEL[c]}<b>${stats.deaths[c] ?? 0}</b></span>`).join('');
   btnResetStats.hidden = !debug.enabled;
+  btnAlbum.textContent = `📖 Sổ tay cà khịa · ${totalSeen(album)}/${TOTAL_LINES}`;
   renderInstallRow();
   renderSkins();
   const st = liveStreak(daily);
@@ -2337,6 +2464,7 @@ btnResetStats.addEventListener('click', () => {
   if (!confirm('Xoá Best, thống kê, huy hiệu và lịch sử câu thoại?')) return;
   resetStats();
   clearRecentLines();
+  album = loadAlbum();
   stats = loadStats();
   daily = loadDaily();
   game.setSkin(equippedSkin(stats, daily));
