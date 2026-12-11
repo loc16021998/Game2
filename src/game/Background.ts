@@ -8,6 +8,13 @@ const hex = (h: string): RGB => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 const css = (c: RGB) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+/** trộn a → b theo t (0..1) */
+const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+/** Màu đất ở đáy khung — phải trùng màu nền trang (styles.css, màn dài) để nối liền. */
+export const GROUND_BOTTOM = '#ded895';
+/** vị trí mặt trời / mặt trăng (chỉ trang trí) */
+const SUN = { x: 282, y: 112, r: 26 };
 /** Nội suy màu; đủ gần (< 0.5/255) thì chốt luôn vào đích → màu ngừng đổi, gradient / chuỗi màu dùng lại được. Trả về: có đổi không. */
 const lerpInto = (a: RGB, b: RGB, k: number): boolean => {
   let changed = false;
@@ -101,14 +108,81 @@ export class Background {
 
   /** pulse: 0..1 theo nhịp bpm của stage — nền "thở" nhẹ theo nhịp. */
   /** Gradient trời + màu đồi dựng sẵn cho bảng màu hiện tại (null = cần dựng lại). Theo từng canvas (màn chơi / canvas clip). */
-  private paint: { c: CanvasRenderingContext2D; sky: CanvasGradient; hillFar: string; hillNear: string } | null = null;
+  private paint: { c: CanvasRenderingContext2D; sky: CanvasGradient; hillFar: string; hillNear: string; mountain: string } | null = null;
 
   private paintFor(c: CanvasRenderingContext2D) {
     if (this.paint?.c === c) return this.paint;
     const sky = c.createLinearGradient(0, 0, 0, GROUND_Y);
     sky.addColorStop(0, css(this.cur.skyTop));
     sky.addColorStop(1, css(this.cur.skyBot));
-    return (this.paint = { c, sky, hillFar: css(this.cur.hillFar), hillNear: css(this.cur.hillNear) });
+    // núi xa: màu đồi xa hoà vào trời (phối cảnh không khí)
+    const mountain = css(mix(this.cur.hillFar, this.cur.skyBot, 0.55));
+    return (this.paint = { c, sky, hillFar: css(this.cur.hillFar), hillNear: css(this.cur.hillNear), mountain });
+  }
+
+  private halo: { c: CanvasRenderingContext2D; g: CanvasGradient } | null = null;
+
+  /** Mặt trời (ngày) ↔ mặt trăng (đêm), có quầng sáng. Chỉ trang trí. */
+  private drawSun(c: CanvasRenderingContext2D, time: number): void {
+    const n = this.night;
+    const day = 1 - n;
+    const { x, y, r } = SUN;
+    // quầng sáng mờ dần (gradient dựng 1 lần / canvas), "thở" rất nhẹ
+    if (this.halo?.c !== c) {
+      const g = c.createRadialGradient(x, y, r * 0.6, x, y, r * 2.8);
+      g.addColorStop(0, 'rgba(255,246,205,0.55)');
+      g.addColorStop(0.45, 'rgba(255,246,205,0.18)');
+      g.addColorStop(1, 'rgba(255,246,205,0)');
+      this.halo = { c, g };
+    }
+    c.globalAlpha = 0.85 + Math.sin(time * 1.3) * 0.15;
+    c.fillStyle = this.halo.g;
+    c.fillRect(x - r * 2.8, y - r * 2.8, r * 5.6, r * 5.6);
+    c.globalAlpha = 1;
+    if (day > 0.02) {
+      c.globalAlpha = day;
+      c.fillStyle = '#ffe066';
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#fff6c2';
+      c.beginPath();
+      c.arc(x - r * 0.28, y - r * 0.28, r * 0.5, 0, Math.PI * 2);
+      c.fill();
+    }
+    if (n > 0.02) {
+      c.globalAlpha = n;
+      c.fillStyle = '#f4f1e1';
+      c.beginPath();
+      c.arc(x, y, r * 0.85, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(170,160,140,0.45)';
+      c.beginPath();
+      c.arc(x - 7, y - 4, 5, 0, Math.PI * 2);
+      c.arc(x + 6, y + 7, 3.5, 0, Math.PI * 2);
+      c.arc(x + 8, y - 8, 2.5, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** Dãy núi xa (đỉnh nhọn, cuộn rất chậm). */
+  private drawMountains(c: CanvasRenderingContext2D, color: string): void {
+    const base = GROUND_Y - 70;
+    const off = this.scroll * 0.05;
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, GROUND_Y);
+    for (let x = 0; x <= WORLD.W; x += 12) {
+      const u = (x + off) * 0.011;
+      // sóng tam giác chồng → đỉnh núi nhọn
+      const tri = Math.abs(((u % 2) + 2) % 2 - 1);
+      const tri2 = Math.abs((((u * 1.9 + 0.6) % 2) + 2) % 2 - 1);
+      c.lineTo(x, base - 46 + tri * 52 + tri2 * 18);
+    }
+    c.lineTo(WORLD.W, GROUND_Y);
+    c.closePath();
+    c.fill();
   }
 
   renderBack(c: CanvasRenderingContext2D, time: number, pulse = 0): void {
@@ -134,6 +208,8 @@ export class Background {
       c.globalAlpha = 1;
     }
 
+    this.drawSun(c, time);
+
     c.fillStyle = '#ffffff';
     for (const cl of this.clouds) {
       c.globalAlpha = 0.85 - this.night * 0.65;
@@ -145,6 +221,7 @@ export class Background {
     }
     c.globalAlpha = 1;
 
+    this.drawMountains(c, paint.mountain);
     this.drawHills(c, paint.hillFar, GROUND_Y - 78 - pulse * 3, 16, 0.012, this.scroll * 0.12);
     this.drawHills(c, paint.hillNear, GROUND_Y - 34 - pulse * 1.5, 12, 0.022, this.scroll * 0.3);
   }
@@ -152,14 +229,19 @@ export class Background {
   private drawHills(c: CanvasRenderingContext2D, color: string, base: number, amp: number, f: number, off: number): void {
     c.fillStyle = color;
     c.beginPath();
-    c.moveTo(0, GROUND_Y);
-    for (let x = 0; x <= WORLD.W; x += 8) {
+    // mép trái / phải nằm ngoài khung → viền sáng chỉ hiện trên sườn đồi
+    c.moveTo(-8, GROUND_Y + 4);
+    for (let x = -8; x <= WORLD.W + 8; x += 8) {
       const u = x + off;
       c.lineTo(x, base + Math.sin(u * f) * amp + Math.sin(u * f * 2.3 + 1.7) * amp * 0.45);
     }
-    c.lineTo(WORLD.W, GROUND_Y);
+    c.lineTo(WORLD.W + 8, GROUND_Y + 4);
     c.closePath();
     c.fill();
+    // viền sáng trên sườn đồi (ánh trời)
+    c.strokeStyle = 'rgba(255,255,255,0.16)';
+    c.lineWidth = 2;
+    c.stroke();
   }
 
   /** bảng màu của lần chụp trước — dùng lại nếu màu không đổi (đa số thời gian) */
@@ -183,9 +265,19 @@ export class Background {
     });
   }
 
+  /** gradient đất theo canvas (đậm dưới cỏ → nhạt dần về đáy = GROUND_BOTTOM) */
+  private dirt: { c: CanvasRenderingContext2D; g: CanvasGradient } | null = null;
+
   renderGround(c: CanvasRenderingContext2D): void {
     const y = GROUND_Y;
-    c.fillStyle = '#ded895';
+    if (this.dirt?.c !== c) {
+      const g = c.createLinearGradient(0, y + 16, 0, WORLD.H);
+      g.addColorStop(0, '#c9b46a');
+      g.addColorStop(0.35, '#d8cd88');
+      g.addColorStop(1, GROUND_BOTTOM);
+      this.dirt = { c, g };
+    }
+    c.fillStyle = this.dirt.g;
     c.fillRect(0, y, WORLD.W, WORLD.GROUND_H);
 
     // dải cỏ có sọc chéo cuộn theo tốc độ
@@ -209,8 +301,32 @@ export class Background {
 
     c.fillStyle = '#558c22';
     c.fillRect(0, y + 16, WORLD.W, 3);
+    c.fillStyle = 'rgba(85,140,34,0.35)';
+    c.fillRect(0, y + 19, WORLD.W, 3);
     c.fillStyle = '#2b1d0e';
     c.fillRect(0, y - 1, WORLD.W, 2);
+
+    // ngọn cỏ nhô lên trên mép (cuộn cùng mặt đất)
+    c.fillStyle = '#73bf2e';
+    const off3 = this.scroll % 18;
+    c.beginPath();
+    for (let x = -off3; x < WORLD.W + 18; x += 18) {
+      c.moveTo(x, y);
+      c.lineTo(x + 3, y - 5);
+      c.lineTo(x + 6, y);
+      c.moveTo(x + 8, y);
+      c.lineTo(x + 10, y - 3.5);
+      c.lineTo(x + 12, y);
+    }
+    c.fill();
+
+    // sỏi nhỏ trong đất
+    c.fillStyle = 'rgba(120,95,45,0.28)';
+    const off4 = this.scroll % 64;
+    for (let x = -off4; x < WORLD.W + 64; x += 64) {
+      c.fillRect(x + 40, y + 44, 4, 3);
+      c.fillRect(x + 14, y + 68, 5, 3);
+    }
 
     // đốm đất
     c.fillStyle = 'rgba(160,130,70,0.35)';

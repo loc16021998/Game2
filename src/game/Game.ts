@@ -664,6 +664,11 @@ export class Game implements DebugControls {
     this.hooks.onBeatTarget?.();
   }
 
+  /** Màu đỉnh trời của stage hiện tại — để tô phần màn hình thừa phía trên khung game. */
+  get skyTop(): string {
+    return this.params.stage.sky[0];
+  }
+
   private onStageChanged(): void {
     this.hooks.onStage?.(this.params.idx);
     this.bg.setStage(this.params.stage);

@@ -927,8 +927,27 @@ function lockRetry(): void {
 }
 
 let prevState: GameState = 'ready';
+/** Tô phần màn hình thừa phía trên theo màu trời của stage (CSS --sky-top) + màu thanh trạng thái Android. */
+let skyShown = '';
+function syncSky(): void {
+  if (!booted) return; // gọi lại ngay sau khi khởi tạo xong
+  const c = game.skyTop;
+  if (c === skyShown) return;
+  skyShown = c;
+  document.documentElement.style.setProperty('--sky-top', c);
+  if (window.matchMedia('(max-aspect-ratio: 9/16)').matches) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
+}
+
+/** Phần thừa ngoài khung tối theo khung game: màn thua (lớp phủ 0.4) / tạm dừng (0.45); xem lại thì không. */
+function syncDim(): void {
+  const d = app.dataset.replay === '1' ? '' : app.dataset.state === 'over' ? 'over' : app.dataset.paused === '1' ? 'pause' : '';
+  document.documentElement.dataset.dim = d;
+}
+
 function onStateChange(s: GameState): void {
   app.dataset.state = s;
+  syncSky();
+  if (booted) syncDim();
   // nhạc nền: chỉ khi đang chơi
   if (s === 'playing' && prevState === 'ready') music.start(0);
   else if (s !== 'playing') music.stop(s === 'dying' ? 0.35 : 0.15);
@@ -951,6 +970,7 @@ function onStateChange(s: GameState): void {
 
 function onPauseChange(paused: boolean): void {
   app.dataset.paused = paused ? '1' : '';
+  syncDim();
   if (paused) music.stop(0.15);
   else if (game.state === 'playing') music.resume();
   btnPause.textContent = paused ? '▶' : '⏸';
@@ -2062,6 +2082,7 @@ function openReplay(): void {
 
 function onReplay(on: boolean, finished: boolean): void {
   app.dataset.replay = on ? '1' : '';
+  syncDim();
   replayBar.hidden = !on;
   if (on) {
     announce(clipRec ? 'Đang quay clip pha thua.' : 'Đang xem lại pha thua, quay chậm. Chạm để đóng.');
@@ -2680,6 +2701,7 @@ const game = new Game(ctx, sfx, {
   haptic,
   onStage: (i) => {
     music.setStage(i);
+    syncSky();
     announce(`Stage ${i + 1}: ${STAGES[i]?.label ?? ''}`);
   },
   onBeatTarget: () => announce('Đã vượt điểm mục tiêu!'),
@@ -2695,6 +2717,7 @@ game.setPractice(practice.on ? practice.stage : null);
 renderModeUI();
 applySettings();
 booted = true;
+syncSky();
 if (incomingVs && challenge) setTimeout(() => toast(vsGreeting(challenge!), challenge!.taunt ? 4200 : 3200), 400);
 game.setGhost(settings.ghost ? loadGhost() : null);
 renderMute();
@@ -2772,7 +2795,7 @@ function press(): void {
 
 // PointerEvent: phản hồi ngay lúc chạm xuống (không đợi click ~100–300ms), dùng chung chuột / cảm ứng / bút.
 // Chạm vào nút UI (Mute, Pause, Share, Chơi lại, Debug…) hoặc banner/bảng KHÔNG tính là vỗ cánh.
-app.addEventListener('pointerdown', (e) => {
+function onTapDown(e: PointerEvent): void {
   const target = e.target as HTMLElement;
   if (target.closest('button, .debug-panel, .sheet, .toast, .pwa-banner')) return; // UI tự xử lý
   if (game.replaying) {
@@ -2785,7 +2808,16 @@ app.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   e.preventDefault();
   press();
-}, { passive: false });
+}
+app.addEventListener('pointerdown', onTapDown, { passive: false });
+// màn dài: phần thừa trên / dưới khung game (nền trời / đất) cũng vỗ cánh được
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if ((e.target === document.body || e.target === document.documentElement) && !isSheetOpen()) onTapDown(e);
+  },
+  { passive: false },
+);
 
 window.addEventListener('keydown', (e) => {
   // đang gõ tên / góp ý → không coi phím là điều khiển game (Space, M, P…); riêng Esc vẫn đóng bảng

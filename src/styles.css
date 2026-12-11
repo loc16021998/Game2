@@ -65,6 +65,42 @@ body {
   }
 }
 
+/* Điện thoại màn dài hơn 9:16: phần thừa trên / dưới nối liền trời (theo stage) và đất của khung game
+   → trông như tràn màn hình thay vì 2 dải tối. Chạm vào đó cũng vỗ cánh (main.ts). */
+@media (max-aspect-ratio: 9/16) {
+  html {
+    background: #ded895;
+  }
+  body {
+    background: transparent;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 50% 0;
+    z-index: -1;
+    background-color: var(--sky-top, #3fb6ff);
+    transition: background-color 1.4s ease;
+  }
+  /* màn thua / tạm dừng làm tối khung game → phần thừa tối theo cùng mức */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: rgb(10, 8, 30);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+  }
+  html[data-dim='over'] body::after {
+    opacity: 0.4;
+  }
+  html[data-dim='pause'] body::after {
+    opacity: 0.45;
+  }
+}
+
 /* Desktop / tablet ngang: khung dọc 9:16 nổi ở giữa */
 @media (min-aspect-ratio: 3/4) {
   #app {
@@ -2156,7 +2192,9 @@ textarea {
 }
 /* nút chữ nhỏ trong chip / nhiệm vụ: giữ nguyên kích thước nhìn, nới vùng chạm vô hình ra 44px */
 .vs-quit,
-.mission-list .reroll {
+.mission-list .reroll,
+.roast-new,
+.roast-actions .fav-btn {
   position: relative;
 }
 .vs-quit::after,
@@ -2164,6 +2202,16 @@ textarea {
   content: '';
   position: absolute;
   inset: -6px 0;
+}
+/* nhãn "📖 MỚI" (cao ~22px) và ♡ ở màn thua: nới vùng chạm vô hình ≥ 44px */
+.roast-new::after,
+.roast-actions .fav-btn::after {
+  content: '';
+  position: absolute;
+  inset: -12px 0;
+}
+.roast-actions .fav-btn::after {
+  inset: -4px 0;
 }
 /* toast không bao giờ che điểm / HUD trong lúc chơi */
 #app[data-state='playing'] .toast {
@@ -2558,7 +2606,7 @@ textarea {
   gap: 1.6cqw;
 }
 .fb-kind {
-  min-height: 40px;
+  min-height: 44px;
   padding: 1cqw 2.6cqw;
   font: inherit;
   font-size: 3.4cqw;
@@ -2872,4 +2920,40 @@ textarea {
   font-weight: 700;
   opacity: 0.7;
   text-align: center;
+}
+
+/* ───────── Làm đẹp: chuyển động nhẹ ở màn chờ / màn thua (tắt theo "Giảm chuyển động") ───────── */
+#screen-ready.show .title {
+  animation: title-bob 3.4s ease-in-out infinite;
+}
+@keyframes title-bob {
+  0%,
+  100% {
+    transform: rotate(-4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(-2.5deg) translateY(-1.4cqw);
+  }
+}
+/* vệt sáng lướt qua nút Chơi lại (sau khi hết khóa) — mời bấm */
+#screen-over.show #btn-retry:not(.locked)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: btn-shine 3.2s ease-in-out 0.8s infinite;
+  pointer-events: none;
+}
+@keyframes btn-shine {
+  0% {
+    left: -40%;
+  }
+  35%,
+  100% {
+    left: 120%;
+  }
 }

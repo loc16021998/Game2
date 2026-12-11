@@ -426,15 +426,31 @@ function drawSegment(c: CanvasRenderingContext2D, x: number, y1: number, y2: num
   c.fillStyle = grad;
   c.fillRect(x, y1, W, h);
   c.strokeRect(x, y1, W, h);
+  // khối 3D: vệt sáng chính + vệt mảnh, mép phải tối
   c.fillStyle = 'rgba(255,255,255,0.28)';
   c.fillRect(x + 7, y1, 5, h);
+  c.fillStyle = 'rgba(255,255,255,0.16)';
+  c.fillRect(x + 15, y1, 2, h);
+  c.fillStyle = 'rgba(0,0,0,0.13)';
+  c.fillRect(x + W - 9, y1, 6, h);
 
-  const capY = capAtEnd ? y2 - OBSTACLE.CAP_H : y1;
+  const CH = OBSTACLE.CAP_H;
+  const capY = capAtEnd ? y2 - CH : y1;
+  // bóng nắp đổ lên thân ống (phía thân)
+  c.fillStyle = 'rgba(0,0,0,0.2)';
+  if (capAtEnd) c.fillRect(x + 1, Math.max(y1, capY - 5), W - 2, Math.min(5, capY - y1));
+  else c.fillRect(x + 1, capY + CH, W - 2, Math.min(5, y2 - capY - CH));
+
   c.fillStyle = grad;
-  c.fillRect(x - OH, capY, W + OH * 2, OBSTACLE.CAP_H);
-  c.strokeRect(x - OH, capY, W + OH * 2, OBSTACLE.CAP_H);
+  c.fillRect(x - OH, capY, W + OH * 2, CH);
   c.fillStyle = 'rgba(255,255,255,0.3)';
-  c.fillRect(x - OH + 6, capY + 3, 6, OBSTACLE.CAP_H - 6);
+  c.fillRect(x - OH + 6, capY + 3, 6, CH - 6);
+  c.fillStyle = 'rgba(255,255,255,0.22)';
+  c.fillRect(x - OH + 1, capY + 1, W + OH * 2 - 2, 2);
+  c.fillStyle = 'rgba(0,0,0,0.16)';
+  c.fillRect(x - OH + 1, capY + CH - 4, W + OH * 2 - 2, 3);
+  c.fillRect(x + W + OH - 8, capY + 1, 6, CH - 2);
+  c.strokeRect(x - OH, capY, W + OH * 2, CH);
   c.restore();
 }
 

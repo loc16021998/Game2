@@ -166,6 +166,14 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Rà soát & làm đẹp (v1.5.1)
+Chỉ đổi phần vẽ / giao diện — va chạm, tốc độ, khoảng hở, điểm không đổi.
+- **Tràn màn hình trên máy màn dài** (dài hơn 9:16, đa số điện thoại hiện nay): 2 dải tối trên / dưới khung game được thay bằng màu trời của stage hiện tại (chuyển màu mượt khi đổi stage) và màu đất — trông như game tràn màn hình. Tối theo khung khi thua / tạm dừng; chạm vào đó cũng vỗ cánh. Thanh trạng thái Android đổi màu theo trời. Desktop / màn ngang giữ khung nổi như cũ.
+- **Nền có chiều sâu**: mặt trời (ngày) ↔ mặt trăng (đêm) có quầng sáng mờ, dãy núi xa nhạt theo phối cảnh, viền sáng trên đồi.
+- **Ống 3D hơn**: vệt sáng mảnh, mép phải tối, bóng nắp đổ xuống thân, viền sáng / tối trên nắp. **Mặt đất**: ngọn cỏ nhô lên, lớp đất đậm dần, sỏi nhỏ. Màu đáy đất `GROUND_BOTTOM` (Background.ts) phải trùng nền trang trong styles.css.
+- **Giao diện**: tiêu đề nhún nhẹ ở màn chờ, vệt sáng lướt qua nút Chơi lại (tắt theo “Giảm chuyển động”). Nới vùng chạm ≥ 44px cho nhãn “📖 MỚI”, ♡ ở màn thua, nút loại góp ý.
+- **Rà lỗi**: test bấm loạn ngẫu nhiên (1.950 bước, 5 seed: bấm mọi nút, phím tắt, Back, chết, đổi cỡ màn, tải lại) không phát hiện lỗi JS / 2 bảng cùng mở / dữ liệu NaN. Hiệu năng (CPU chậm 6×): không đổi so với trước.
+
 ## Sổ đối thủ (Phase 20, v1.5.0)
 - Trước đây mở link thách đấu mới là mất thách đấu cũ. Nay mọi link đã nhận được ghi vào **⚔️ Sổ đối thủ** (🎖️ → ⚔️ Sổ đối thủ · thắng x/y), mới nhất trước, tối đa 30 mục.
 - Mỗi mục: tên người gửi, điểm cần vượt, trạng thái (🆕 chưa đấu / ⏳ best x/y · n lượt / ✅ đã thắng), ngày gần nhất, lời thách (nếu có). Tổng kết: số thách đấu, số người, thắng / chưa thắng.
