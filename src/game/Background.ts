@@ -1,5 +1,6 @@
 import { GROUND_Y, WORLD } from './config';
 import type { StageConfig } from '../config/balance';
+import { QUALITY } from './quality';
 
 type RGB = [number, number, number];
 
@@ -108,7 +109,7 @@ export class Background {
 
   /** pulse: 0..1 theo nhịp bpm của stage — nền "thở" nhẹ theo nhịp. */
   /** Gradient trời + màu đồi dựng sẵn cho bảng màu hiện tại (null = cần dựng lại). Theo từng canvas (màn chơi / canvas clip). */
-  private paint: { c: CanvasRenderingContext2D; sky: CanvasGradient; hillFar: string; hillNear: string; mountain: string } | null = null;
+  private paint: { c: CanvasRenderingContext2D; sky: CanvasGradient; haze: CanvasGradient; hillFar: string; hillNear: string; mountain: string } | null = null;
 
   private paintFor(c: CanvasRenderingContext2D) {
     if (this.paint?.c === c) return this.paint;
@@ -117,7 +118,14 @@ export class Background {
     sky.addColorStop(1, css(this.cur.skyBot));
     // núi xa: màu đồi xa hoà vào trời (phối cảnh không khí)
     const mountain = css(mix(this.cur.hillFar, this.cur.skyBot, 0.55));
-    return (this.paint = { c, sky, hillFar: css(this.cur.hillFar), hillNear: css(this.cur.hillNear), mountain });
+    // sương: trong suốt ở trên → 35% màu chân trời ở dưới (dựng lại chỉ khi bảng màu đổi)
+    const sb = this.cur.skyBot;
+    const rgb = `${sb[0] | 0},${sb[1] | 0},${sb[2] | 0}`;
+    const haze = c.createLinearGradient(0, GROUND_Y - 175, 0, GROUND_Y);
+    haze.addColorStop(0, `rgba(${rgb},0)`);
+    haze.addColorStop(0.75, `rgba(${rgb},0.32)`);
+    haze.addColorStop(1, `rgba(${rgb},0.38)`);
+    return (this.paint = { c, sky, haze, hillFar: css(this.cur.hillFar), hillNear: css(this.cur.hillNear), mountain });
   }
 
   private halo: { c: CanvasRenderingContext2D; g: CanvasGradient } | null = null;
@@ -211,8 +219,10 @@ export class Background {
     this.drawSun(c, time);
 
     c.fillStyle = '#ffffff';
+    const cloudA = 0.85 - this.night * 0.65;
     for (const cl of this.clouds) {
-      c.globalAlpha = 0.85 - this.night * 0.65;
+      // mây nhỏ = xa: trôi chậm hơn (đã có trong update) + mờ hơn → 2 tầng mây rõ chiều sâu
+      c.globalAlpha = cloudA * (QUALITY.lite ? 1 : 0.5 + 0.5 * Math.min(1, (cl.s - 0.6) / 0.7));
       c.beginPath();
       c.arc(cl.x, cl.y, 18 * cl.s, 0, Math.PI * 2);
       c.arc(cl.x + 20 * cl.s, cl.y - 9 * cl.s, 22 * cl.s, 0, Math.PI * 2);
@@ -221,8 +231,14 @@ export class Background {
     }
     c.globalAlpha = 1;
 
+    // 4 tầng parallax: núi (0,05) → đồi xa (0,12) → [sương] → đồi gần (0,3) → ống / chim / đất (1,0)
     this.drawMountains(c, paint.mountain);
     this.drawHills(c, paint.hillFar, GROUND_Y - 78 - pulse * 3, 16, 0.012, this.scroll * 0.12);
+    if (!QUALITY.lite) {
+      // sương phối cảnh: phủ màu trời mờ lên núi + đồi xa → lùi hẳn về sau, đồi gần và tiền cảnh nổi lên
+      c.fillStyle = paint.haze;
+      c.fillRect(0, GROUND_Y - 175, WORLD.W, 175);
+    }
     this.drawHills(c, paint.hillNear, GROUND_Y - 34 - pulse * 1.5, 12, 0.022, this.scroll * 0.3);
   }
 

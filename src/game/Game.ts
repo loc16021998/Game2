@@ -1,6 +1,6 @@
 import { BIRD, FEEL, OBSTACLE, PHYSICS, PICKUPS, STAGES } from '../config/balance';
 import { FONT, GROUND_Y, WORLD } from './config';
-import { Bird } from './Bird';
+import { Bird, type BirdMood } from './Bird';
 import { Obstacle } from './obstacles/Obstacle';
 import { Spawner } from './obstacles/Spawner';
 import { Pickup } from './pickups/Pickup';
@@ -18,6 +18,7 @@ import type { HapticKind } from '../config/effects';
 import { GHOST_SKIN } from '../data/skins';
 import { SCREEN_FX } from '../config/effects';
 import { A11Y } from './a11y';
+import { QUALITY } from './quality';
 import type { TrailStyle } from '../data/shop';
 import type { SeasonEvent } from '../data/events';
 import { Weather } from './Weather';
@@ -201,6 +202,8 @@ export class Game implements DebugControls {
   nearMisses = 0;
   private nearStreak = 0;
   private lastNearT = -99;
+  /** còn bao lâu giữ mặt vui sau khi ăn vật phẩm */
+  private happyT = 0;
   /** vệt gió sau lưng chim sau pha sát nút: 1 → 0 */
   private nearFx = 0;
   private nearDir = 0;
@@ -270,7 +273,7 @@ export class Game implements DebugControls {
     this.paused = false;
     this.resumeT = 0;
     this.resumeFlap = false;
-    this.nearMisses = this.nearStreak = this.nearFx = 0;
+    this.nearMisses = this.nearStreak = this.nearFx = this.happyT = 0;
     this.lastNearT = -99;
     this.groundT = -1;
     this.pendingDeath = null;
@@ -443,6 +446,7 @@ export class Game implements DebugControls {
   setGhost(g: GhostTrace | null): void {
     this.ghost = g && g.ys.length > 1 ? g : null;
     this.ghostBird.skin = GHOST_SKIN;
+    this.ghostBird.rim = false;
   }
 
   /** Bóng ma chỉ có nghĩa ở Thử thách ngày (thế giới giống hệt nhau theo thời gian). */
@@ -620,6 +624,8 @@ export class Game implements DebugControls {
       else if (k.x + PICKUPS.RADIUS < b.x - BIRD.RADIUS) this.miss(k);
     }
 
+    this.updateMood(dt);
+
     // va chạm
     const r = b.hitR;
     if (b.y - r <= 0) {
@@ -640,6 +646,32 @@ export class Game implements DebugControls {
         }
       }
     }
+  }
+
+  /**
+   * Biểu cảm chim theo tình huống (chỉ hình vẽ):
+   *  happy  — 0,55s sau khi ăn vật phẩm (trừ lúc đang nguy hiểm)
+   *  scared — đang trong / sắp vào ống mà sát mép (< 10px hở), hoặc lao nhanh sát đất
+   *  focus  — ống kế tiếp đã gần (≤ 70px) hoặc có bẫy đang báo động
+   */
+  private updateMood(dt: number): void {
+    const b = this.bird;
+    this.happyT = Math.max(0, this.happyT - dt);
+    let mood: BirdMood = 'normal';
+    let trapAlert = false;
+    for (const o of this.obstacles) {
+      if (o.isWarning) trapAlert = true;
+      if (o.x + OW < b.x - b.hitR) continue; // đã qua
+      const ahead = o.x - (b.x + b.hitR);
+      if (ahead > 70) continue;
+      const margin = Math.min(b.y - o.topY, o.botY - b.y) - b.hitR;
+      if (margin < 10) mood = 'scared';
+      else if (mood === 'normal') mood = 'focus';
+    }
+    if (b.vy > 420 && b.y > GROUND_Y - 90) mood = 'scared';
+    if (mood === 'normal' && trapAlert) mood = 'focus';
+    if (this.happyT > 0 && mood !== 'scared') mood = 'happy';
+    b.mood = mood;
   }
 
   /**
@@ -766,6 +798,7 @@ export class Game implements DebugControls {
 
   private collect(k: Pickup): void {
     k.collected = true;
+    this.happyT = 0.55;
     this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.pickupsTaken++;
@@ -965,6 +998,8 @@ export class Game implements DebugControls {
       return;
     }
 
+    QUALITY.lite = this.screen.lite;
+    this.bird.rim = !QUALITY.lite;
     c.save();
     this.screen.applyShake(c);
     this.bg.renderBack(c, this.time, this.pulse);
@@ -974,6 +1009,7 @@ export class Game implements DebugControls {
     this.bg.renderGround(c);
     if (!A11Y.clear) this.weather.render(c); // tương phản cao: bỏ hạt rơi cho đỡ rối mắt
 
+    if (this.state === 'playing') this.renderTrapCue(c);
     this.renderGhost(c);
     this.bird.renderTrail(c, this.state === 'playing' ? this.params.speed : 0);
     if (this.nearFx > 0 && this.state === 'playing') this.renderNearStreak(c);
@@ -992,6 +1028,68 @@ export class Game implements DebugControls {
 
     if (this.paused) this.renderPause(c);
     this.screen.renderOverlay(c);
+  }
+
+  /**
+   * Cảnh báo bẫy NGAY CẠNH NHÂN VẬT (mắt người chơi luôn nhìn chim, không nhìn ống phía xa):
+   *  - tia đứt nét đỏ / trắng nhấp nháy từ mỏ chim tới khe ĐÍCH của bẫy (cùng thông tin với vạch đứt trên ống)
+   *  - bong bóng "!" nhỏ trên đầu chim
+   * Chỉ trong pha cảnh báo (trước khi khe dịch), không thêm thông tin mới → không đổi độ khó.
+   */
+  private renderTrapCue(c: CanvasRenderingContext2D): void {
+    let o: Obstacle | null = null;
+    for (const ob of this.obstacles) if (ob.isWarning && ob.x > this.bird.x) { o = ob; break; }
+    if (!o) return;
+    const b = this.bird;
+    const blink = Math.floor(o.warnT * 16) % 2 === 0;
+    const ty = (o.toTop + o.toBot) / 2;
+    const x0 = b.x + 26;
+    const x1 = Math.min(o.x - 8, WORLD.W - 30);
+    c.save();
+    if (x1 > x0 + 20) {
+      c.globalAlpha = 0.8;
+      c.strokeStyle = blink ? '#ffffff' : '#ff4d6d';
+      c.lineWidth = 2.5;
+      c.lineCap = 'round';
+      c.setLineDash([5, 7]);
+      c.lineDashOffset = -o.warnT * 60; // nét đứt chạy về phía khe đích
+      c.beginPath();
+      c.moveTo(x0, b.y);
+      c.lineTo(x1, ty);
+      c.stroke();
+      c.setLineDash([]);
+      // đầu mũi tên tại khe đích
+      const a = Math.atan2(ty - b.y, x1 - x0);
+      c.fillStyle = c.strokeStyle;
+      c.beginPath();
+      c.moveTo(x1 + Math.cos(a) * 4, ty + Math.sin(a) * 4);
+      c.lineTo(x1 + Math.cos(a + 2.5) * 9, ty + Math.sin(a + 2.5) * 9);
+      c.lineTo(x1 + Math.cos(a - 2.5) * 9, ty + Math.sin(a - 2.5) * 9);
+      c.closePath();
+      c.fill();
+    }
+    // bong bóng "!" trên đầu chim
+    const by = b.y - BIRD.RADIUS - 18;
+    const s = 1 + Math.sin(o.warnT * 30) * 0.1;
+    c.globalAlpha = 1;
+    c.translate(b.x + 4, by);
+    c.scale(s, s);
+    c.fillStyle = blink ? '#ffffff' : '#ff4d6d';
+    c.strokeStyle = '#2b1d0e';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(0, 0, 9, 0, Math.PI * 2);
+    c.moveTo(-3, 7);
+    c.lineTo(-6, 13);
+    c.lineTo(2, 8.5);
+    c.fill();
+    c.stroke();
+    c.fillStyle = blink ? '#ff4d6d' : '#ffffff';
+    c.font = `900 13px ${FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('!', 0, 1);
+    c.restore();
   }
 
   /** Vệt gió mảnh sau lưng chim sau pha sát nút (~0,3s). Giảm chuyển động: chỉ còn 1 vệt mờ. */

@@ -98,6 +98,10 @@ export class Obstacle {
   get fakePhase(): FakePhase {
     return this.fake;
   }
+  /** Thời gian đã ở pha hiện tại của bẫy (giây) — cho hiệu ứng nhấp nháy đồng bộ ngoài ống. */
+  get warnT(): number {
+    return this.fakeT;
+  }
 
   update(dt: number, speed: number, birdX: number, onWarn: (o: Obstacle) => void): void {
     this.x -= speed * dt;
@@ -177,25 +181,31 @@ export class Obstacle {
     const x = this.x + this.shakeX;
     const warn = this.isWarning;
     const blink = warn && Math.floor(this.fakeT * 16) % 2 === 0;
-    // fakeout & decoy trông y hệt ống thường cho tới lúc cảnh báo — đó là cú lừa.
+    // fakeout & decoy trông y hệt ống thường cho tới lúc cảnh báo — đó là cú lừa (giữ nguyên luật chơi).
+    // Từ lúc bẫy LỘ (cảnh báo) trở đi: phần ống dịch chuyển mang "nhận diện bẫy" nhất quán —
+    // đỏ (cảnh báo: đỏ ↔ màu cũ nhấp nháy; đang dịch / đã dịch: đỏ cố định) + sọc chéo + ký hiệu ⚠ trên nắp.
     const pal = this.kind === 'moving_vertical' ? TEAL : GREEN;
     const topMoves = this.toTop !== this.top0;
     const botMoves = this.toBot !== this.bot0;
+    const revealed = this.fake !== 'idle';
+    const trapPal = (moves: boolean) => (!moves || !revealed ? pal : warn ? (blink ? RED : pal) : RED);
 
-    drawSegment(c, x, -4, this.topY, true, blink && topMoves ? RED : pal);
-    drawSegment(c, x, this.botY, GROUND_Y + 2, false, blink && botMoves ? RED : pal);
+    drawSegment(c, x, -4, this.topY, true, trapPal(topMoves));
+    drawSegment(c, x, this.botY, GROUND_Y + 2, false, trapPal(botMoves));
     if (DECOR.pipes) drawDecor(c, x, this.topY, this.botY, DECOR.pipes);
     if (this.kind === 'moving_vertical' && this.amp > 4) this.renderMotionCue(c, x);
-    if (A11Y.clear) {
+    if (A11Y.clear && this.kind === 'moving_vertical') {
       // phân biệt bằng HÌNH, không chỉ bằng màu (mù màu đỏ-lục)
-      if (this.kind === 'moving_vertical') {
-        drawChevrons(c, x, -4, this.topY - OBSTACLE.CAP_H);
-        drawChevrons(c, x, this.botY + OBSTACLE.CAP_H, GROUND_Y);
-      }
-      if (warn) {
-        if (topMoves) drawHazard(c, x, -4, this.topY);
-        if (botMoves) drawHazard(c, x, this.botY, GROUND_Y + 2);
-      }
+      drawChevrons(c, x, -4, this.topY - OBSTACLE.CAP_H);
+      drawChevrons(c, x, this.botY + OBSTACLE.CAP_H, GROUND_Y);
+    }
+    if (revealed) {
+      // sọc chéo trên đoạn ống là bẫy: mờ khi chơi thường, đậm ở chế độ tương phản cao
+      const a = A11Y.clear ? 0.55 : warn ? 0.3 : 0.2;
+      if (topMoves) drawHazard(c, x, -4, this.topY - OBSTACLE.CAP_H, a);
+      if (botMoves) drawHazard(c, x, this.botY + OBSTACLE.CAP_H, GROUND_Y + 2, a);
+      if (topMoves) drawTrapBadge(c, x + W / 2, this.topY - OBSTACLE.CAP_H / 2);
+      if (botMoves) drawTrapBadge(c, x + W / 2, this.botY + OBSTACLE.CAP_H / 2);
     }
 
     if (warn) this.renderWarning(c, x, blink, topMoves, botMoves);
@@ -356,23 +366,45 @@ function drawChevrons(c: CanvasRenderingContext2D, x: number, y1: number, y2: nu
   c.restore();
 }
 
-/** Sọc vàng-đen kiểu biển báo trên đoạn ống sắp dịch chuyển (chế độ tương phản cao). */
-function drawHazard(c: CanvasRenderingContext2D, x: number, y1: number, y2: number): void {
+/** Ký hiệu bẫy nhất quán: tam giác ⚠ nhỏ trên nắp ống thuộc bẫy (đã lộ). */
+function drawTrapBadge(c: CanvasRenderingContext2D, cx: number, cy: number): void {
+  c.save();
+  c.fillStyle = '#ffd23f';
+  c.strokeStyle = '#2b1d0e';
+  c.lineWidth = 2;
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(cx, cy - 8);
+  c.lineTo(cx + 9, cy + 7);
+  c.lineTo(cx - 9, cy + 7);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = '#2b1d0e';
+  c.fillRect(cx - 1.2, cy - 3, 2.4, 5.5);
+  c.fillRect(cx - 1.2, cy + 3.6, 2.4, 2);
+  c.restore();
+}
+
+/** Sọc chéo đen kiểu biển báo trên đoạn ống thuộc bẫy (alpha: mờ khi chơi thường, đậm ở tương phản cao). */
+function drawHazard(c: CanvasRenderingContext2D, x: number, y1: number, y2: number, alpha = 0.55): void {
+  if (y2 - y1 < 4) return;
   c.save();
   c.beginPath();
-  c.rect(x - OH, y1, W + OH * 2, y2 - y1);
+  c.rect(x, y1, W, y2 - y1);
   c.clip();
-  c.globalAlpha = 0.55;
+  c.globalAlpha = alpha;
   c.fillStyle = '#111';
-  for (let y = y1 - 80; y < y2 + 80; y += 28) {
-    c.beginPath();
+  // mọi sọc trong 1 path → 1 lần tô (rẻ hơn nhiều so với tô từng sọc trên máy yếu)
+  c.beginPath();
+  for (let y = y1 - 54; y < y2; y += 28) {
     c.moveTo(x - OH, y);
     c.lineTo(x + W + OH, y + 40);
     c.lineTo(x + W + OH, y + 54);
     c.lineTo(x - OH, y + 14);
     c.closePath();
-    c.fill();
   }
+  c.fill();
   c.restore();
 }
 

@@ -166,6 +166,14 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Nhận diện trực quan (v1.6.1)
+Chỉ đổi phần vẽ — va chạm, vật lý, điểm, độ khó không đổi.
+- **Chiều sâu**: 4 tầng parallax núi (×0,05) → đồi xa (×0,12) → *sương phối cảnh* (phủ màu chân trời 0→38%) → đồi gần (×0,3) → ống/chim/đất. Mây nhỏ (xa) mờ hơn mây lớn. Chim có viền sáng mờ ngoài nét viền nên luôn tách khỏi nền.
+- **Bẫy**: ống bẫy vẫn ngụy trang như ống thường tới lúc báo động (luật chơi). Từ lúc lộ: đoạn ống bẫy đỏ (nhấp nháy khi báo, đỏ cố định khi đang / đã dịch) + sọc chéo + ⚠ trên nắp. Mồi nhử treo trên **dây câu có phao đỏ**. Ống di động giữ màu xanh ngọc + thanh hành trình + mũi tên.
+- **Cảnh báo cạnh nhân vật**: lúc bẫy báo động, tia đứt nét chạy từ mỏ chim tới khe đích + bong bóng “!” trên đầu chim (mắt người chơi luôn nhìn chim).
+- **Biểu cảm** (`Bird.mood`, Game đặt mỗi bước): thường · tập trung (ống ≤ 70px phía trước hoặc bẫy đang báo: chau mày, nhìn thẳng) · sợ (hở < 10px với mép khe hoặc lao nhanh sát đất: mắt to, con ngươi co, mồ hôi, há mỏ) · vui 0,55s sau khi ăn đồ (mắt ^, má hồng) · va chạm: mắt xoáy + 3 sao quay quanh đầu. Mỏ há nhẹ mỗi cú vỗ.
+- **Máy yếu** (`game/quality.ts`, tự bật khi đo thấy khung chậm liên tục): bỏ sương, mây 2 tầng, viền sáng chim. Tín hiệu gameplay (cảnh báo, ký hiệu bẫy, biểu cảm) luôn vẽ.
+
 ## Cảm giác điều khiển (v1.6.0)
 Luật, điểm, hitbox, độ khó khe giữ nguyên. Thông số trong `PHYSICS` / `FEEL` (`config/balance.ts`).
 - **Cú vỗ gọn hơn**: trọng lực 2 pha — bay lên `GRAVITY_UP` 1600 (cú vỗ `FLAP_VY` −445), rơi giữ `GRAVITY` 1500 / `MAX_FALL` 620. Độ cao 1 cú vỗ 61,9px (cũ 61,6px), lên đỉnh sau 0,278s (cũ 0,287s). `safety.ts` tính theo đúng 2 pha. Bot mô phỏng 250 ván × 3 trình độ, cùng seed: điểm TB 9,8→9,8 · 14,5→14,8 · 20,2→21,1 (trong biên nhiễu).

@@ -127,6 +127,25 @@ export class Pickup {
   /** "Làn gió" hấp dẫn dẫn về phía mồi nhử. */
   private renderLure(c: CanvasRenderingContext2D, y: number): void {
     c.save();
+    // dây câu + lưỡi câu móc vào đồng xu: ký hiệu "mồi nhử" nhất quán (đung đưa nhẹ theo nhịp nhún)
+    const R = PICKUPS.RADIUS;
+    const sway = Math.sin(this.t * 2) * 3;
+    c.strokeStyle = 'rgba(255,255,255,0.75)';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(this.x + sway, y - R - 46);
+    c.lineTo(this.x, y - R - 3);
+    c.stroke();
+    c.strokeStyle = '#2b1d0e';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(this.x - 3.5, y - R - 3, 3.5, 0, Math.PI, false); // móc câu ⌣
+    c.stroke();
+    c.fillStyle = '#ff4d6d';
+    c.beginPath();
+    c.arc(this.x + sway, y - R - 46, 3.5, 0, Math.PI * 2); // phao đỏ nhỏ ở đầu dây
+    c.fill();
+    c.stroke();
     c.strokeStyle = 'rgba(255,255,255,0.55)';
     c.lineWidth = 2;
     c.lineCap = 'round';
