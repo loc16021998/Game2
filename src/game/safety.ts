@@ -5,15 +5,26 @@ import { BIRD, OBSTACLE, PHYSICS, SAFETY } from '../config/balance';
  * Spawner dùng các hàm này để kẹp vị trí khe / vật phẩm vào vùng an toàn.
  */
 
+/** Trọng lực lúc rơi. */
 const G = PHYSICS.GRAVITY;
+/** Trọng lực lúc bay lên (sau cú vỗ). */
+const GU = PHYSICS.GRAVITY_UP;
 const V = -PHYSICS.FLAP_VY;
 const T = 1 / SAFETY.comfortableTapsPerSec;
 
 /** Độ cao 1 cú vỗ cánh từ trạng thái đứng yên. */
-export const FLAP_APEX = (V * V) / (2 * G);
+export const FLAP_APEX = (V * V) / (2 * GU);
+
+/** Quãng lên (px, dương = lên) sau t giây kể từ cú vỗ — lên với GU tới đỉnh rồi rơi với G. */
+function riseAfter(t: number): number {
+  const tUp = V / GU;
+  if (t <= tUp) return V * t - 0.5 * GU * t * t;
+  const d = t - tUp;
+  return FLAP_APEX - 0.5 * G * d * d;
+}
 
 /** Tốc độ leo trung bình (px/s) khi tap đều ở nhịp thoải mái. */
-export const CLIMB_RATE = (V * T - 0.5 * G * T * T) / T;
+export const CLIMB_RATE = riseAfter(T) / T;
 
 /** Khe nhỏ nhất vẫn chơi được: biên độ 1 cú vỗ + đường kính hitbox + đệm. */
 export const SAFE_MIN_GAP = FLAP_APEX + 2 * BIRD.RADIUS * BIRD.HITBOX_SCALE + SAFETY.minGapExtra;

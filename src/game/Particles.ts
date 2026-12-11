@@ -108,6 +108,16 @@ export class Particles {
     }
   }
 
+  /**
+   * Thoát chết sát nút: vài tia sáng nhỏ toé ra phía SAU từ điểm lướt sát mép ống
+   * (dir = -1: mép ở trên chim, +1: mép ở dưới) — nhỏ, ngắn, không che tầm nhìn.
+   */
+  nearMiss(x: number, y: number, dir: number, color: string): void {
+    for (let i = 0; i < 6; i++) {
+      this.add(x + rand(-4, 4), y, rand(-260, -120), dir * rand(20, 90), rand(0.18, 0.32), rand(1.6, 2.6), i % 2 ? color : '#ffffff', 0, rand(0, 6), rand(-20, 20), SPARK);
+    }
+  }
+
   score(x: number, y: number, color: string): void {
     for (let i = 0; i < 7; i++) {
       this.add(x + rand(-6, 6), y + rand(-10, 10), rand(-40, 40), rand(-160, -60), rand(0.35, 0.6), rand(1.8, 3), color, 120, 0, 0, DOT);

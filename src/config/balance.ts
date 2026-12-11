@@ -17,8 +17,14 @@ export const FAKEOUT_VARIANTS: readonly FakeoutVariant[] = ['squeeze', 'jaw', 's
 // ───────────────────────── Nhân vật & vật lý ─────────────────────────
 
 export const PHYSICS = {
-  GRAVITY: 1500, // px/s²
-  FLAP_VY: -430, // vận tốc tức thời khi vỗ cánh
+  GRAVITY: 1500, // px/s² — lúc RƠI (vy ≥ 0)
+  /**
+   * Trọng lực lúc ĐANG BAY LÊN (vy < 0). Lớn hơn lúc rơi + cú vỗ mạnh hơn một chút
+   * → bật lên nhanh, gọn ("nảy"), nhưng độ cao 1 cú vỗ gần như cũ (445²/3200 ≈ 61,9px, cũ 61,6px)
+   * → độ khó / vùng an toàn của khe giữ nguyên. Đỉnh cú vỗ tới sau 0,278s (cũ 0,287s).
+   */
+  GRAVITY_UP: 1600,
+  FLAP_VY: -445, // vận tốc tức thời khi vỗ cánh
   MAX_FALL: 620,
   STEP: 1 / 120, // fixed timestep
   /**
@@ -27,6 +33,37 @@ export const PHYSICS = {
    * 0.05s = đúng tốc độ thật ở 20+ fps (tối đa 6 bước vật lý / khung, máy yếu không bị "dồn bước" làm khung sau còn chậm hơn).
    */
   MAX_FRAME_DT: 0.05,
+} as const;
+
+/**
+ * CẢM GIÁC ĐIỀU KHIỂN (game feel) — chỉ là phản hồi / hình ảnh, KHÔNG đổi luật, điểm hay hitbox.
+ */
+export const FEEL = {
+  /** Góc ngóc đầu khi bay lên (rad, âm = ngóc). */
+  TILT_UP: -0.42,
+  /** Góc chúi tối đa khi rơi hết tốc (rad). */
+  TILT_DIVE: 1.4,
+  /** Rơi chậm hơn mức này (px/s) vẫn giữ đầu ngang → quanh đỉnh cú vỗ không bị "gục đầu" sớm. */
+  TILT_HOLD_VY: 140,
+  /** Tốc độ xoay về góc đích (1/s): ngóc lên gần như tức thì, chúi xuống mượt. */
+  TILT_RATE_UP: 24,
+  TILT_RATE_DOWN: 7.5,
+  /** Co-giãn thân khi vỗ cánh (tỉ lệ) và thời gian hồi (giây). */
+  SQUASH: 0.12,
+  SQUASH_TIME: 0.14,
+  /**
+   * Chạm trong khoảng này (giây) trước khi đếm ngược "tiếp tục" hết → giữ lại, vỗ cánh đúng lúc chơi tiếp
+   * (trước đây cú chạm đó bị nuốt → chim rơi).
+   */
+  RESUME_BUFFER: 0.25,
+  /** Thoát chết sát nút: khoảng hở nhỏ nhất giữa hitbox và ống (px) để tính là "sát nút". */
+  NEAR_MISS_PX: 5,
+  /** Ống di chuyển lên xuống: dễ "sát" hơn nên nới nhẹ. */
+  NEAR_MISS_MOVING_PX: 6,
+  /** Bẫy vừa đổi khe (fakeout): lách qua được đã là pha xử lý → ngưỡng rộng hơn. */
+  NEAR_MISS_TRAP_PX: 9,
+  /** Giây tối thiểu giữa 2 lần báo sát nút (không spam). */
+  NEAR_MISS_COOLDOWN: 0.5,
 } as const;
 
 export const BIRD = {

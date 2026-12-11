@@ -128,6 +128,16 @@ export class Sfx {
     this.tone(200, 45, 0.32, 'sawtooth', 0.32);
   }
 
+  /**
+   * Thoát chết sát nút: tiếng gió "vút" rất ngắn + ánh kim nhỏ, nhỏ hơn tiếng ghi điểm (không lấn).
+   * streak (số lần sát nút liên tiếp trong ván) nâng cao độ nhẹ → chuỗi pha đỉnh nghe "lên tay".
+   */
+  nearMiss(streak = 1): void {
+    const m = 1 + Math.min(streak - 1, 4) * 0.05;
+    this.noise(0.12, 0.09, 3200);
+    this.tone(1568 * m, 2349 * m, 0.09, 'sine', 0.07, 0.03);
+  }
+
   warn(): void {
     this.tone(1180, 1180, 0.06, 'square', 0.12);
     this.tone(1180, 1180, 0.06, 'square', 0.12, 0.11);

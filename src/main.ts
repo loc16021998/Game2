@@ -954,7 +954,8 @@ function onStateChange(s: GameState): void {
   prevState = s;
   screenReady.classList.toggle('show', s === 'ready');
   screenOver.classList.toggle('show', s === 'over');
-  if (s === 'ready') renderReady();
+  // Chơi lại: 'ready' chỉ thoáng qua trong cùng 1 lần chạm (→ 'playing' ngay) → không dựng lại màn chờ cho đỡ khựng
+  if (s === 'ready' && !(booted && game.restarting)) renderReady();
   if (s === 'over') {
     lockRetry();
     btnReplay.disabled = !game.canReplay;

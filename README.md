@@ -166,6 +166,14 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Cảm giác điều khiển (v1.6.0)
+Luật, điểm, hitbox, độ khó khe giữ nguyên. Thông số trong `PHYSICS` / `FEEL` (`config/balance.ts`).
+- **Cú vỗ gọn hơn**: trọng lực 2 pha — bay lên `GRAVITY_UP` 1600 (cú vỗ `FLAP_VY` −445), rơi giữ `GRAVITY` 1500 / `MAX_FALL` 620. Độ cao 1 cú vỗ 61,9px (cũ 61,6px), lên đỉnh sau 0,278s (cũ 0,287s). `safety.ts` tính theo đúng 2 pha. Bot mô phỏng 250 ván × 3 trình độ, cùng seed: điểm TB 9,8→9,8 · 14,5→14,8 · 20,2→21,1 (trong biên nhiễu).
+- **Góc nghiêng**: chạm là ngóc ngay (kéo sẵn 55% góc trong lúc chạm, rồi xoay nhanh 24/s); quanh đỉnh giữ đầu ngang (rơi < 140px/s); chỉ chúi dần (k²) khi rơi nhanh. Thân co-giãn nhẹ 0,14s mỗi cú vỗ.
+- **Chạm khi đang đếm ngược tiếp tục**: chạm trong 0,25s cuối được giữ lại và vỗ cánh đúng lúc chơi tiếp (trước đây bị nuốt).
+- **Thoát chết sát nút**: khoảng hở hitbox–ống < 5px (ống di động < 6px, bẫy đổi khe < 9px) khi vượt ống → tia sáng nhỏ ở mép, vệt gió sau lưng, chữ nhỏ “SÁT NÚT!” / “LÁCH BẪY!” / “SÁT NÚT x2”, tiếng “vút” nhỏ, rung 5ms. Bot: ~4–6% số ống. Không cộng điểm.
+- **Chơi lại**: chết → bảng thua trung vị 0,97s (cũ 1,28s; cú rơi sau khi chết nhanh hơn ×1,45, nằm đất 0,3s thay vì 0,4s); khóa 0,35s (cũ 0,38s); đang tap dồn (< 0,13s giữa 2 lần chạm) thì không tính là Chơi lại. Chơi lại không dựng lại màn chờ (xử lý chạm ~0,1ms).
+
 ## Rà soát & làm đẹp (v1.5.1)
 Chỉ đổi phần vẽ / giao diện — va chạm, tốc độ, khoảng hở, điểm không đổi.
 - **Tràn màn hình trên máy màn dài** (dài hơn 9:16, đa số điện thoại hiện nay): 2 dải tối trên / dưới khung game được thay bằng màu trời của stage hiện tại (chuyển màu mượt khi đổi stage) và màu đất — trông như game tràn màn hình. Tối theo khung khi thua / tạm dừng; chạm vào đó cũng vỗ cánh. Thanh trạng thái Android đổi màu theo trời. Desktop / màn ngang giữ khung nổi như cũ.

@@ -1,4 +1,4 @@
-import { BIRD, OBSTACLE, PHYSICS, PICKUPS, STAGES } from '../config/balance';
+import { BIRD, FEEL, OBSTACLE, PHYSICS, PICKUPS, STAGES } from '../config/balance';
 import { FONT, GROUND_Y, WORLD } from './config';
 import { Bird } from './Bird';
 import { Obstacle } from './obstacles/Obstacle';
@@ -110,8 +110,20 @@ const mixSeed = (seed: number, i: number) => (seed ^ Math.imul(i + 1, 0x9e3779b1
 const RESUME_COUNTDOWN = 0.9;
 
 
-/** Khóa input sau Game Over để tránh tap nhầm chơi lại ngay. */
-export const RETRY_LOCK = 0.38;
+/**
+ * Khóa input sau khi hiện bảng Game Over để tránh tap nhầm chơi lại ngay
+ * (khớp với lúc card "pop" xong, thanh khóa trên nút Chơi lại chạy hết đúng lúc này).
+ */
+export const RETRY_LOCK = 0.35;
+/**
+ * Chống "bấm dồn": nếu người chơi vẫn đang tap liên tục từ lúc chết (khoảng cách giữa 2 lần chạm < chừng này giây),
+ * chạm đó không tính là Chơi lại — phải có một nhịp ngắt tay rất ngắn. Tap bình thường (≥ ~0,15s) không bị ảnh hưởng.
+ */
+export const RETRY_MASH_GAP = 0.13;
+/** Chim nằm đất bao lâu (giây) trước khi hiện bảng thua. */
+const DEATH_REST = 0.3;
+/** Cú rơi sau khi chết nhanh hơn (chỉ hình ảnh) → bảng thua hiện sớm hơn mà vẫn thấy rõ cú ngã. */
+const DEATH_FALL_G = 1.45;
 const OW = OBSTACLE.WIDTH;
 /** Tâm khe THẬT của ống (ống đổi khe → khe đích) — dùng cho đường bay an toàn khi xét "tham". */
 const safeCenter = (o: Obstacle): number => (o.kind === 'fakeout_gap' ? (o.toTop + o.toBot) / 2 : o.centerY);
@@ -179,6 +191,19 @@ export class Game implements DebugControls {
   private slowT = 0;
   paused = false;
   private resumeT = 0;
+  /** chạm ngay trước khi đếm ngược "tiếp tục" hết → vỗ cánh đúng lúc chơi tiếp */
+  private resumeFlap = false;
+  /** lúc (this.time) của lần chạm bị bỏ qua gần nhất khi đang chết / khóa chơi lại — chống bấm dồn */
+  private lastIgnoredTap = -99;
+  /** true trong lúc restart() → main.ts bỏ qua việc dựng màn chờ (chỉ thoáng qua 0 khung hình) */
+  restarting = false;
+  /** Thoát chết sát nút trong ván (chỉ phản hồi, không cộng điểm) */
+  nearMisses = 0;
+  private nearStreak = 0;
+  private lastNearT = -99;
+  /** vệt gió sau lưng chim sau pha sát nút: 1 → 0 */
+  private nearFx = 0;
+  private nearDir = 0;
   private warnPulse = 0;
   private scorePop = 0;
   private beatPhase = 0;
@@ -244,6 +269,9 @@ export class Game implements DebugControls {
     this.screen.clear();
     this.paused = false;
     this.resumeT = 0;
+    this.resumeFlap = false;
+    this.nearMisses = this.nearStreak = this.nearFx = 0;
+    this.lastNearT = -99;
     this.groundT = -1;
     this.pendingDeath = null;
     this.stopReplay();
@@ -259,7 +287,10 @@ export class Game implements DebugControls {
       return;
     }
     if (this.paused) {
-      this.resume();
+      // đang đếm ngược: chạm sát lúc hết đếm → giữ lại, vỗ cánh ngay khi chơi tiếp (không bị nuốt)
+      if (this.resumeT > 0) {
+        if (this.resumeT <= FEEL.RESUME_BUFFER) this.resumeFlap = true;
+      } else this.resume();
       return;
     }
     switch (this.state) {
@@ -272,16 +303,26 @@ export class Game implements DebugControls {
       case 'playing':
         this.flap();
         break;
-      case 'over':
-        if (this.canRetry) this.restart();
+      case 'over': {
+        // vẫn đang tap dồn từ lúc chết → chưa tính là Chơi lại (mỗi lần chạm dồn lại đẩy mốc này)
+        const mashing = this.time - this.lastIgnoredTap < RETRY_MASH_GAP;
+        if (this.canRetry && !mashing) this.restart();
+        else this.lastIgnoredTap = this.time;
         break;
+      }
       case 'dying':
+        this.lastIgnoredTap = this.time;
         break;
     }
   }
 
   restart(): void {
-    this.reset();
+    this.restarting = true;
+    try {
+      this.reset();
+    } finally {
+      this.restarting = false;
+    }
     this.screen.fadeIn(SCREEN_FX.TRANSITION.restartIn);
     this.input();
   }
@@ -484,6 +525,10 @@ export class Game implements DebugControls {
         this.resumeT = 0;
         this.bird.vy = Math.min(this.bird.vy, 0); // không lao xuống ngay khi vừa tiếp tục
         this.hooks.onPauseChange?.(false);
+        if (this.resumeFlap) {
+          this.resumeFlap = false;
+          if (this.state === 'playing') this.flap();
+        }
       }
       return; // thế giới đứng yên hoàn toàn
     }
@@ -497,6 +542,7 @@ export class Game implements DebugControls {
     this.stateTime += dt;
     this.warnPulse = Math.max(0, this.warnPulse - dt * 1.8);
     this.scorePop = Math.max(0, this.scorePop - dt * 5);
+    this.nearFx = Math.max(0, this.nearFx - dt * 3.2);
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.toast && (this.toast.t += dt) > 2.2) this.toast = null;
     this.updateBeat(dt);
@@ -562,6 +608,7 @@ export class Game implements DebugControls {
         this.addScore(1, true);
         this.sfx.score();
         this.fx.score(WORLD.W / 2, 92, this.params.stage.accent);
+        this.checkNearMiss(o);
       }
     }
 
@@ -584,14 +631,48 @@ export class Game implements DebugControls {
     if (this.invuln > 0) return;
     for (const o of this.obstacles) {
       if (o.collides(b.x, b.y, r)) return this.hit(causeForObstacle(o.kind), o);
+      // còn sống: ghi lại khoảng hở nhỏ nhất khi đang đi qua ống (để báo "sát nút" lúc vượt xong)
+      if (!o.scored) {
+        const cl = o.clearance(b.x, b.y, r);
+        if (cl < o.minClear) {
+          o.minClear = cl;
+          this.nearDir = b.y < o.centerY ? -1 : 1;
+        }
+      }
     }
+  }
+
+  /**
+   * Thoát chết sát nút — gọi đúng lúc vừa vượt ống. Chỉ phản hồi (tia sáng, vệt gió, tiếng "vút", rung nhẹ),
+   * không cộng điểm, không đổi luật. Ngưỡng theo loại ống; bẫy đổi khe (đã kích hoạt) có ngưỡng rộng hơn.
+   */
+  private checkNearMiss(o: Obstacle): void {
+    const trap = o.kind === 'fakeout_gap' && o.fakePhase !== 'idle';
+    const limit = trap ? FEEL.NEAR_MISS_TRAP_PX : o.kind === 'moving_vertical' ? FEEL.NEAR_MISS_MOVING_PX : FEEL.NEAR_MISS_PX;
+    if (!(o.minClear < limit)) {
+      this.nearStreak = 0;
+      return;
+    }
+    this.nearMisses++;
+    this.nearStreak++;
+    if (this.time - this.lastNearT < FEEL.NEAR_MISS_COOLDOWN) return;
+    this.lastNearT = this.time;
+    const b = this.bird;
+    const dir = this.nearDir; // -1: lướt sát mép trên, +1: sát mép dưới
+    const edgeY = dir < 0 ? b.y - b.hitR : b.y + b.hitR;
+    this.fx.nearMiss(b.x - 6, edgeY, dir, this.params.stage.accent);
+    this.nearFx = 1;
+    const label = trap ? 'LÁCH BẪY!' : this.nearStreak >= 2 ? `SÁT NÚT x${this.nearStreak}` : 'SÁT NÚT!';
+    this.fx.text(b.x + 34, b.y + (dir < 0 ? 26 : -26), label, '#ffffff', 12, 0.65);
+    this.sfx.nearMiss(this.nearStreak);
+    this.hooks.haptic?.('nearMiss');
   }
 
   private updateDying(dt: number): void {
     const b = this.bird;
     this.runT += dt; // bóng ma vẫn bay tiếp khi mình đã thua
     if (this.groundT < 0) {
-      b.physics(dt);
+      b.physics(dt, DEATH_FALL_G);
       if (b.y + BIRD.RADIUS * 0.85 >= GROUND_Y) {
         b.y = GROUND_Y - BIRD.RADIUS * 0.85;
         b.vy = 0;
@@ -603,7 +684,7 @@ export class Game implements DebugControls {
     }
     b.updateVisuals(dt, true);
 
-    if (this.groundT > 0.4 && this.pendingDeath) {
+    if (this.groundT > DEATH_REST && this.pendingDeath) {
       this.sfx.gameOver();
       this.lastDeath = this.pendingDeath;
       this.hooks.onGameOver(this.pendingDeath);
@@ -895,6 +976,7 @@ export class Game implements DebugControls {
 
     this.renderGhost(c);
     this.bird.renderTrail(c, this.state === 'playing' ? this.params.speed : 0);
+    if (this.nearFx > 0 && this.state === 'playing') this.renderNearStreak(c);
     this.fx.render(c);
     if (this.invuln > 0 && Math.floor(this.time * 20) % 2 === 0) c.globalAlpha = 0.4;
     this.bird.render(c, this.state === 'dying' || this.state === 'over');
@@ -910,6 +992,28 @@ export class Game implements DebugControls {
 
     if (this.paused) this.renderPause(c);
     this.screen.renderOverlay(c);
+  }
+
+  /** Vệt gió mảnh sau lưng chim sau pha sát nút (~0,3s). Giảm chuyển động: chỉ còn 1 vệt mờ. */
+  private renderNearStreak(c: CanvasRenderingContext2D): void {
+    const b = this.bird;
+    const k = this.nearFx;
+    const lines = this.screen.isReduced ? 1 : 3;
+    c.save();
+    c.lineCap = 'round';
+    c.strokeStyle = '#ffffff';
+    for (let i = 0; i < lines; i++) {
+      const off = (i - (lines - 1) / 2) * 7 + this.nearDir * 4;
+      const len = (34 - Math.abs(i - 1) * 10) * (0.5 + k * 0.5);
+      const x0 = b.x - 18 - (1 - k) * 22;
+      c.globalAlpha = 0.55 * k * (i === 1 || lines === 1 ? 1 : 0.6);
+      c.lineWidth = i === 1 || lines === 1 ? 2 : 1.4;
+      c.beginPath();
+      c.moveTo(x0, b.y + off);
+      c.lineTo(x0 - len, b.y + off);
+      c.stroke();
+    }
+    c.restore();
   }
 
   /** Tương phản cao: nền nhạt màu → ống / vật phẩm / chim nổi bật */

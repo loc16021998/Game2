@@ -1,4 +1,4 @@
-import { BIRD, PHYSICS } from '../config/balance';
+import { BIRD, FEEL, PHYSICS } from '../config/balance';
 import { WORLD } from './config';
 import { DEFAULT_SKIN, type Accessory, type Skin } from '../data/skins';
 import type { TrailStyle } from '../data/shop';
@@ -18,6 +18,8 @@ export class Bird {
   private t = 0;
   private wing = 0;
   private flapGlow = 0;
+  /** 1 → 0 sau mỗi cú vỗ: co-giãn thân (chỉ hình ảnh). */
+  private squash = 0;
   private trailTimer = 0;
   private readonly trail: { x: number; y: number }[] = [];
 
@@ -39,12 +41,16 @@ export class Bird {
     this.rot = 0;
     this.t = 0;
     this.flapGlow = 0;
+    this.squash = 0;
     this.trail.length = 0;
   }
 
   flap(): void {
     this.vy = PHYSICS.FLAP_VY;
     this.flapGlow = 1;
+    this.squash = 1;
+    // kéo sẵn 1 phần góc về phía "ngóc" ngay lúc chạm → khung hình kế tiếp đã thấy cú vỗ (không đợi xoay dần)
+    this.rot = Math.min(this.rot, this.rot * 0.45 + FEEL.TILT_UP * 0.55);
   }
 
   /** Lơ lửng ở màn hình chờ. */
@@ -55,16 +61,50 @@ export class Bird {
     this.wing += dt * 14;
   }
 
-  physics(dt: number): void {
-    this.vy = Math.min(this.vy + PHYSICS.GRAVITY * dt, PHYSICS.MAX_FALL);
+  /**
+   * Trọng lực 2 pha: bay lên dùng GRAVITY_UP (gọn, dứt khoát), rơi dùng GRAVITY.
+   * Bước nào cắt qua đỉnh (vy đổi dấu) thì tách đúng phần lên / phần xuống.
+   * gScale: chỉ dùng cho cú rơi sau khi thua (thuần hình ảnh); lúc chơi luôn = 1.
+   */
+  physics(dt: number, gScale = 1): void {
+    const gUp = PHYSICS.GRAVITY_UP * gScale;
+    const gDown = PHYSICS.GRAVITY * gScale;
+    const maxFall = PHYSICS.MAX_FALL * gScale;
+    const v0 = this.vy;
+    if (v0 < 0 && v0 + gUp * dt > 0) {
+      const tUp = -v0 / gUp;
+      const v = Math.min(gDown * (dt - tUp), maxFall);
+      this.y += 0.5 * v0 * tUp + 0.5 * v * (dt - tUp);
+      this.vy = v;
+      return;
+    }
+    this.vy = Math.min(v0 + (v0 < 0 ? gUp : gDown) * dt, maxFall);
     this.y += this.vy * dt;
   }
 
-  /** Góc xoay theo vận tốc: ngóc lên nhanh, chúi xuống từ từ. */
+  /**
+   * Góc xoay theo vận tốc: ngóc lên gần như tức thì, giữ đầu ~ngang quanh đỉnh cú vỗ,
+   * rồi mới chúi dần (ease-in) khi rơi nhanh → nhìn là biết "đang lên / sắp rơi / đang rơi".
+   */
   updateVisuals(dt: number, dead: boolean): void {
-    const target = dead ? Math.PI / 2 : clamp((this.vy / PHYSICS.MAX_FALL) * 1.35, -0.45, 1.45);
-    const rate = dead ? 6 : this.vy < 0 ? 18 : 6;
+    let target: number;
+    let rate: number;
+    if (dead) {
+      target = Math.PI / 2;
+      rate = 6;
+    } else if (this.vy < 0) {
+      target = FEEL.TILT_UP;
+      rate = FEEL.TILT_RATE_UP;
+    } else if (this.vy < FEEL.TILT_HOLD_VY) {
+      target = FEEL.TILT_UP * (1 - this.vy / FEEL.TILT_HOLD_VY); // từ ngóc về ngang
+      rate = FEEL.TILT_RATE_DOWN;
+    } else {
+      const k = clamp((this.vy - FEEL.TILT_HOLD_VY) / (PHYSICS.MAX_FALL - FEEL.TILT_HOLD_VY), 0, 1);
+      target = FEEL.TILT_DIVE * k * k; // chúi theo k²: bắt đầu êm, về cuối dứt khoát
+      rate = FEEL.TILT_RATE_DOWN;
+    }
     this.rot += (target - this.rot) * Math.min(1, dt * rate);
+    this.squash = Math.max(0, this.squash - dt / FEEL.SQUASH_TIME);
 
     this.flapGlow = Math.max(0, this.flapGlow - dt * 2.8);
     if (!dead) this.wing += dt * (this.flapGlow > 0.4 ? 34 : this.vy < 0 ? 18 : 8);
@@ -88,6 +128,11 @@ export class Bird {
     c.save();
     c.translate(this.x, this.y);
     c.rotate(this.rot);
+    if (this.squash > 0 && !dead) {
+      // vỗ cánh: thân vươn dài + thon lại một chút, hồi về trong ~0,14s (hitbox không đổi)
+      const s = FEEL.SQUASH * this.squash * this.squash;
+      c.scale(1 - s * 0.5, 1 + s);
+    }
     const P = this.skin.palette;
     if (this.skin.alpha !== undefined) c.globalAlpha *= this.skin.alpha;
     c.lineWidth = 2.5;

@@ -58,6 +58,8 @@ export class Obstacle {
   topY: number;
   botY: number;
   scored = false;
+  /** Khoảng hở nhỏ nhất (px) giữa hitbox chim và ống trong lúc chim đi qua — cho phản hồi "sát nút". */
+  minClear = Infinity;
 
   private readonly amp: number;
   private readonly freq: number;
@@ -145,6 +147,20 @@ export class Obstacle {
       case 'done':
         break;
     }
+  }
+
+  /**
+   * Khoảng hở (px) từ mép hitbox tròn tới thân ống gần nhất; < 0 = đang chạm.
+   * Cùng hình học với collides() → "sát nút" luôn khớp đúng thứ quyết định thua.
+   * Chỉ đo khi chim đang nằm trong bề ngang ống, ngoài ra trả về Infinity.
+   */
+  clearance(cx: number, cy: number, r: number): number {
+    if (cx + r < this.x || cx - r > this.x + W) return Infinity;
+    const nx = Math.max(this.x, Math.min(cx, this.x + W));
+    const dx = cx - nx;
+    const dTop = cy > this.topY ? Math.hypot(dx, cy - this.topY) : Math.abs(dx);
+    const dBot = cy < this.botY ? Math.hypot(dx, this.botY - cy) : Math.abs(dx);
+    return Math.min(dTop, dBot) - r;
   }
 
   collides(cx: number, cy: number, r: number): boolean {

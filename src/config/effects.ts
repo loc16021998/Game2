@@ -60,6 +60,8 @@ export const HAPTICS = {
   hit: [35],
   trap: [20, 40, 45],
   coin: [8],
+  /** thoát chết sát nút — chỉ một "tích" rất nhẹ */
+  nearMiss: [5],
   star: [10, 30, 12],
   stageUp: [14, 60, 14],
   newBest: [20, 40, 20, 40, 60],
