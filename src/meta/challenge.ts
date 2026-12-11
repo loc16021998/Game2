@@ -2,10 +2,11 @@ import type { DiffBy } from '../game/Game';
 import { storage } from '../utils/storage';
 import { gameUrl } from '../config/share';
 import { count, finiteNum, isObj, shortStr } from '../utils/validate';
+import { cleanTaunt } from './taunt';
 
 /**
  * Phase 9 — Thách đấu bạn bè qua link.
- * Link: <game>/?vs=<seed base36>.<p|s>.<điểm>.<skin>&n=<tên>
+ * Link: <game>/?vs=<seed base36>.<p|s>.<điểm>.<skin>&n=<tên>[&t=<lời thách>]
  *  - seed + cách tính độ khó → người nhận chơi CÙNG CHUỖI ỐNG (loại ống, biến thể, vị trí vật phẩm)
  *  - p = độ khó theo số ống (từ Thử thách ngày → thế giới giống hệt), s = theo điểm (như chế độ thường)
  * Chỉ để chơi vui với bạn bè: link có thể bị sửa tay, không dùng cho bảng xếp hạng.
@@ -16,6 +17,8 @@ export interface Challenge {
   target: number;
   name: string;
   skin: string;
+  /** Phase 19: lời thách tự viết của người gửi ('' = không có) */
+  taunt: string;
   /** tiến độ của người nhận */
   attempts: number;
   best: number;
@@ -29,9 +32,11 @@ const NAME_MAX = 16;
 
 const keyOf = (seed: number, diffBy: DiffBy, target: number, name: string) => `${seed.toString(36)}.${diffBy[0]}.${target}.${name}`;
 
-export function encodeChallenge(o: { seed: number; diffBy: DiffBy; score: number; skin: string; name: string }): string {
+export function encodeChallenge(o: { seed: number; diffBy: DiffBy; score: number; skin: string; name: string; taunt?: string }): string {
   const base = gameUrl() ?? location.origin + location.pathname;
   const p = new URLSearchParams({ vs: `${(o.seed >>> 0).toString(36)}.${o.diffBy === 'pipes' ? 'p' : 's'}.${o.score}.${o.skin}`, n: o.name });
+  const t = cleanTaunt(o.taunt);
+  if (t) p.set('t', t);
   return `${base}${base.includes('?') ? '&' : '?'}${p.toString()}`;
 }
 
@@ -50,7 +55,7 @@ export function parseChallenge(search: string): Challenge | null {
       .replace(/[\u0000-\u001f<>]/g, '')
       .trim()
       .slice(0, NAME_MAX) || 'Bạn bí ẩn';
-  return { seed, diffBy, target, name, skin: m[4], attempts: 0, best: 0, won: false, key: keyOf(seed, diffBy, target, name) };
+  return { seed, diffBy, target, name, skin: m[4], taunt: cleanTaunt(q.get('t')), attempts: 0, best: 0, won: false, key: keyOf(seed, diffBy, target, name) };
 }
 
 export function loadChallenge(): Challenge | null {
@@ -66,6 +71,7 @@ export function loadChallenge(): Challenge | null {
     target,
     name,
     skin: shortStr(c.skin, 'classic', 20),
+    taunt: cleanTaunt(c.taunt),
     attempts: count(c.attempts),
     best: count(c.best),
     won: c.won === true,
@@ -73,10 +79,10 @@ export function loadChallenge(): Challenge | null {
   };
 }
 
-/** Mở link mới: nếu là cùng thách đấu đang chơi → giữ tiến độ. */
+/** Mở link mới: nếu là cùng thách đấu đang chơi → giữ tiến độ (lời thách lấy theo link mới nhất). */
 export function acceptChallenge(c: Challenge): Challenge {
   const cur = loadChallenge();
-  const next = cur && cur.key === c.key ? cur : c;
+  const next = cur && cur.key === c.key ? { ...cur, taunt: c.taunt } : c;
   storage.setJSON(CHALLENGE_KEY, next);
   return next;
 }
@@ -109,5 +115,6 @@ export function stripChallengeParams(): void {
   if (!u.searchParams.has('vs')) return;
   u.searchParams.delete('vs');
   u.searchParams.delete('n');
+  u.searchParams.delete('t');
   history.replaceState(history.state, '', u.pathname + (u.search ? u.search : '') + u.hash);
 }

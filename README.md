@@ -166,6 +166,13 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Lời thách tự viết (Phase 19, v1.4.0)
+- **Người gửi**: lần đầu bấm ⚔️ **Thách bạn** → bảng ✍️ mời viết 1 câu (≤ 60 ký tự, 6 câu gợi ý chọn nhanh, xem trước bạn bè sẽ thấy gì). “Lưu & gửi” / “Gửi không kèm lời thách” (chỉ lần này). Sau đó bấm Thách bạn là gửi thẳng; sửa lời ở ⚙️ → ✍️ Lời thách kèm link.
+- Link thêm tham số `t=`; văn bản chia sẻ có dòng `💬 “…”` trước link.
+- **Người nhận**: toast khi mở link + dòng lời thách trong chip ⚔️ ở màn chờ. Thua ở lượt lẻ (1, 3, 5…) → câu đầu ở màn thua là lời thách (nhãn “⚔️ <TÊN> NHẮN”); đổi câu / lượt chẵn → câu thách đấu có sẵn. Lời thách không vào Sổ tay cà khịa.
+- **An toàn**: chỉ hiển thị bằng textContent; bỏ ký tự điều khiển / vô hình / đảo chiều chữ và `< >`; câu có link hoặc tên miền bị bỏ hẳn (cả khi sửa tay link). Link cũ không có `t` chạy như trước. Không lọc từ ngữ thô tục (lời thách giữa bạn bè, người gửi tự chịu).
+- Code: `src/meta/taunt.ts` (làm sạch, gợi ý, lưu `flapRoast.taunt`; có test), `meta/challenge.ts` (trường `taunt`; mở lại cùng thách đấu giữ tiến độ, lấy lời theo link mới nhất).
+
 ## Bản tin tuần (Phase 18, v1.3.0)
 - **Tổng kết thứ Hai → Chủ nhật** (giờ máy): best tuần, số ván, ống đã qua, số ngày chơi /7, thời gian bay, vật phẩm, số lần phá kỷ lục, kiểu thua nhiều nhất, so với tuần liền trước (best / TB ống mỗi ván / số ván).
 - **Danh hiệu tuần** kèm câu cà khịa, chọn theo thứ tự: 🚀 phá kỷ lục ≥ 2 lần → 🗓️ chơi đủ 7/7 ngày → 📈 TB ống/ván tăng ≥ 25% → kiểu thua chiếm ≥ 35% (từ 5 ván) → 🔁 ≥ 100 ván → 🐦 mặc định.
@@ -404,6 +411,7 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
 - **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
 - **Phase 17 ✓ (v1.1.0)** Sổ tay cà khịa: sưu tầm 161 câu theo chương, câu hiếm, câu yêu thích, xu thưởng đủ chương.
+- **Phase 19 ✓ (v1.4.0)** Lời thách tự viết: kèm câu cà khịa riêng trong link thách đấu, bạn bè thấy khi mở link và khi thua.
 - **Phase 18 ✓ (v1.3.0)** Bản tin tuần: tổng kết 7 ngày, danh hiệu tuần, so với tuần trước, thẻ ảnh để khoe, tự hiện 1 lần mỗi tuần.
 - **v1.2.0** nút 💬 Góp ý trong Cài đặt: copy nội dung + số liệu chơi (không gửi đi đâu).
 - **v1.1.2** ống di động có thanh hành trình + mũi tên hướng (chỉ hình vẽ).

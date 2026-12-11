@@ -57,6 +57,7 @@
           <div id="vs-chip" class="vs-chip" hidden>
             <b>⚔️ <span id="vs-name"></span> thách vượt <span class="vs-target" id="vs-target">0</span></b>
             <span class="vs-row"><small id="vs-sub"></small><button id="btn-vs-quit" class="vs-quit" type="button">✕ Bỏ</button></span>
+            <q id="vs-taunt" class="vs-taunt" hidden></q>
           </div>
           <button id="event-chip" class="event-chip" type="button" hidden><span id="event-icon" aria-hidden="true">🎄</span><span class="ev-text"><b id="event-name"></b><small id="event-sub"></small></span></button>
           <div id="practice-chip" class="vs-chip practice-chip" hidden>
@@ -216,6 +217,26 @@
         </div>
       </section>
 
+      <!-- Phase 19: Lời thách tự viết -->
+      <section id="sheet-taunt" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="taunt-title">
+        <div class="sheet-card settings">
+          <header><h3 id="taunt-title">✍️ Lời thách kèm link</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Câu này đi kèm mọi link <b>⚔️ Thách bạn</b> bạn gửi. Bạn bè sẽ thấy khi mở link và mỗi lần thua bạn (xen kẽ câu cà khịa có sẵn). Không chứa link.</p>
+          <label class="fb-label" for="taunt-text">Lời thách của bạn</label>
+          <input id="taunt-text" class="fb-text taunt-input" type="text" maxlength="80" enterkeyhint="done" placeholder="Vd: Qua được điểm này mình bao trà sữa 🧋" autocomplete="off" />
+          <p id="taunt-count" class="set-note fb-count">0/60</p>
+          <p class="fb-label">Hoặc chọn nhanh</p>
+          <div id="taunt-ideas" class="taunt-ideas"></div>
+          <div class="taunt-preview" aria-live="polite"><small>Bạn bè sẽ thấy</small><b id="taunt-preview"></b></div>
+          <p id="taunt-warn" class="taunt-warn" hidden>⚠️ Lời thách không được chứa link / tên miền — câu này sẽ không được gửi.</p>
+          <div class="wk-actions">
+            <button id="taunt-send" class="primary-btn" type="button">⚔️ Lưu &amp; gửi</button>
+            <button id="taunt-save" class="secondary-btn" type="button">💾 Lưu</button>
+          </div>
+          <button id="taunt-clear" class="link-btn taunt-clear" type="button">Gửi không kèm lời thách</button>
+        </div>
+      </section>
+
       <!-- Phase 18: Bản tin tuần -->
       <section id="sheet-weekly" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="wk-title">
         <div class="sheet-card settings">
@@ -339,6 +360,7 @@
             <button id="set-clear" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
           </div>
 
+          <button id="set-taunt" class="secondary-btn wide" type="button">✍️ Lời thách kèm link</button>
           <button id="set-feedback" class="secondary-btn wide" type="button">💬 Góp ý cho game</button>
           <button id="set-backup" class="secondary-btn wide" type="button">💾 Sao lưu / khôi phục dữ liệu</button>
           <div class="set-actions">

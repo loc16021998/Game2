@@ -52,6 +52,7 @@ import { TRAILS, itemId, type TrailDef } from './data/shop';
 import { buy, coinsForRun, currentTrail, earn, equipTrail, loadWallet, owns, ownsTrail, saveWallet, type WalletState } from './meta/wallet';
 import { drawTrail } from './game/trails';
 import { appendRun, entryOf, loadRunLog } from './meta/runlog';
+import { TAUNT_MAX, TAUNT_SUGGESTIONS, cleanTaunt, loadTaunt, saveTaunt, tauntLength, tauntTurn, type TauntState } from './meta/taunt';
 import { loadWeekly, markRecapShown, recapToShow, recaps, recordWeekRun, type Recap } from './meta/weekly';
 import { WEEKLY_FILENAME, buildWeeklyText, fmtMinutes, renderWeeklyCard, vsLine } from './share/weeklyCard';
 import { INSIGHTS, analyze, stageIndexOf, type TipAction } from './meta/insights';
@@ -131,6 +132,7 @@ const vsEl = {
   target: $('vs-target'),
   sub: $('vs-sub'),
   quit: $<HTMLButtonElement>('btn-vs-quit'),
+  taunt: $('vs-taunt'),
 };
 const misEl = {
   readyProg: $<HTMLButtonElement>('ready-prog'),
@@ -341,7 +343,7 @@ function showRoast(): void {
   if (!last) return;
   const first = collectNext;
   collectNext = false;
-  if (last.vs && challenge) showChallengeRoast(last.vs, challenge.name);
+  if (last.vs && challenge) showChallengeRoast(last.vs, challenge.name, first);
   else {
     const rank = rankFor(last.record.score);
     const input = { record: last.record, best: stats.bestScore, isNewBest: last.result.isNewBest, rankName: rank.name };
@@ -507,6 +509,92 @@ $('set-feedback').addEventListener('click', () => {
   openFeedback();
 });
 
+// ───────── Phase 19: Lời thách tự viết ─────────
+
+let tauntState: TauntState = loadTaunt();
+/** "Gửi không kèm lời thách": chỉ cho lần gửi này */
+let noTauntOnce = false;
+const tn = {
+  sheet: $('sheet-taunt'),
+  input: $<HTMLInputElement>('taunt-text'),
+  count: $('taunt-count'),
+  ideas: $('taunt-ideas'),
+  preview: $('taunt-preview'),
+  warn: $('taunt-warn'),
+  send: $<HTMLButtonElement>('taunt-send'),
+  save: $<HTMLButtonElement>('taunt-save'),
+  clear: $<HTMLButtonElement>('taunt-clear'),
+};
+for (const idea of TAUNT_SUGGESTIONS) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = idea;
+  b.addEventListener('click', () => {
+    tn.input.value = idea;
+    renderTaunt();
+  });
+  tn.ideas.append(b);
+}
+
+/** Có ván vừa chơi gửi được thách đấu không (màn thua, không phải ải). */
+const canSendChallenge = () => game.state === 'over' && !!shareData()?.challengeUrl;
+
+function renderTaunt(): void {
+  const raw = tn.input.value;
+  const clean = cleanTaunt(raw);
+  const n = tauntLength(raw.trim());
+  tn.count.textContent = `${Math.min(n, 999)}/${TAUNT_MAX}`;
+  tn.count.classList.toggle('over', n > TAUNT_MAX);
+  tn.warn.hidden = !raw.trim() || !!clean;
+  const name = profile.name;
+  tn.preview.textContent = clean ? `⚔️ ${name}: “${clean}”` : `⚔️ ${name} thách bạn vượt … điểm (không kèm lời)`;
+  for (const b of tn.ideas.querySelectorAll('button')) b.classList.toggle('on', b.textContent === clean);
+  const sendable = canSendChallenge();
+  tn.send.hidden = !sendable;
+  tn.clear.hidden = !sendable;
+}
+
+function openTaunt(fromShare = false): void {
+  if (fromShare && !tauntState.asked) tauntState = saveTaunt({ ...tauntState, asked: true }); // chỉ hỏi 1 lần
+  tn.input.value = tauntState.text;
+  renderTaunt();
+  openSheet(tn.sheet);
+}
+
+function commitTaunt(text: string): void {
+  tauntState = saveTaunt({ text, asked: true });
+}
+
+tn.input.addEventListener('input', renderTaunt);
+tn.input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    (canSendChallenge() ? tn.send : tn.save).click();
+  }
+});
+tn.save.addEventListener('click', () => {
+  commitTaunt(tn.input.value);
+  sfx.unlock();
+  sfx.pop();
+  closeSheets();
+  toast(tauntState.text ? '✍️ Đã lưu lời thách — kèm theo mọi link ⚔️ Thách bạn' : 'Đã bỏ lời thách', 2400);
+});
+tn.send.addEventListener('click', () => {
+  commitTaunt(tn.input.value);
+  closeSheets(false);
+  void onShare(true);
+});
+tn.clear.addEventListener('click', () => {
+  closeSheets(false);
+  noTauntOnce = true; // gửi lần này không kèm lời, giữ nguyên lời đã lưu (nếu có)
+  void onShare(true).finally(() => (noTauntOnce = false));
+});
+$('set-taunt').addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openTaunt();
+});
+
 // ───────── Phase 18: Bản tin tuần ─────────
 
 const wk = {
@@ -670,7 +758,16 @@ function openAlbum(): void {
 }
 
 /** Câu cà khịa riêng cho thách đấu (không lặp câu vừa hiện khi bấm đổi câu). */
-function showChallengeRoast(v: ChallengeOutcome, name: string): void {
+function showChallengeRoast(v: ChallengeOutcome, name: string, first = false): void {
+  // Phase 19: thua ở lượt lẻ → câu đầu tiên là lời thách của bạn bè (đổi câu thì về câu có sẵn)
+  const t = challenge?.taunt ?? '';
+  if (first && t && !v.win && tauntTurn(v.state.attempts)) {
+    last!.roast = { kind: 'roast', text: `“${t}”`, key: `taunt:${t}` };
+    el.roastTag.textContent = `⚔️ ${name.toUpperCase()} NHẮN`;
+    el.roastTag.dataset.kind = 'roast';
+    el.roastText.textContent = last!.roast.text;
+    return;
+  }
   const kind = v.win ? 'win' : v.diff >= -2 ? 'close' : 'lose';
   const gap = Math.max(1, Math.abs(v.diff)); // thắng: hơn bao nhiêu · thua: kém bao nhiêu (hòa = kém 1 để thắng)
   const pool = CHALLENGE_LINES[kind].filter((t) => t !== last!.roast.key);
@@ -801,6 +898,8 @@ function renderModeUI(): void {
   if (vs) {
     vsEl.name.textContent = vs.name;
     vsEl.target.textContent = String(vs.target);
+    vsEl.taunt.hidden = !vs.taunt;
+    vsEl.taunt.textContent = vs.taunt;
     vsEl.sub.textContent = vs.attempts ? `${vs.won ? '✅ Đã thắng · ' : ''}lượt ${vs.attempts} · best ${vs.best}` : 'Cùng chuỗi ống với bạn ấy';
   }
   if (isDaily) {
@@ -812,6 +911,11 @@ function renderModeUI(): void {
         ? `Best hôm nay ${daily.best} · ${daily.attempts} lượt${st > 0 ? ` · 🔥 ${st} ngày` : ''}`
         : `Cùng bộ đề với mọi người hôm nay${st > 0 ? ` · 🔥 chuỗi ${st} ngày` : ''}`;
   }
+}
+
+/** Toast khi vào thách đấu: kèm lời thách của người gửi (Phase 19). */
+function vsGreeting(vs: Challenge): string {
+  return vs.taunt ? `⚔️ ${vs.name} thách vượt ${vs.target} điểm: “${vs.taunt}”` : `⚔️ ${vs.name} thách bạn vượt ${vs.target} điểm — cùng chuỗi ống!`;
 }
 
 function setMode(m: GameMode, announce = true): void {
@@ -828,7 +932,7 @@ function setMode(m: GameMode, announce = true): void {
   if (!announce) return;
   sfx.unlock();
   sfx.pop();
-  if (vs) return toast(`⚔️ ${vs.name} thách bạn vượt ${vs.target} điểm — cùng chuỗi ống!`, 2800);
+  if (vs) return toast(vsGreeting(vs), vs.taunt ? 3800 : 2800);
   if (q) return toast(`🗺️ Ải ${questIndex(q.id) + 1}: ${q.name} — ⭐ ở ${q.stars.join(' / ')} ống`, 2600);
   toast(m === 'daily' ? `📅 Thử thách ngày ${dateLabel()} — cùng bộ đề cho mọi người` : '🎮 Chế độ thường — ống ngẫu nhiên', 2400);
 }
@@ -1267,15 +1371,18 @@ function shareData(): ShareResult | null {
     skin: equippedSkin(stats, daily),
     challengeUrl:
       r.seed !== undefined && last.mode !== 'quest'
-        ? encodeChallenge({ seed: r.seed, diffBy: r.diffBy ?? 'score', score: r.score, skin: equippedSkin(stats, daily).id, name: profile.name })
+        ? encodeChallenge({ seed: r.seed, diffBy: r.diffBy ?? 'score', score: r.score, skin: equippedSkin(stats, daily).id, name: profile.name, taunt: noTauntOnce ? '' : tauntState.text })
         : null,
     vs: last.vs && challenge ? { name: challenge.name, target: challenge.target, win: last.vs.state.won } : null,
+    taunt: r.seed !== undefined && last.mode !== 'quest' && !noTauntOnce ? tauntState.text || null : null,
   };
 }
 
-async function onShare(): Promise<void> {
+async function onShare(fromTaunt = false): Promise<void> {
   const d = shareData();
   if (!d) return;
+  // Phase 19: lần đầu bấm "Thách bạn" → mời viết lời thách (1 lần, sau đó gửi thẳng)
+  if (!fromTaunt && !tauntState.asked && d.challengeUrl) return openTaunt(true);
   sfx.unlock();
   const out = await shareText(d, debug.shareFallback);
   if (out === 'shared') toast('✅ Đã mở chia sẻ — khoe đi!');
@@ -1369,7 +1476,9 @@ function greetSeason(): void {
   const tag = `${season.event.id}:${season.endsAt.getFullYear()}`;
   if (storage.getJSON<string>(EVENT_SEEN_KEY) === tag) return;
   storage.setJSON(EVENT_SEEN_KEY, tag);
-  setTimeout(() => toast(`${season!.event.icon} ${season!.event.name} bắt đầu! Xu ×${season!.event.coinMult} + đồ giới hạn trong 🛒`, 3400), 900);
+  // mở từ link thách đấu: để toast thách đấu (có thể kèm lời thách) hiện xong trước
+  const delay = incomingVs ? (incomingVs.taunt ? 4800 : 3800) : 900;
+  setTimeout(() => toast(`${season!.event.icon} ${season!.event.name} bắt đầu! Xu ×${season!.event.coinMult} + đồ giới hạn trong 🛒`, 3400), delay);
 }
 let armed: { id: string; t: number } | null = null;
 const shopSkins = () => SKINS.filter((k) => k.unlock !== 'free' && 'shop' in k.unlock);
@@ -2482,7 +2591,7 @@ game.setPractice(practice.on ? practice.stage : null);
 renderModeUI();
 applySettings();
 booted = true;
-if (incomingVs && challenge) setTimeout(() => toast(`⚔️ ${challenge!.name} thách bạn vượt ${challenge!.target} điểm — cùng chuỗi ống!`, 3200), 400);
+if (incomingVs && challenge) setTimeout(() => toast(vsGreeting(challenge!), challenge!.taunt ? 4200 : 3200), 400);
 game.setGhost(settings.ghost ? loadGhost() : null);
 renderMute();
 renderReady();

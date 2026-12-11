@@ -22,6 +22,8 @@ export interface ShareResult {
   challengeUrl?: string | null;
   /** đang chơi thách đấu của ai + thắng hay chưa */
   vs?: { name: string; target: number; win: boolean } | null;
+  /** Phase 19: lời thách tự viết đi kèm link thách đấu */
+  taunt?: string | null;
 }
 
 export type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'manual';
@@ -38,6 +40,7 @@ export function buildShareText(d: ShareResult, withUrl: boolean): string {
   if (d.vs) lines.splice(1, 0, d.vs.win ? `⚔️ Đã vượt mặt ${d.vs.name} (${d.vs.target} điểm)!` : `⚔️ Đang phục thù ${d.vs.name} (${d.vs.target} điểm)`);
   if (d.challengeUrl) {
     // link thách đấu luôn kèm (kể cả khi Web Share có ô url riêng — nhiều app chỉ giữ phần chữ)
+    if (d.taunt) lines.push(`💬 “${d.taunt}”`);
     lines.push(`⚔️ Dám vượt ${d.score} điểm của mình không? Cùng chuỗi ống: ${d.challengeUrl}`);
     return lines.join('\n');
   }

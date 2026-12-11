@@ -2704,3 +2704,81 @@ textarea {
   background: #ddd;
   -webkit-touch-callout: default;
 }
+
+/* ───────── Phase 19: Lời thách tự viết ───────── */
+.vs-taunt {
+  max-width: 62cqw;
+  font-size: 3.2cqw;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vs-taunt[hidden] {
+  display: none;
+}
+.fb-count.over {
+  color: #c1121f;
+  font-weight: 900;
+}
+.taunt-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4cqw;
+}
+.taunt-ideas button {
+  min-height: 44px;
+  padding: 1cqw 2.6cqw;
+  border-radius: 3cqw;
+  border: 0.5cqw solid rgba(43, 29, 14, 0.35);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 3.2cqw;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.taunt-ideas button.on {
+  background: #ffd23f;
+  border-color: var(--ink);
+}
+.taunt-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6cqw;
+  margin-top: 2.4cqw;
+  padding: 2cqw 3cqw;
+  border-radius: 3cqw;
+  background: rgba(92, 61, 214, 0.94);
+  border: 0.5cqw solid var(--ink);
+  color: #fff;
+}
+.taunt-preview small {
+  font-size: 2.8cqw;
+  font-weight: 800;
+  opacity: 0.8;
+}
+.taunt-preview b {
+  font-size: 3.6cqw;
+  overflow-wrap: anywhere;
+}
+.taunt-warn {
+  margin-top: 1.4cqw;
+  font-size: 3.2cqw;
+  font-weight: 800;
+  color: #c1121f;
+}
+.taunt-warn[hidden],
+.taunt-clear[hidden] {
+  display: none;
+}
+.taunt-clear {
+  display: block;
+  margin: 2cqw auto 0;
+}
