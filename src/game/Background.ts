@@ -284,8 +284,10 @@ export class Background {
   /** gradient đất theo canvas (đậm dưới cỏ → nhạt dần về đáy = GROUND_BOTTOM) */
   private dirt: { c: CanvasRenderingContext2D; g: CanvasGradient } | null = null;
 
-  renderGround(c: CanvasRenderingContext2D): void {
+  /** ahead: px cuộn thêm để vẽ bù phần thời gian lẻ giữa 2 bước vật lý (xem PHYSICS.RENDER_LEAD). */
+  renderGround(c: CanvasRenderingContext2D, ahead = 0): void {
     const y = GROUND_Y;
+    const sc = this.scroll + ahead;
     if (this.dirt?.c !== c) {
       const g = c.createLinearGradient(0, y + 16, 0, WORLD.H);
       g.addColorStop(0, '#c9b46a');
@@ -304,7 +306,7 @@ export class Background {
     c.rect(0, y, WORLD.W, 16);
     c.clip();
     c.fillStyle = '#9ce659';
-    const off = this.scroll % 24;
+    const off = sc % 24;
     for (let x = -24 - off; x < WORLD.W + 24; x += 24) {
       c.beginPath();
       c.moveTo(x, y + 16);
@@ -324,7 +326,7 @@ export class Background {
 
     // ngọn cỏ nhô lên trên mép (cuộn cùng mặt đất)
     c.fillStyle = '#73bf2e';
-    const off3 = this.scroll % 18;
+    const off3 = sc % 18;
     c.beginPath();
     for (let x = -off3; x < WORLD.W + 18; x += 18) {
       c.moveTo(x, y);
@@ -338,7 +340,7 @@ export class Background {
 
     // sỏi nhỏ trong đất
     c.fillStyle = 'rgba(120,95,45,0.28)';
-    const off4 = this.scroll % 64;
+    const off4 = sc % 64;
     for (let x = -off4; x < WORLD.W + 64; x += 64) {
       c.fillRect(x + 40, y + 44, 4, 3);
       c.fillRect(x + 14, y + 68, 5, 3);
@@ -346,7 +348,7 @@ export class Background {
 
     // đốm đất
     c.fillStyle = 'rgba(160,130,70,0.35)';
-    const off2 = this.scroll % 40;
+    const off2 = sc % 40;
     for (let x = -off2; x < WORLD.W + 40; x += 40) {
       c.fillRect(x + 6, y + 34, 10, 4);
       c.fillRect(x + 26, y + 56, 8, 4);

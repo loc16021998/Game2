@@ -3054,7 +3054,7 @@ function frame(now: number): void {
     game.update(PHYSICS.STEP);
     acc -= PHYSICS.STEP;
   }
-  game.render();
+  game.render(acc); // vẽ bù phần thời gian lẻ → cuộn mượt ở màn 90/120/144 Hz
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

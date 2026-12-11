@@ -107,29 +107,18 @@ const isLivePickup = (k: Pickup): boolean => !k.collected && k.x > -30;
 /** Trộn seed ngày với số thứ tự ống → RNG riêng cho từng ống. */
 const mixSeed = (seed: number, i: number) => (seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
 
-/** Đếm ngược khi tiếp tục sau tạm dừng (giây) — đủ để đặt tay lại, không quá lâu. */
-const RESUME_COUNTDOWN = 0.9;
+// Nhịp input / thua / chơi lại: chỉnh trong config/controls.ts (FEEL)
+const RESUME_COUNTDOWN = FEEL.RESUME_COUNTDOWN;
 
 
-/**
- * Khóa input sau khi hiện bảng Game Over để tránh tap nhầm chơi lại ngay
- * (khớp với lúc card "pop" xong, thanh khóa trên nút Chơi lại chạy hết đúng lúc này).
- */
-export const RETRY_LOCK = 0.35;
-/**
- * Chống "bấm dồn": nếu người chơi vẫn đang tap liên tục từ lúc chết (khoảng cách giữa 2 lần chạm < chừng này giây),
- * chạm đó không tính là Chơi lại — phải có một nhịp ngắt tay rất ngắn. Tap bình thường (≥ ~0,15s) không bị ảnh hưởng.
- */
-export const RETRY_MASH_GAP = 0.13;
-/** Chim nằm đất bao lâu (giây) trước khi hiện bảng thua. */
-const DEATH_REST = 0.3;
-/** Cú rơi sau khi chết nhanh hơn (chỉ hình ảnh) → bảng thua hiện sớm hơn mà vẫn thấy rõ cú ngã. */
-const DEATH_FALL_G = 1.45;
+export const RETRY_LOCK = FEEL.RETRY_LOCK;
+const RETRY_MASH_GAP = FEEL.RETRY_MASH_GAP;
+const DEATH_REST = FEEL.DEATH_REST;
+const DEATH_FALL_G = FEEL.DEATH_FALL_G;
 const OW = OBSTACLE.WIDTH;
 /** Số vệt gió tối đa cùng lúc (rẻ: mỗi vệt 1 đoạn thẳng). */
 const WIND_MAX = 10;
-/** Hit-stop lúc va chạm (giây): ngắn đủ "khựng" cảm nhận được, không làm chậm nhịp chơi lại. */
-const HIT_STOP = 0.07;
+const HIT_STOP = FEEL.HIT_STOP;
 const COIN_FX =['#ffd23f', '#fff3c4', '#ffb703', '#ffffff'] as const;
 const STAR_FX = ['#ff6ad5', '#7af0ff', '#ffffff'] as const;
 /** màu nhãn combo x2 → x5+: nóng dần */
@@ -1116,7 +1105,12 @@ export class Game implements DebugControls {
 
   // ───────────────────────── render ─────────────────────────
 
-  render(): void {
+  /**
+   * lead: thời gian (giây, < 1 bước vật lý) đã trôi qua kể từ bước vật lý cuối — main.ts truyền phần dư của bộ tích luỹ.
+   * Ống / vật phẩm / đất / chim được vẽ bù đúng lượng đó → cuộn mượt ở mọi tần số màn hình (60 / 90 / 120 / 144 Hz).
+   * Chỉ là vị trí VẼ; va chạm, điểm, replay vẫn dùng trạng thái vật lý thật.
+   */
+  render(lead = 0): void {
     const c = this.ctx;
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     if (this.player) {
@@ -1131,9 +1125,21 @@ export class Game implements DebugControls {
     this.bg.renderBack(c, this.time, this.pulse);
     this.renderClearFilter(c);
     this.renderWind(c); // sau nền, trước ống → không che khe
+    const live = PHYSICS.RENDER_LEAD && this.state === 'playing' && !this.paused && this.hitStop <= 0;
+    const t = live ? Math.min(Math.max(0, lead), PHYSICS.STEP) * (this.slowT > 0 ? 0.5 : 1) : 0;
+    const dx = this.params.speed * t;
+    if (dx > 0) {
+      c.save();
+      c.translate(-dx, 0);
+    }
     for (const o of this.obstacles) o.render(c);
     for (const k of this.pickups) k.render(c);
-    this.bg.renderGround(c);
+    if (dx > 0) c.restore();
+    this.bg.renderGround(c, dx);
+    // chim: vẽ tại y + vy·t (vật lý thật không đổi; trả lại ngay sau khi vẽ)
+    const b = this.bird;
+    const realY = b.y;
+    b.y += b.vy * t;
     if (!A11Y.clear) this.weather.render(c); // tương phản cao: bỏ hạt rơi cho đỡ rối mắt
 
     if (this.state === 'playing') this.renderTrapCue(c);
@@ -1144,6 +1150,7 @@ export class Game implements DebugControls {
     if (this.invuln > 0 && Math.floor(this.time * 20) % 2 === 0) c.globalAlpha = 0.4;
     this.bird.render(c, this.state === 'dying' || this.state === 'over');
     c.globalAlpha = 1;
+    b.y = realY;
 
     if (this.dbg.hitbox) this.renderHitboxes(c);
     c.restore();

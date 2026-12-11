@@ -84,3 +84,26 @@ test('clearance khớp collides: < 0 đúng khi va chạm, Infinity ngoài bề 
   // lướt sát mép dưới 4px
   assert.equal(o.clearance(130, 360 - r - 4, r), 4);
 });
+
+test('góc xoay lerp theo deltaTime: cùng kết quả ở 60 / 120 / 240 bước mỗi giây', () => {
+  const run = (hz: number) => {
+    const b = new Bird();
+    b.rot = 0;
+    b.vy = PHYSICS.MAX_FALL;
+    for (let i = 0; i < hz * 0.25; i++) b.updateVisuals(1 / hz, false);
+    return b.rot;
+  };
+  const a = run(60);
+  const c = run(120);
+  const d = run(240);
+  assert.ok(Math.abs(a - c) < 1e-6 && Math.abs(c - d) < 1e-6, `${a} ${c} ${d}`);
+});
+
+test('config điều khiển nhất quán', () => {
+  assert.ok(PHYSICS.GRAVITY_UP >= PHYSICS.GRAVITY, 'bay lên dứt khoát hơn rơi');
+  assert.ok(PHYSICS.FLAP_VY < 0 && PHYSICS.MAX_FALL > 0);
+  assert.ok(FEEL.TILT_UP < 0 && FEEL.TILT_DIVE > 0 && FEEL.TILT_DIVE < Math.PI / 2 + 0.01);
+  assert.ok(FEEL.TILT_SNAP >= 0 && FEEL.TILT_SNAP <= 1);
+  assert.ok(FEEL.RESUME_BUFFER < FEEL.RESUME_COUNTDOWN);
+  assert.ok(FEEL.RETRY_MASH_GAP < FEEL.RETRY_LOCK);
+});

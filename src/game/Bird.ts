@@ -66,7 +66,7 @@ export class Bird {
     this.flapGlow = 1;
     this.squash = 1;
     // kéo sẵn 1 phần góc về phía "ngóc" ngay lúc chạm → khung hình kế tiếp đã thấy cú vỗ (không đợi xoay dần)
-    this.rot = Math.min(this.rot, this.rot * 0.45 + FEEL.TILT_UP * 0.55);
+    this.rot = Math.min(this.rot, this.rot * (1 - FEEL.TILT_SNAP) + FEEL.TILT_UP * FEEL.TILT_SNAP);
   }
 
   /** Lơ lửng ở màn hình chờ. */
@@ -119,7 +119,8 @@ export class Bird {
       target = FEEL.TILT_DIVE * k * k; // chúi theo k²: bắt đầu êm, về cuối dứt khoát
       rate = FEEL.TILT_RATE_DOWN;
     }
-    this.rot += (target - this.rot) * Math.min(1, dt * rate);
+    // lerp theo deltaTime dạng mũ: cùng một cảm giác dù bước thời gian dài / ngắn
+    this.rot += (target - this.rot) * (1 - Math.exp(-dt * rate));
     this.squash = Math.max(0, this.squash - dt / FEEL.SQUASH_TIME);
     // đổi mặt ngay khi mood "mạnh" hơn (sợ / vui), còn về mặt thường thì giữ thêm 0,25s
     this.moodHold -= dt;

@@ -166,6 +166,11 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Config điều khiển & cuộn mượt (v1.6.3)
+- Mọi thông số vật lý / góc xoay / input / nhịp thua gom vào **`src/config/controls.ts`** (`PHYSICS`, `FEEL`; `balance.ts` re-export nên import cũ vẫn chạy). Hướng dẫn chỉnh + 12 mốc test trên máy thật: [docs/tinh-chinh-dieu-khien.md](docs/tinh-chinh-dieu-khien.md).
+- **Vẽ bù thời gian lẻ** (`PHYSICS.RENDER_LEAD`): ống / vật phẩm / đất / chim vẽ đúng vị trí "lúc này" thay vì theo bước vật lý 1/120s gần nhất → hết giật lăn tăn ở màn 90 / 144 Hz và khung lệch nhịp ở 60 Hz (giả lập: độ lệch quãng đi mỗi khung 1,82 → 0,33px ở 60 Hz lệch nhịp; 0,67 → 0,01px ở 144 Hz; 90 Hz đều tuyệt đối khi tốc độ không đổi). Va chạm / điểm / replay không đổi.
+- Góc xoay lerp theo deltaTime dạng mũ `1 − e^(−rate·dt)` (giống nhau ở mọi bước thời gian); phần "ngẩng ngay lúc chạm" thành `FEEL.TILT_SNAP`.
+
 ## Hiệu ứng theo nhịp (v1.6.2)
 Chỉ hình / tiếng — luật, điểm, va chạm không đổi.
 - **Game nóng lên**: vệt gió ngang mảnh (pool 10 vệt, 1 lần vẽ) xuất hiện từ tốc độ ~185px/s và dày dần theo tốc độ; vẽ sau nền, trước ống → không che khe. Lên stage: viền sáng màu stage mới ở mép trên/dưới (~0,7s) + một đợt gió lùa. Mỗi mốc 10 điểm: số điểm đổi màu stage + phóng nhẹ, vòng sáng loang quanh số, chuông 2 nốt nhỏ.
