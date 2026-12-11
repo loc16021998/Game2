@@ -166,6 +166,13 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Màn mở đầu gọn & gợi ý chạm (v1.6.4)
+- Màn chờ là **sân khấu**: tên game 1 dòng + 🏆 best · danh hiệu nhỏ ở trên; phần giữa để trống cho chim nhấp nhô; chip chế độ + hàng nút tiện ích sát mặt đất. Bỏ 2 dòng chữ hướng dẫn.
+- **Gợi ý chạm vẽ trên canvas** (`src/game/TapCue.ts`): vòng sóng lan quanh chim + bàn tay găng trắng "gõ" theo nhịp + nhãn `TAP` (máy có chuột: `CLICK · SPACE`). Chạm lần đầu → ván chạy ngay ở pointerdown, gợi ý phóng nhẹ rồi tan trong 0,3s. Giảm chuyển động → gợi ý đứng yên.
+- **Nhịp làm quen**: 3 ống đầu mỗi ván lệch độ cao ≤ 55px so với ống trước (`RULES.introPipes` / `introMaxStep`); bẫy vẫn chỉ từ điểm 5. Bot "mới chơi" chết dưới 5 điểm: 21,2% → 14,8%, điểm TB các mức không đổi.
+- **Nút tiện ích an toàn**: mọi nút chặn nổi bọt `pointerdown`; ở màn chờ, chạm hụt vào khe giữa các nút tròn trên cùng hoặc hàng nút dưới không bắt đầu ván.
+- Thông báo ở màn chờ nằm dưới tên game (không che tên), bề ngang gọn 1–2 dòng.
+
 ## Config điều khiển & cuộn mượt (v1.6.3)
 - Mọi thông số vật lý / góc xoay / input / nhịp thua gom vào **`src/config/controls.ts`** (`PHYSICS`, `FEEL`; `balance.ts` re-export nên import cũ vẫn chạy). Hướng dẫn chỉnh + 12 mốc test trên máy thật: [docs/tinh-chinh-dieu-khien.md](docs/tinh-chinh-dieu-khien.md).
 - **Vẽ bù thời gian lẻ** (`PHYSICS.RENDER_LEAD`): ống / vật phẩm / đất / chim vẽ đúng vị trí "lúc này" thay vì theo bước vật lý 1/120s gần nhất → hết giật lăn tăn ở màn 90 / 144 Hz và khung lệch nhịp ở 60 Hz (giả lập: độ lệch quãng đi mỗi khung 1,82 → 0,33px ở 60 Hz lệch nhịp; 0,67 → 0,01px ở 144 Hz; 90 Hz đều tuyệt đối khi tốc độ không đổi). Va chạm / điểm / replay không đổi.

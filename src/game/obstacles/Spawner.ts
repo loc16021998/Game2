@@ -310,8 +310,18 @@ export class Spawner {
   /** Chọn ngẫu nhiên tâm khe trong [lo,hi] ∩ vùng với tới được. */
   private pickCenter(lo: number, hi: number, dt: number, amp = 0): number {
     const [rl, rh] = this.reachFromPrev(dt, amp);
-    const a = Math.max(lo, rl);
-    const b = Math.min(hi, rh);
+    let a = Math.max(lo, rl);
+    let b = Math.min(hi, rh);
+    // nhịp làm quen đầu ván: thu hẹp thêm quanh ống trước (chỉ khi còn khoảng hợp lệ → không bao giờ kém an toàn hơn)
+    if (this.count < RULES.introPipes) {
+      const m = mid(this.prevEnv);
+      const ia = Math.max(a, m - RULES.introMaxStep);
+      const ib = Math.min(b, m + RULES.introMaxStep);
+      if (ia <= ib) {
+        a = ia;
+        b = ib;
+      }
+    }
     if (a > lo || b < hi) this.constrained++;
     if (a <= b) return a + this.rng() * (b - a);
     this.fallbacks++;

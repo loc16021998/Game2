@@ -138,15 +138,25 @@ body {
   pointer-events: auto;
 }
 
+/* Màn chờ = sân khấu: trên cùng tên game + best gọn, giữa ĐỂ TRỐNG cho chim + gợi ý chạm (canvas),
+   dưới cùng sát mặt đất là chip chế độ + hàng nút tiện ích. Khung #app đã nằm trong vùng an toàn
+   (body padding = safe-area), nên mọi khoảng cách ở đây tính theo khung (cqw / cqh). */
 #screen-ready {
   justify-content: space-between;
-  padding: 12cqh 6cqw 18cqh;
+  /* trên: chừa hàng nút tròn; dưới: ngay trên mặt đất (đất = 13,1% chiều cao khung) */
+  padding: calc(var(--icon-gap) + var(--icon) + 2.4cqh) 5cqw 15cqh;
+}
+.ready-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4cqh;
 }
 .ready-bottom {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.6cqh;
+  gap: 1.4cqh;
 }
 
 .title {
@@ -188,12 +198,31 @@ body {
 }
 
 .best-chip {
-  margin-top: 1cqh;
-  padding: 1.2cqw 4cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4cqw;
+  max-width: 86cqw;
+  padding: 0.9cqw 3.4cqw;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
-  font-size: 4cqw;
+  background: rgba(14, 16, 36, 0.42);
+  font-size: max(3.4cqw, 12px);
   font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.best-chip b {
+  font-size: 1.15em;
+  font-weight: 900;
+  color: var(--accent);
+}
+.best-chip .sep {
+  width: 1px;
+  height: 1em;
+  background: rgba(255, 255, 255, 0.4);
+}
+#ready-rank {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ───── Game over ───── */
@@ -2995,4 +3024,35 @@ textarea {
   font-weight: 800;
   line-height: 1.32;
   text-wrap: balance;
+}
+
+/* ───────── v1.6.4: màn chờ gọn — tên game 1 dòng ở trên, giữa để trống cho chim + gợi ý chạm ───────── */
+#screen-ready .title {
+  font-size: 12.5cqw;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.6cqw var(--ink);
+  text-shadow: 0 1cqw 0 var(--ink);
+}
+/* màn chờ tan nhanh khi chạm bắt đầu — ván đã chạy ngay từ lúc chạm, đây chỉ là phần nhìn */
+#screen-ready:not(.show) {
+  transform: scale(1.04);
+  transition-duration: 0.18s;
+}
+/* khung rất thấp (điện thoại nhỏ xoay ngang trong khung 9:16 trên desktop thấp…) → nén khoảng cách */
+@container (max-height: 520px) {
+  #screen-ready {
+    padding-bottom: 14cqh;
+  }
+  .ready-top,
+  .ready-bottom {
+    gap: 1cqh;
+  }
+}
+/* màn chờ: thông báo (sự kiện mới, lời chào thách đấu…) nằm DƯỚI tên game + best, không che tên game */
+#app[data-state='ready'] .toast {
+  top: calc(var(--icon-gap) + var(--icon) + 5.4cqh + 14cqw + max(3.4cqw, 12px) * 1.3 + 2cqw);
+  /* left: 50% làm khung tự co về nửa bề ngang → chữ bẻ 3 dòng; max-content → 1–2 dòng gọn */
+  width: max-content;
+  max-width: 88cqw;
 }

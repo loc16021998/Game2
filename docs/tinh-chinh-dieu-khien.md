@@ -45,6 +45,15 @@ Mỗi bước: `rot += (đích − rot) · (1 − e^(−rate·dt))`. Đây là l
 - `RESUME_BUFFER` (0,25s): chạm trong 0,25s cuối của đếm ngược "tiếp tục" thì được giữ lại, chim vỗ ngay khi chơi tiếp.
 - `RETRY_LOCK` (0,35s) và `RETRY_MASH_GAP` (0,13s): chống bấm nhầm Chơi lại khi vừa chết.
 
+## 3b. Màn chờ & nhịp vào ván
+| Thông số | File | Ý nghĩa |
+|---|---|---|
+| `TAP_CUE.PERIOD` | `src/game/TapCue.ts` | giây giữa 2 lần "gõ" của bàn tay gợi ý (1,15) |
+| `TAP_CUE.RING_FROM / RING_TO` | `src/game/TapCue.ts` | bán kính vòng sóng quanh chim (22 → 50px logic) |
+| `TAP_CUE.FADE` | `src/game/TapCue.ts` | thời gian gợi ý tan sau chạm đầu (0,3s) — chỉ là hình, ván đã chạy từ lúc chạm |
+| `RULES.introPipes` | `src/config/balance.ts` | số ống đầu ván dùng nhịp làm quen (3) |
+| `RULES.introMaxStep` | `src/config/balance.ts` | độ lệch tâm khe tối đa giữa 2 ống liền nhau trong nhịp làm quen (55px) |
+
 ## 4. Chạy thử trên điện thoại (bản dev, chỉnh số rồi thấy ngay)
 
 1. Máy tính và điện thoại dùng chung Wi-Fi. Chạy `npm run dev` (đã có `--host`) và xem dòng `Network: http://192.168.x.x:5173/`.
@@ -70,5 +79,8 @@ Mỗi bước: `rot += (đích − rot) · (1 − e^(−rate·dt))`. Đây là l
 | 10 | Màn 90/120 Hz (Android: Cài đặt → Màn hình → Tốc độ làm mới; iPhone Pro: mặc định) | ống, đất và chim cuộn đều, không "rung lăn tăn" |
 | 11 | Bật tiết kiệm pin / máy yếu | vẫn phản hồi chạm ngay; nếu giật thì hiệu ứng tự giảm (chế độ máy yếu) |
 | 12 | Hai ngón chạm gần như cùng lúc | 2 cú vỗ, không kẹt, không phóng to / bôi đen chữ |
+| 13 | Mở game lần đầu, chưa chạm gì | thấy ngay chim nhấp nhô + vòng sóng + bàn tay gõ + chữ TAP; tên game, best không che chim |
+| 14 | Chạm hụt vào khe giữa 2 nút tròn trên cùng / hàng nút dưới | **không** bắt đầu ván |
+| 15 | Chạm bất kỳ đâu quanh chim | ván bắt đầu ngay trong cú chạm đó, gợi ý tan mượt, 3 ống đầu thấp/cao gần nhau |
 
 Khi chỉnh, nên đổi **một nhóm mỗi lần**. Ghi lại cảm nhận theo các mốc 2, 4, 5, 6, vì đó là 4 mốc lộ rõ nhất độ "nảy" và độ dễ kiểm soát.

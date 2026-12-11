@@ -52,3 +52,25 @@ test('an toàn: 300 thế giới × 60 ống — khe luôn ≥ mức tối thi�
   assert.ok(minGap >= SAFE_MIN_GAP - 0.01, `khe nhỏ nhất ${minGap.toFixed(1)} < ${SAFE_MIN_GAP.toFixed(1)}`);
   assert.equal(fallbacks, 0);
 });
+
+test('nhịp làm quen: 3 ống đầu mỗi ván là ống thường, tâm khe lệch ≤ introMaxStep so với ống trước / chỗ chim', async () => {
+  const { RULES } = await import('../src/config/balance.ts');
+  let maxStep = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const sp = new Spawner(createRng(seed), DBG);
+    sp.reset(269);
+    let prev = 269;
+    let x = 400;
+    for (let i = 0; i < RULES.introPipes; i++) {
+      const p = stageParams(0);
+      const { obstacle: o } = sp.next(x, p);
+      if (i < RULES.openingStatics) assert.equal(o.kind, 'static');
+      const c = (o.top0 + o.bot0) / 2;
+      maxStep = Math.max(maxStep, Math.abs(c - prev));
+      prev = c;
+      x += p.spacing;
+    }
+    assert.equal(sp.fallbacks, 0);
+  }
+  assert.ok(maxStep <= RULES.introMaxStep + 1e-6, `lệch lớn nhất ${maxStep.toFixed(1)}`);
+});

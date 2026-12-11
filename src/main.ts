@@ -2818,6 +2818,7 @@ function press(): void {
 function onTapDown(e: PointerEvent): void {
   const target = e.target as HTMLElement;
   if (target.closest('button, .debug-panel, .sheet, .toast, .pwa-banner')) return; // UI tự xử lý
+  if (game.state === 'ready' && inUiStrip(e)) return; // chạm hụt cạnh nút tiện ích ở màn chờ → không bắt đầu ván
   if (game.replaying) {
     // đang quay clip: chạm nhầm không được huỷ — chỉ nút ✕ Huỷ
     if (!clipRec) game.stopReplay();
@@ -2830,6 +2831,28 @@ function onTapDown(e: PointerEvent): void {
   press();
 }
 app.addEventListener('pointerdown', onTapDown, { passive: false });
+
+/**
+ * Màn chờ: dải hàng nút tròn trên cùng + hàng nút tiện ích dưới (kể cả khe giữa các nút) là vùng UI —
+ * chạm hụt vào đó KHÔNG bắt đầu ván. Toàn bộ phần giữa (quanh chim) vẫn là vùng chơi.
+ */
+function inUiStrip(e: PointerEvent): boolean {
+  const a = app.getBoundingClientRect();
+  const top = (btnMute.getBoundingClientRect().bottom || a.top) - a.top;
+  if (e.clientY - a.top <= top + 6) return true;
+  const row = document.querySelector<HTMLElement>('#screen-ready .ready-row');
+  if (!row) return false;
+  const r = row.getBoundingClientRect();
+  return r.height > 0 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6 && e.clientX >= r.left - 6 && e.clientX <= r.right + 6;
+}
+
+// Nút tiện ích (Mute, Daily, Cài đặt, Pause, hàng nút màn chờ…): chặn nổi bọt ngay ở nút →
+// pointerdown không bao giờ tới vùng chơi, kể cả khi sau này có thêm listener ở #app / document.
+for (const b of app.querySelectorAll<HTMLButtonElement>('.icon-btn, #screen-ready button')) {
+  b.addEventListener('pointerdown', (e) => e.stopPropagation());
+}
+// Nhãn gợi ý chạm: máy có chuột / không cảm ứng → “CLICK · SPACE”, điện thoại → “TAP”
+game.tapCue.desktop = matchMedia('(hover: hover) and (pointer: fine)').matches;
 // màn dài: phần thừa trên / dưới khung game (nền trời / đất) cũng vỗ cánh được
 document.addEventListener(
   'pointerdown',

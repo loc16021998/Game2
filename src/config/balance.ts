@@ -163,6 +163,10 @@ export const STAGES: readonly StageConfig[] = [
 
 export const RULES = {
   openingStatics: 2, // 2 ống đầu mỗi ván luôn là static
+  // nhịp làm quen: 3 ống đầu mỗi ván, tâm khe lệch ≤ 55px so với ống trước (ống 1: so với chỗ chim đang bay)
+  // → vài nhịp tap đều tay trước khi gặp ống đổi độ cao mạnh / bẫy (bẫy vẫn chỉ từ stage 2, điểm 5)
+  introPipes: 3,
+  introMaxStep: 55,
   noBackToBackTraps: true, // không 2 bẫy (fakeout/decoy) liền nhau
   lastStageRampScore: 12, // stage cuối tăng dần trong 12 điểm rồi giữ nguyên
 };

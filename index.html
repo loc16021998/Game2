@@ -48,7 +48,12 @@
       <button id="btn-pause" class="icon-btn icon-left" type="button" aria-label="Tạm dừng" aria-pressed="false">⏸</button>
 
       <section id="screen-ready" class="screen show">
-        <h1 class="title">FLAP<br /><span>ROAST</span></h1>
+        <div class="ready-top">
+          <h1 class="title">FLAP <span>ROAST</span></h1>
+          <p class="best-chip"><span aria-hidden="true">🏆</span> <span class="sr-only">Best</span><b id="ready-best">0</b><i class="sep" aria-hidden="true"></i><span id="ready-rank"></span></p>
+        </div>
+        <!-- gợi ý chạm được vẽ trên canvas quanh chim (TapCue.ts); dòng này chỉ cho trình đọc màn hình -->
+        <p class="sr-only">Chạm màn hình, click hoặc nhấn Space để vỗ cánh và bắt đầu.</p>
         <div class="ready-bottom">
             <div id="daily-chip" class="daily-chip" hidden>
             <b>📅 THỬ THÁCH NGÀY <span id="daily-date"></span></b>
@@ -68,15 +73,12 @@
             <b>🗺️ ẢI <span id="quest-num"></span> · <span id="quest-name"></span></b>
             <span class="vs-row"><small id="quest-sub"></small><button id="btn-quest-edit" class="vs-quit" type="button">Đổi ải</button><button id="btn-quest-off" class="vs-quit" type="button">✕ Thoát</button></span>
           </div>
-          <p class="hint pulse">👆 Tap để vỗ cánh</p>
-          <p class="hint small">Desktop: Click / Space · M: tắt tiếng</p>
           <div class="ready-row">
             <button id="btn-practice" class="prog-pill round" type="button" aria-label="Chế độ luyện tập" title="Luyện tập">🐢</button>
             <button id="btn-quest" class="prog-pill round" type="button" aria-label="Ải thử thách" title="Ải thử thách">🗺️</button>
             <button id="ready-prog" class="prog-pill" type="button" aria-label="Cấp độ & nhiệm vụ hôm nay"></button>
             <button id="btn-shop" class="prog-pill coin-pill" type="button" aria-label="Cửa hàng — số xu"><span aria-hidden="true">🪙</span><b id="coin-count">0</b></button>
           </div>
-          <p class="best-chip">🏆 Best: <b id="ready-best">0</b> · <span id="ready-rank"></span></p>
         </div>
         <div id="install-banner" class="pwa-banner" hidden>
           <span class="pwa-icon">📲</span>

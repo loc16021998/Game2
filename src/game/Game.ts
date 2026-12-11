@@ -28,6 +28,7 @@ import type { BgSnap } from './Background';
 import { CAUSE_LABEL } from './death';
 import { keepWhere } from '../utils/array';
 import { isChasing, isDetour, type SafePoint } from './greed';
+import { TapCue } from './TapCue';
 
 export type GameState = 'ready' | 'playing' | 'dying' | 'over';
 
@@ -138,6 +139,8 @@ export class Game implements DebugControls {
   private pickups: Pickup[] = [];
   private readonly spawner: Spawner;
   private readonly fx = new Particles();
+  /** gợi ý chạm ở màn chờ (vòng sóng + ngón tay + TAP) — main.ts đặt .desktop */
+  readonly tapCue = new TapCue();
   private readonly bg = new Background();
   /** Phase 14: tuyết / cánh mai */
   private readonly weather = new Weather();
@@ -566,6 +569,7 @@ export class Game implements DebugControls {
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.toast && (this.toast.t += dt) > 2.2) this.toast = null;
     this.updateBeat(dt);
+    this.tapCue.update(dt, this.state === 'ready' && !this.paused, this.bird.x, this.bird.y);
 
     const scrolling = this.state === 'ready' || this.state === 'playing';
     this.bg.update(dt, scrolling ? this.params.speed : 0);
@@ -1159,6 +1163,7 @@ export class Game implements DebugControls {
     if (this.stageGlow > 0.01) this.renderStageGlow(c);
     this.renderHud(c);
     if (this.state === 'playing') this.renderHint(c);
+    if (!this.paused) this.tapCue.render(c, this.screen.isReduced, this.state !== 'ready');
     if (this.dbg.info) this.renderDebugInfo(c);
 
     if (this.paused) this.renderPause(c);
