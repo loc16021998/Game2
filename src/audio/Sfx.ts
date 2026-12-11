@@ -183,6 +183,25 @@ export class Sfx {
     this.tone(660, 990, 0.08, 'sine', 0.12);
   }
 
+  /** Mốc mỗi 10 điểm: 2 nốt chuông ngắn, nhỏ hơn tiếng lên stage. */
+  milestone(): void {
+    this.tone(1047, 1047, 0.1, 'triangle', 0.1);
+    this.tone(1568, 1568, 0.18, 'triangle', 0.08, 0.07);
+  }
+
+  /** Chim rơi chạm đất sau khi thua: tiếng "bịch" trầm, ngắn. */
+  thud(): void {
+    this.noise(0.1, 0.25, 500);
+    this.tone(120, 60, 0.12, 'sine', 0.22);
+  }
+
+  /** Câu cà khịa "đóng dấu" lên thẻ thua: cộp + nháy hài. */
+  stamp(): void {
+    this.noise(0.06, 0.3, 900);
+    this.tone(330, 220, 0.08, 'square', 0.08);
+    this.tone(880, 1320, 0.07, 'sine', 0.07, 0.09);
+  }
+
   gameOver(): void {
     this.tone(440, 110, 0.55, 'triangle', 0.25);
   }

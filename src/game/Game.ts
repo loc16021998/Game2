@@ -126,6 +126,14 @@ const DEATH_REST = 0.3;
 /** Cú rơi sau khi chết nhanh hơn (chỉ hình ảnh) → bảng thua hiện sớm hơn mà vẫn thấy rõ cú ngã. */
 const DEATH_FALL_G = 1.45;
 const OW = OBSTACLE.WIDTH;
+/** Số vệt gió tối đa cùng lúc (rẻ: mỗi vệt 1 đoạn thẳng). */
+const WIND_MAX = 10;
+/** Hit-stop lúc va chạm (giây): ngắn đủ "khựng" cảm nhận được, không làm chậm nhịp chơi lại. */
+const HIT_STOP = 0.07;
+const COIN_FX =['#ffd23f', '#fff3c4', '#ffb703', '#ffffff'] as const;
+const STAR_FX = ['#ff6ad5', '#7af0ff', '#ffffff'] as const;
+/** màu nhãn combo x2 → x5+: nóng dần */
+const COMBO_COLORS = ['#ffffff', '#ffe37a', '#ffb347', '#ff7a59'] as const;
 /** Tâm khe THẬT của ống (ống đổi khe → khe đích) — dùng cho đường bay an toàn khi xét "tham". */
 const safeCenter = (o: Obstacle): number => (o.kind === 'fakeout_gap' ? (o.toTop + o.toBot) / 2 : o.centerY);
 /** chip stage nằm bên phải nút ⏸ (nút ≥ 44px ở góc trái) */
@@ -204,6 +212,15 @@ export class Game implements DebugControls {
   private lastNearT = -99;
   /** còn bao lâu giữ mặt vui sau khi ăn vật phẩm */
   private happyT = 0;
+  /** Vệt gió ngang (pool cố định): thưa → dày theo tốc độ game; dồn dập 1 đợt khi lên stage. */
+  private readonly wind = Array.from({ length: WIND_MAX }, () => ({ x: 0, y: 0, len: 0, v: 0, a: 0, live: false }));
+  private windAcc = 0;
+  /** viền sáng màu stage ở mép trên / dưới khi chuyển nhịp: 1 → 0 */
+  private stageGlow = 0;
+  /** mốc điểm (mỗi 10 điểm): số điểm đổi màu + phóng to: 1 → 0 */
+  private milestoneT = 0;
+  /** đóng băng khung hình ngắn lúc va chạm (hit-stop) cho cú thua "dứt khoát" */
+  private hitStop = 0;
   /** vệt gió sau lưng chim sau pha sát nút: 1 → 0 */
   private nearFx = 0;
   private nearDir = 0;
@@ -274,6 +291,8 @@ export class Game implements DebugControls {
     this.resumeT = 0;
     this.resumeFlap = false;
     this.nearMisses = this.nearStreak = this.nearFx = this.happyT = 0;
+    this.stageGlow = this.milestoneT = this.hitStop = this.windAcc = 0;
+    for (const w of this.wind) w.live = false;
     this.lastNearT = -99;
     this.groundT = -1;
     this.pendingDeath = null;
@@ -536,6 +555,11 @@ export class Game implements DebugControls {
       }
       return; // thế giới đứng yên hoàn toàn
     }
+    // hit-stop: thế giới khựng lại ~0,07s đúng lúc va chạm (chớp + rung vẫn chạy → cú đâm "đanh")
+    if (this.hitStop > 0) {
+      this.hitStop -= dt;
+      return;
+    }
     // gợi ý lần đầu: làm chậm 50% trong chốc lát để kịp đọc
     if (this.slowT > 0 && this.state === 'playing') {
       this.slowT -= dt;
@@ -547,6 +571,9 @@ export class Game implements DebugControls {
     this.warnPulse = Math.max(0, this.warnPulse - dt * 1.8);
     this.scorePop = Math.max(0, this.scorePop - dt * 5);
     this.nearFx = Math.max(0, this.nearFx - dt * 3.2);
+    this.stageGlow = Math.max(0, this.stageGlow - dt * 1.4);
+    this.milestoneT = Math.max(0, this.milestoneT - dt * 1.6);
+    this.updateWind(dt);
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.toast && (this.toast.t += dt) > 2.2) this.toast = null;
     this.updateBeat(dt);
@@ -570,6 +597,77 @@ export class Game implements DebugControls {
         break;
     }
     if ((this.state === 'playing' || this.state === 'dying') && this.rec.tick(dt)) this.rec.push(this.snap());
+  }
+
+  /**
+   * Vệt gió: số vệt / giây tăng theo tốc độ cuộn (từ ~185px/s, stage 3 trở đi gần như luôn có),
+   * nên game "nóng lên" thấy được mà không cần chữ. Vẽ SAU nền, TRƯỚC ống → không che khe bay.
+   */
+  private updateWind(dt: number): void {
+    const playing = this.state === 'playing' && !this.paused;
+    const speed = this.params.speed;
+    if (playing && !this.screen.isReduced) {
+      const heat = Math.max(0, Math.min(1, (speed - 185) / 45));
+      this.windAcc += dt * heat * 5;
+      while (this.windAcc >= 1) {
+        this.windAcc -= 1;
+        this.spawnWind(0.16 + heat * 0.08);
+      }
+    }
+    for (const w of this.wind) {
+      if (!w.live) continue;
+      w.x -= w.v * dt;
+      if (w.x + w.len < 0) w.live = false;
+    }
+  }
+
+  private spawnWind(alpha: number): void {
+    const w = this.wind.find((l) => !l.live);
+    if (!w) return;
+    w.live = true;
+    w.x = WORLD.W + Math.random() * 40;
+    w.y = 30 + Math.random() * (GROUND_Y - 80);
+    w.len = 28 + Math.random() * 46;
+    w.v = this.params.speed * (2 + Math.random() * 0.8);
+    w.a = alpha;
+  }
+
+  private renderWind(c: CanvasRenderingContext2D): void {
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 1.5;
+    c.lineCap = 'round';
+    c.beginPath();
+    let any = false;
+    for (const w of this.wind) {
+      if (!w.live) continue;
+      any = true;
+      c.moveTo(w.x, w.y);
+      c.lineTo(w.x + w.len, w.y);
+    }
+    if (!any) return;
+    c.globalAlpha = 0.22;
+    c.stroke(); // mọi vệt 1 lần vẽ
+    c.globalAlpha = 1;
+  }
+
+  /** Viền sáng màu stage ở mép trên + mép dưới (khe bay luôn ở giữa → không bị che). */
+  private renderStageGlow(c: CanvasRenderingContext2D): void {
+    const a = this.params.stage.accent;
+    const k = this.stageGlow * this.stageGlow;
+    const H = 90;
+    c.save();
+    c.globalAlpha = 0.5 * k;
+    const top = c.createLinearGradient(0, 0, 0, H);
+    top.addColorStop(0, a);
+    top.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = top;
+    c.fillRect(0, 0, WORLD.W, H);
+    const bot = c.createLinearGradient(0, GROUND_Y, 0, GROUND_Y - H);
+    bot.addColorStop(0, a);
+    bot.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = bot;
+    c.fillRect(0, GROUND_Y - H, WORLD.W, H);
+    c.restore();
   }
 
   /** Nhịp nền theo bpm của stage: pulse hình ảnh + beat âm thanh rất nhỏ. */
@@ -710,6 +808,8 @@ export class Game implements DebugControls {
         b.vy = 0;
         this.groundT = 0;
         this.screen.play('groundThud');
+        this.fx.dust(b.x, GROUND_Y);
+        this.sfx.thud();
       }
     } else {
       this.groundT += dt;
@@ -753,7 +853,17 @@ export class Game implements DebugControls {
       if (s > this.questStars) this.onQuestStar(s);
     }
     this.params = stageParams(this.diffScore);
-    if (this.params.idx !== stageIndexFor(before)) this.onStageChanged();
+    const stageUp = this.params.idx !== stageIndexFor(before);
+    if (stageUp) this.onStageChanged();
+    else if (Math.floor(this.score / 10) > Math.floor((this.score - n) / 10)) this.onMilestone();
+  }
+
+  /** Mốc mỗi 10 điểm (không trùng lúc lên stage): số điểm sáng màu stage + vòng loang quanh số, tiếng chuông nhỏ. */
+  private onMilestone(): void {
+    this.milestoneT = 1;
+    this.fx.ring(WORLD.W / 2, 78, this.params.stage.accent, 22, 64, 0.45, 3);
+    this.sfx.milestone();
+    for (let i = 0; i < 3; i++) if (!this.screen.isReduced) this.spawnWind(0.3);
   }
 
   private onQuestStar(n: number): void {
@@ -789,6 +899,10 @@ export class Game implements DebugControls {
     this.screen.play(this.params.idx === STAGES.length - 1 ? 'chaosStart' : 'stageUp');
     this.hooks.haptic?.('stageUp');
     this.showStageToast();
+    // chuyển nhịp: viền sáng màu stage mới ở mép trên/dưới + một đợt gió lùa ngang
+    this.stageGlow = 1;
+    this.milestoneT = 1;
+    if (!this.screen.isReduced) for (let i = 0; i < 7; i++) this.spawnWind(0.35);
   }
 
   private showStageToast(): void {
@@ -818,9 +932,19 @@ export class Game implements DebugControls {
     else this.sfx.coin(this.combo);
     this.screen.play(star ? 'star' : 'coin');
     this.hooks.haptic?.(star ? 'star' : 'coin');
-    this.fx.burst(k.x, k.y, star ? ['#ff6ad5', '#7af0ff', '#ffffff'] : ['#ffd23f', '#fff3c4', '#ffb703'], star ? 26 : 18);
-    this.fx.text(k.x, k.y - 18, `+${pts}`, star ? '#ff9be8' : '#ffd23f', 22);
-    if (this.combo >= 2) this.fx.text(k.x, k.y - 42, `COMBO x${this.combo}`, '#ffffff', 14, 1.1);
+    const colors = star ? STAR_FX : COIN_FX;
+    const b = this.bird;
+    // tia CÓ HƯỚNG theo đà bay của chim (ngang theo tốc độ cuộn, dọc theo vy) — nhiều hơn khi combo cao
+    const ang = Math.atan2(b.vy * 0.35, this.params.speed);
+    const n = Math.min(10 + this.combo * 2, 18);
+    this.fx.burstDir(k.x, k.y, ang, 1.1, colors, n, 280 + Math.min(this.combo, 5) * 20);
+    this.fx.burst(k.x, k.y, colors, 6, 120); // vài hạt nhỏ tại chỗ cho "đặc" điểm ăn
+    // vòng sóng: vật phẩm sát mép ống (rủi ro cao) hoặc từ combo x2
+    const risky = k.placement === 'lip' || k.placement === 'trap';
+    if (risky || this.combo >= 2) this.fx.ring(k.x, k.y, star ? '#ff9be8' : '#ffd23f', 8, 26 + Math.min(this.combo, 5) * 3, 0.26);
+    // chữ nổi gọn: "+3" bay nhanh, tắt sau ~0,55s; combo chỉ là nhãn ngắn "x3" bên cạnh
+    this.fx.text(k.x, k.y - 20, `+${pts}`, star ? '#ff9be8' : '#ffd23f', risky ? 22 : 20, 0.55, 75);
+    if (this.combo >= 2) this.fx.text(k.x + 30, k.y - 30, `x${this.combo}`, COMBO_COLORS[Math.min(this.combo, 5) - 2], 14, 0.55, 75);
   }
 
   private miss(k: Pickup): void {
@@ -898,6 +1022,8 @@ export class Game implements DebugControls {
     } else {
       b.vy = cause === 'hit_ceiling' ? 60 : -180;
     }
+    if (cause === 'fell_bottom') this.fx.dust(b.x, GROUND_Y);
+    this.hitStop = HIT_STOP; // khựng đúng khung va chạm: chớp + rung + tiếng đâm cùng một nhịp
     this.setState('dying');
   }
 
@@ -1004,6 +1130,7 @@ export class Game implements DebugControls {
     this.screen.applyShake(c);
     this.bg.renderBack(c, this.time, this.pulse);
     this.renderClearFilter(c);
+    this.renderWind(c); // sau nền, trước ống → không che khe
     for (const o of this.obstacles) o.render(c);
     for (const k of this.pickups) k.render(c);
     this.bg.renderGround(c);
@@ -1022,6 +1149,7 @@ export class Game implements DebugControls {
     c.restore();
 
     this.renderVignette(c);
+    if (this.stageGlow > 0.01) this.renderStageGlow(c);
     this.renderHud(c);
     if (this.state === 'playing') this.renderHint(c);
     if (this.dbg.info) this.renderDebugInfo(c);
@@ -1369,11 +1497,12 @@ export class Game implements DebugControls {
     if (this.state === 'ready') return;
 
     if (this.state !== 'over') {
-      const s = 1 + this.scorePop * 0.25;
+      const s = 1 + this.scorePop * 0.25 + this.milestoneT * 0.12;
       c.save();
       c.translate(WORLD.W / 2, 78);
       c.scale(s, s);
-      this.text(c, String(this.score), 0, 0, 56, '#ffffff');
+      // mốc điểm / lên stage: số điểm mang màu stage trong ~0,6s rồi về trắng
+      this.text(c, String(this.score), 0, 0, 56, this.milestoneT > 0.35 ? this.params.stage.accent : '#ffffff');
       c.restore();
       if (this.combo >= 2) this.text(c, `🔥 COMBO x${this.combo}`, WORLD.W / 2, 116, 14, '#ffd23f');
     }

@@ -2957,3 +2957,42 @@ textarea {
     left: 120%;
   }
 }
+
+/* ═════════════ v1.6.2: khoảnh khắc thua ═════════════
+   Nhịp: va chạm (khựng 0,07s + chớp + rung) → rơi → chạm đất (bụi + "bịch") → thẻ RƠI XUỐNG (0,34s)
+   → câu cà khịa "ĐÓNG DẤU" (trễ --stamp-delay, khớp tiếng cộp + rung nhẹ trong main.ts) */
+#screen-over.show .card {
+  animation: card-drop 0.34s cubic-bezier(0.25, 1.4, 0.5, 1) both;
+}
+@keyframes card-drop {
+  0% { transform: translateY(-9cqh) scale(0.92) rotate(-1.5deg); opacity: 0; }
+  55% { transform: translateY(0.8cqh) scale(1.015) rotate(0.4deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+#screen-over.show .roast {
+  animation: roast-stamp 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) var(--stamp-delay, 0.3s) both;
+}
+/* Đổi câu: chỉ dòng chữ "đóng dấu" lại, nhanh hơn */
+#roast-text.restamp {
+  animation: roast-stamp 0.24s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes roast-stamp {
+  0% { transform: scale(1.35) rotate(-4deg); opacity: 0; }
+  55% { transform: scale(0.96) rotate(1deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+/* nhãn 🔥 CÀ KHỊA lắc nhẹ 1 lần ngay sau dấu */
+#screen-over.show .roast .tag {
+  animation: tag-wiggle 0.4s ease-in-out calc(var(--stamp-delay, 0.3s) + 0.22s) both;
+}
+@keyframes tag-wiggle {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-6deg) scale(1.08); }
+  65% { transform: rotate(4deg) scale(1.04); }
+}
+/* câu cà khịa đọc được ngay trên điện thoại dọc: đậm hơn, giãn dòng vừa */
+#roast-text {
+  font-weight: 800;
+  line-height: 1.32;
+  text-wrap: balance;
+}

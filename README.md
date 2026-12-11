@@ -166,6 +166,13 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Hiệu ứng theo nhịp (v1.6.2)
+Chỉ hình / tiếng — luật, điểm, va chạm không đổi.
+- **Game nóng lên**: vệt gió ngang mảnh (pool 10 vệt, 1 lần vẽ) xuất hiện từ tốc độ ~185px/s và dày dần theo tốc độ; vẽ sau nền, trước ống → không che khe. Lên stage: viền sáng màu stage mới ở mép trên/dưới (~0,7s) + một đợt gió lùa. Mỗi mốc 10 điểm: số điểm đổi màu stage + phóng nhẹ, vòng sáng loang quanh số, chuông 2 nốt nhỏ.
+- **Ăn đồ / combo**: tia toả hình nón theo đà bay (10→18 hạt theo combo) thay cho nổ tròn; vòng sóng khi đồ sát mép ống hoặc từ combo x2; chữ `+3` bay nhanh tắt sau 0,55s, nhãn ngắn `x3` đổi màu nóng dần (trắng → vàng → cam → đỏ cam).
+- **Khoảnh khắc thua**: khựng 0,07s đúng lúc va chạm (chớp + rung + tiếng đâm cùng nhịp) → rơi → chạm đất có bụi + tiếng “bịch” → thẻ thua rơi xuống (0,34s) → câu cà khịa **đóng dấu** (trễ 0,3s) kèm tiếng cộp + rung nhẹ đúng khung → nhãn lắc 1 lần. “Đổi câu” đóng dấu lại. Câu cà khịa chữ đậm hơn, ngắt dòng cân đối.
+- “Giảm chuyển động”: không có gió, hoạt ảnh thẻ rút gần như tức thì, rung giảm mạnh.
+
 ## Nhận diện trực quan (v1.6.1)
 Chỉ đổi phần vẽ — va chạm, vật lý, điểm, độ khó không đổi.
 - **Chiều sâu**: 4 tầng parallax núi (×0,05) → đồi xa (×0,12) → *sương phối cảnh* (phủ màu chân trời 0→38%) → đồi gần (×0,3) → ống/chim/đất. Mây nhỏ (xa) mờ hơn mây lớn. Chim có viền sáng mờ ngoài nét viền nên luôn tách khỏi nền.

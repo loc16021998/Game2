@@ -915,6 +915,24 @@ function renderUnlocks(res: RunResult, rankIsNew: boolean, newSkins: Skin[], ext
 }
 
 let lockTimer = 0;
+
+/**
+ * Câu cà khịa "đóng dấu" lên thẻ thua (CSS .roast, trễ --stamp-delay): phát tiếng cộp + rung rất nhẹ
+ * đúng khung dấu chạm thẻ (≈ trễ + 55% thời lượng hoạt ảnh 0,3s) → hình, tiếng, rung cùng một nhịp.
+ */
+const STAMP_DELAY_MS = 300;
+let stampTimer = 0;
+function syncStamp(): void {
+  screenOver.style.setProperty('--stamp-delay', `${STAMP_DELAY_MS}ms`);
+  el.roastText.classList.remove('restamp');
+  clearTimeout(stampTimer);
+  stampTimer = window.setTimeout(() => {
+    if (game.state !== 'over' || game.replaying) return;
+    sfx.stamp();
+    game.screen.shake(0.12);
+    haptic('ui');
+  }, STAMP_DELAY_MS + 165);
+}
 function lockRetry(): void {
   const ms = Math.round((RETRY_LOCK / debug.timeScale) * 1000);
   btnRetry.style.setProperty('--lock-ms', `${ms}ms`);
@@ -958,6 +976,7 @@ function onStateChange(s: GameState): void {
   if (s === 'ready' && !(booted && game.restarting)) renderReady();
   if (s === 'over') {
     lockRetry();
+    syncStamp();
     btnReplay.disabled = !game.canReplay;
   }
   if (s === 'playing') {
@@ -2950,7 +2969,14 @@ btnRetry.addEventListener('click', () => {
   sfx.unlock();
   if (game.canRetry) game.restart();
 });
-btnReroll.addEventListener('click', showRoast);
+btnReroll.addEventListener('click', () => {
+  showRoast();
+  // đổi câu: dòng chữ "đóng dấu" lại + tiếng cộp nhỏ
+  el.roastText.classList.remove('restamp');
+  void el.roastText.offsetWidth;
+  el.roastText.classList.add('restamp');
+  sfx.stamp();
+});
 btnShare.addEventListener('click', () => (last?.mode === 'quest' ? onQuestNext() : void onShare()));
 btnCard.addEventListener('click', () => void openCard());
 btnCardShare.addEventListener('click', () => void onCardShare());

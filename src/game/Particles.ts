@@ -8,7 +8,13 @@ const SPARK: Shape = 2;
 
 interface Popup {
   x: number; y: number; text: string; color: string; size: number; life: number; max: number; font: string;
+  /** tốc độ bay lên (px/s) */
+  rise: number;
 }
+
+/** Vòng sóng loang (combo / vật phẩm rủi ro / mốc điểm) — pool nhỏ cố định, không cấp phát. */
+interface Ring { x: number; y: number; r0: number; r1: number; life: number; max: number; color: string; w: number }
+const MAX_RINGS = 4;
 
 interface Particle {
   x: number; y: number; vx: number; vy: number;
@@ -53,6 +59,7 @@ export class Particles {
   /** vị trí ghi đè kế tiếp khi pool đầy (xoay vòng) */
   private overwrite = 0;
   private pops: Popup[] = [];
+  private readonly rings: Ring[] = Array.from({ length: MAX_RINGS }, () => ({ x: 0, y: 0, r0: 0, r1: 0, life: 0, max: 1, color: '', w: 2 }));
 
   /** Số hạt đang sống (debug / đo hiệu năng). */
   get active(): number {
@@ -62,12 +69,46 @@ export class Particles {
   clear(): void {
     this.count = 0;
     this.pops.length = 0;
+    for (const r of this.rings) r.life = 0;
   }
 
   /** Chữ nổi (+3, COMBO x2...). */
-  text(x: number, y: number, text: string, color: string, size = 20, life = 0.9): void {
+  text(x: number, y: number, text: string, color: string, size = 20, life = 0.9, rise = 38): void {
     if (this.pops.length >= MAX_POPUPS) this.pops.shift();
-    this.pops.push({ x, y, text, color, size, life, max: life, font: fontFor(size) });
+    this.pops.push({ x, y, text, color, size, life, max: life, font: fontFor(size), rise });
+  }
+
+  /** Vòng sóng loang r0 → r1 trong `life` giây (đầy thì dùng lại vòng sắp tắt nhất). */
+  ring(x: number, y: number, color: string, r0: number, r1: number, life = 0.28, w = 2.5): void {
+    let slot = this.rings[0];
+    for (const r of this.rings) {
+      if (r.life <= 0) {
+        slot = r;
+        break;
+      }
+      if (r.life < slot.life) slot = r;
+    }
+    slot.x = x; slot.y = y; slot.r0 = r0; slot.r1 = r1; slot.life = slot.max = life; slot.color = color; slot.w = w;
+  }
+
+  /**
+   * Cụm tia CÓ HƯỚNG: toả hình nón quanh góc `angle` (rad, 0 = sang phải), độ mở `spread`.
+   * Ăn vật phẩm: bắn về phía trước theo đà bay → cảm giác "lao qua, hốt luôn" thay vì nổ tròn tại chỗ.
+   */
+  burstDir(x: number, y: number, angle: number, spread: number, colors: readonly string[], n = 14, speed = 300): void {
+    for (let i = 0; i < n; i++) {
+      const a = angle + (i / Math.max(1, n - 1) - 0.5) * spread + rand(-0.08, 0.08);
+      const s = rand(speed * 0.45, speed);
+      this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.22, 0.42), rand(1.6, 3.2), pick(colors), 180, rand(0, 6), rand(-16, 16), i % 3 === 0 ? DOT : SPARK);
+    }
+  }
+
+  /** Bụi đất khi chim rơi chạm đất. */
+  dust(x: number, y: number): void {
+    for (let i = 0; i < 8; i++) {
+      const dir = i % 2 ? 1 : -1;
+      this.add(x + rand(-6, 6), y, dir * rand(40, 130), rand(-70, -20), rand(0.3, 0.5), rand(2.5, 4.5), i % 3 ? 'rgba(222,200,140,0.9)' : PUFF_COLOR, 160, 0, 0, DOT);
+    }
   }
 
   private add(x: number, y: number, vx: number, vy: number, life: number, size: number, color: string, g: number, rot: number, vr: number, shape: Shape): void {
@@ -144,12 +185,13 @@ export class Particles {
       p.rot += p.vr * dt;
     }
     if (this.overwrite >= this.count) this.overwrite = 0;
+    for (const r of this.rings) if (r.life > 0) r.life -= dt;
     const pops = this.pops;
     let n = 0;
     for (let i = 0; i < pops.length; i++) {
       const p = pops[i];
       p.life -= dt;
-      p.y -= 38 * dt;
+      p.y -= p.rise * dt;
       if (p.life > 0) pops[n++] = p;
     }
     pops.length = n;
@@ -160,6 +202,17 @@ export class Particles {
    * từng hạt — save/restore sao chép toàn bộ trạng thái canvas, đắt khi có hàng trăm hạt.
    */
   render(c: CanvasRenderingContext2D): void {
+    for (const r of this.rings) {
+      if (r.life <= 0) continue;
+      const k = 1 - r.life / r.max; // 0 → 1
+      c.globalAlpha = (1 - k) * 0.9;
+      c.strokeStyle = r.color;
+      c.lineWidth = r.w * (1 - k * 0.6);
+      c.beginPath();
+      c.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * (1 - (1 - k) * (1 - k)), 0, TAU);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
     if (!this.count && !this.pops.length) return;
     // ma trận nền (scale màn hình + rung) — lấy 1 lần mỗi khung
     const { a, b, c: mc, d, e, f } = c.getTransform();
