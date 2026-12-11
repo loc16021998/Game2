@@ -2782,3 +2782,94 @@ textarea {
   display: block;
   margin: 2cqw auto 0;
 }
+
+/* ───────── Phase 20: Sổ đối thủ ───────── */
+.rivals-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+}
+.rival {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  padding: 2cqw 2.4cqw;
+  border-radius: 2.4cqw;
+  background: #f1e3b5;
+  border: 0.5cqw solid transparent;
+}
+.rival.won {
+  background: #dff3e4;
+}
+.rival.cur {
+  border-color: rgba(92, 61, 214, 0.9);
+}
+.rival-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4cqw;
+}
+.rival-info b {
+  font-size: 3.8cqw;
+  overflow-wrap: anywhere;
+}
+.rival-target {
+  font-size: 3.2cqw;
+  font-weight: 800;
+  color: #5c3dd6;
+}
+.rival-info small {
+  font-size: 2.9cqw;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.rival-taunt {
+  font-size: 3cqw;
+  font-style: italic;
+  font-weight: 700;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+.rival-acts {
+  display: flex;
+  align-items: center;
+  gap: 1.2cqw;
+  flex-shrink: 0;
+}
+.rival-play,
+.rival-del {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 2.4cqw;
+  border-radius: 2.4cqw;
+  border: 0.5cqw solid var(--ink);
+  font: inherit;
+  font-size: 3.3cqw;
+  font-weight: 900;
+  color: var(--ink);
+  cursor: pointer;
+}
+.rival-play {
+  background: #ffd23f;
+}
+.rival-del {
+  background: #fff;
+}
+.rival-del.armed {
+  background: #c1121f;
+  color: #fff;
+}
+.rival-cur {
+  font-size: 3cqw;
+  font-weight: 900;
+  color: #5c3dd6;
+}
+.rival-note {
+  font-size: 2.9cqw;
+  font-weight: 700;
+  opacity: 0.7;
+  text-align: center;
+}

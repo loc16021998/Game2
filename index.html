@@ -133,6 +133,7 @@
           <button id="btn-analysis" class="secondary-btn analysis-btn" type="button">📊 Phân tích lối chơi</button>
           <button id="btn-album" class="secondary-btn analysis-btn" type="button">📖 Sổ tay cà khịa</button>
           <button id="btn-weekly" class="secondary-btn analysis-btn" type="button">📰 Bản tin tuần</button>
+          <button id="btn-rivals" class="secondary-btn analysis-btn" type="button">⚔️ Sổ đối thủ</button>
           <h4>🎨 Skin chim <small id="skin-count"></small></h4>
           <div id="skin-grid" class="skin-grid"></div>
           <h4>📅 Thử thách ngày</h4>
@@ -214,6 +215,16 @@
           <details class="fb-preview"><summary>Xem trước nội dung sẽ copy</summary><pre id="fb-preview"></pre></details>
           <button id="fb-copy" class="primary-btn fb-copy" type="button">📋 Copy góp ý</button>
           <textarea id="fb-manual" class="fb-text" rows="6" readonly hidden aria-label="Nội dung góp ý — giữ để chọn và copy"></textarea>
+        </div>
+      </section>
+
+      <!-- Phase 20: Sổ đối thủ -->
+      <section id="sheet-rivals" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="rivals-title">
+        <div class="sheet-card settings">
+          <header><h3 id="rivals-title">⚔️ Sổ đối thủ</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Mọi thách đấu bạn bè gửi qua link đều được ghi lại ở đây. Bấm <b>Đấu</b> để chơi lại đúng chuỗi ống đó, tiến độ vẫn giữ.</p>
+          <p id="rivals-total" class="quest-total"></p>
+          <ul id="rivals-list" class="rivals-list"></ul>
         </div>
       </section>
 

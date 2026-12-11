@@ -166,6 +166,13 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Sổ đối thủ (Phase 20, v1.5.0)
+- Trước đây mở link thách đấu mới là mất thách đấu cũ. Nay mọi link đã nhận được ghi vào **⚔️ Sổ đối thủ** (🎖️ → ⚔️ Sổ đối thủ · thắng x/y), mới nhất trước, tối đa 30 mục.
+- Mỗi mục: tên người gửi, điểm cần vượt, trạng thái (🆕 chưa đấu / ⏳ best x/y · n lượt / ✅ đã thắng), ngày gần nhất, lời thách (nếu có). Tổng kết: số thách đấu, số người, thắng / chưa thắng.
+- **⚔️ Đấu / ↻ Đấu lại**: thành thách đấu hiện tại với đúng chuỗi ống đó, giữ tiến độ cũ. Mục đang đấu ghi “Đang đấu”. **✕** bấm 2 lần mới xoá (mục đang đấu không xoá được). “✕ Bỏ” ở chip thách đấu chỉ thoát chế độ, sổ vẫn giữ.
+- Tiến độ trong sổ chỉ tăng (mở lại link cũ không xoá kết quả). Lần đầu cập nhật: thách đấu đang chơi được nhận vào sổ.
+- Không thưởng xu / không vào bảng xếp hạng (link có thể bị sửa tay). Code: `src/meta/rivals.ts` (`flapRoast.rivals`, thuần, có test).
+
 ## Lời thách tự viết (Phase 19, v1.4.0)
 - **Người gửi**: lần đầu bấm ⚔️ **Thách bạn** → bảng ✍️ mời viết 1 câu (≤ 60 ký tự, 6 câu gợi ý chọn nhanh, xem trước bạn bè sẽ thấy gì). “Lưu & gửi” / “Gửi không kèm lời thách” (chỉ lần này). Sau đó bấm Thách bạn là gửi thẳng; sửa lời ở ⚙️ → ✍️ Lời thách kèm link.
 - Link thêm tham số `t=`; văn bản chia sẻ có dòng `💬 “…”` trước link.
@@ -411,6 +418,7 @@ Trên mobile, nút 🐞 (dưới nút âm thanh) mở bảng có đủ các ch�
 - **Phase 15 ✓ (v1.5.0)** phân tích lối chơi: nhật ký ván, biểu đồ điểm, thua vì đâu / dừng ở stage nào, gợi ý kèm nút luyện đúng chỗ.
 - **Phase 16 ✓ (v1.6.0)** ải thử thách: 12 màn chuỗi ống cố định, 3 sao theo số ống, mở khóa tuần tự, xu thưởng sao mới, nút “Ải tiếp”.
 - **Phase 17 ✓ (v1.1.0)** Sổ tay cà khịa: sưu tầm 161 câu theo chương, câu hiếm, câu yêu thích, xu thưởng đủ chương.
+- **Phase 20 ✓ (v1.5.0)** Sổ đối thủ: lưu mọi thách đấu đã nhận, thắng/thua từng người, đấu lại giữ tiến độ.
 - **Phase 19 ✓ (v1.4.0)** Lời thách tự viết: kèm câu cà khịa riêng trong link thách đấu, bạn bè thấy khi mở link và khi thua.
 - **Phase 18 ✓ (v1.3.0)** Bản tin tuần: tổng kết 7 ngày, danh hiệu tuần, so với tuần trước, thẻ ảnh để khoe, tự hiện 1 lần mỗi tuần.
 - **v1.2.0** nút 💬 Góp ý trong Cài đặt: copy nội dung + số liệu chơi (không gửi đi đâu).

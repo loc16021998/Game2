@@ -19,6 +19,7 @@ import { alreadyConfirmed, enqueue, pendingCount } from '../src/online/outbox.ts
 import { collectLine, loadAlbum } from '../src/meta/album.ts';
 import { RARE_LINES } from '../src/data/album.ts';
 import { loadWeekly, recapToShow, recaps, recordWeekRun } from '../src/meta/weekly.ts';
+import { loadRivals, syncRival } from '../src/meta/rivals.ts';
 import { loadTaunt } from '../src/meta/taunt.ts';
 import { run } from './helpers.ts';
 
@@ -28,7 +29,7 @@ import { run } from './helpers.ts';
  */
 const KEYS = [
   'album', 'best', 'campaign', 'challenge', 'daily', 'dailyGhost', 'eventSeen', 'hintsSeen', 'history', 'installSnoozeUntil', 'lastDeath',
-  'lbConfirmed', 'lbOutbox', 'missions', 'mode', 'muted', 'practice', 'profile', 'progress', 'recentLines', 'runlog', 'settings',
+  'lbConfirmed', 'lbOutbox', 'missions', 'mode', 'muted', 'practice', 'profile', 'progress', 'recentLines', 'rivals', 'runlog', 'settings',
   'skin', 'stats', 'voice', 'taunt', 'wallet', 'weekly',
 ].map((k) => KEY_PREFIX + k);
 
@@ -58,6 +59,8 @@ const loadAll = () => {
   pendingCount();
   alreadyConfirmed('all', 3);
   loadTaunt();
+  loadRivals();
+  { const c = loadChallenge(); if (c) syncRival(c); }
   recaps(loadWeekly(loadRunLog));
   recapToShow(loadWeekly());
   recordWeekRun({ at: Date.now(), s: 3, p: 3, c: 'hit_static', st: 'warmup', m: 'normal', d: 1, k: 0 }, false);

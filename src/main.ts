@@ -52,6 +52,7 @@ import { TRAILS, itemId, type TrailDef } from './data/shop';
 import { buy, coinsForRun, currentTrail, earn, equipTrail, loadWallet, owns, ownsTrail, saveWallet, type WalletState } from './meta/wallet';
 import { drawTrail } from './game/trails';
 import { appendRun, entryOf, loadRunLog } from './meta/runlog';
+import { RIVALS_MAX, loadRivals, removeRival, summarize as summarizeRivals, syncRival, toChallenge } from './meta/rivals';
 import { TAUNT_MAX, TAUNT_SUGGESTIONS, cleanTaunt, loadTaunt, saveTaunt, tauntLength, tauntTurn, type TauntState } from './meta/taunt';
 import { loadWeekly, markRecapShown, recapToShow, recaps, recordWeekRun, type Recap } from './meta/weekly';
 import { WEEKLY_FILENAME, buildWeeklyText, fmtMinutes, renderWeeklyCard, vsLine } from './share/weeklyCard';
@@ -64,6 +65,7 @@ import { MAX_STARS, QUESTS, questById, questIndex, type QuestDef } from './data/
 import { isUnlocked, loadCampaign, nextQuest, recordQuest, saveCampaign, selectQuest, starText, starsFor, suggestQuest, totalStars, type QuestResult } from './meta/campaign';
 import {
   acceptChallenge,
+  activateChallenge,
   clearChallenge,
   encodeChallenge,
   loadChallenge,
@@ -274,6 +276,7 @@ let challenge: Challenge | null = loadChallenge();
 const incomingVs = parseChallenge(location.search);
 if (incomingVs) {
   challenge = acceptChallenge(incomingVs);
+  syncRival(challenge); // Phase 20: ghi vào Sổ đối thủ
   stripChallengeParams();
 }
 const storedMode = storage.getJSON<string>(STORAGE_KEYS.MODE);
@@ -507,6 +510,102 @@ $('set-feedback').addEventListener('click', () => {
   sfx.unlock();
   sfx.pop();
   openFeedback();
+});
+
+// ───────── Phase 20: Sổ đối thủ ─────────
+
+const btnRivals = $<HTMLButtonElement>('btn-rivals');
+const rvEl = { sheet: $('sheet-rivals'), total: $('rivals-total'), list: $('rivals-list') };
+/** nút xoá cần bấm 2 lần (tránh xoá nhầm) */
+let rivalArmed = '';
+loadRivals(); // lần đầu: nhận thách đấu đang chơi vào sổ
+
+const fmtDay = (t: number) => {
+  const d = new Date(t);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+function renderRivals(): void {
+  const list = loadRivals();
+  const sum = summarizeRivals(list);
+  rvEl.total.textContent = list.length
+    ? `${sum.links} thách đấu từ ${sum.people.length} người · ✅ thắng ${sum.won} · ⏳ chưa thắng ${sum.open}`
+    : '';
+  if (!list.length) {
+    rvEl.list.replaceChildren(h('li', 'an-empty', '📭 Chưa có ai thách bạn. Gửi ⚔️ Thách bạn sau một ván — khi bạn bè gửi link phục thù, họ sẽ hiện ở đây.'));
+    return;
+  }
+  const curKey = mode === 'challenge' && challenge ? challenge.key : '';
+  rvEl.list.replaceChildren(
+    ...list.map((r) => {
+      const li = h('li', 'rival' + (r.won ? ' won' : '') + (r.key === curKey ? ' cur' : ''));
+      const info = h('div', 'rival-info');
+      const head = h('b', '', `${r.name} `);
+      head.append(h('span', 'rival-target', `vượt ${r.target}`));
+      const status = r.won
+        ? `✅ Đã thắng · best ${r.best} · ${r.attempts} lượt`
+        : r.attempts
+          ? `⏳ best ${r.best}/${r.target} · ${r.attempts} lượt`
+          : '🆕 Chưa đấu';
+      info.append(head, h('small', '', `${status} · ${fmtDay(r.lastAt)}`));
+      if (r.taunt) info.append(h('q', 'rival-taunt', r.taunt));
+      const acts = h('div', 'rival-acts');
+      if (r.key === curKey) acts.append(h('span', 'rival-cur', 'Đang đấu'));
+      else {
+        const play = h('button', 'rival-play', r.won ? '↻ Đấu lại' : '⚔️ Đấu');
+        play.type = 'button';
+        play.dataset.play = r.key;
+        play.setAttribute('aria-label', `Đấu với ${r.name}, vượt ${r.target} điểm`);
+        const del = h('button', 'rival-del' + (rivalArmed === r.key ? ' armed' : ''), rivalArmed === r.key ? 'Xoá?' : '✕');
+        del.type = 'button';
+        del.dataset.del = r.key;
+        del.setAttribute('aria-label', rivalArmed === r.key ? `Bấm lần nữa để xoá thách đấu của ${r.name}` : `Xoá thách đấu của ${r.name}`);
+        acts.append(play, del);
+      }
+      li.append(info, acts);
+      return li;
+    }),
+  );
+  if (list.length >= RIVALS_MAX) rvEl.list.append(h('li', 'rival-note', `Sổ giữ ${RIVALS_MAX} thách đấu gần nhất.`));
+}
+
+function openRivals(): void {
+  rivalArmed = '';
+  renderRivals();
+  openSheet(rvEl.sheet);
+}
+
+rvEl.list.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+  if (!b) return;
+  sfx.unlock();
+  const r = loadRivals().find((x) => x.key === (b.dataset.play ?? b.dataset.del));
+  if (!r) return;
+  if (b.dataset.del) {
+    if (rivalArmed !== r.key) {
+      rivalArmed = r.key;
+      renderRivals();
+      rvEl.list.querySelector<HTMLButtonElement>('.rival-del.armed')?.focus();
+      return;
+    }
+    rivalArmed = '';
+    removeRival(r.key);
+    sfx.pop();
+    renderRivals();
+    toast(`Đã xoá thách đấu của ${r.name}`);
+    return;
+  }
+  // chơi lại: thành thách đấu hiện tại (giữ tiến độ), về màn chờ
+  challenge = activateChallenge(toChallenge(r));
+  syncRival(challenge);
+  closeSheets(false);
+  if (game.state === 'over') game.reset();
+  setMode('challenge');
+});
+btnRivals.addEventListener('click', () => {
+  sfx.unlock();
+  sfx.pop();
+  openRivals();
 });
 
 // ───────── Phase 19: Lời thách tự viết ─────────
@@ -949,7 +1048,10 @@ function onGameOver(record: DeathRecord): void {
   const runMode = game.mode;
   const dres = runMode === 'daily' && !cheated ? recordDaily(daily, record.score) : null;
   const vres = runMode === 'challenge' && !cheated ? recordChallenge(record.score) : null;
-  if (vres) challenge = vres.state;
+  if (vres) {
+    challenge = vres.state;
+    syncRival(vres.state);
+  }
   // Phase 16: ải thử thách
   const runQuest = runMode === 'quest' ? currentQuest() : null;
   const qres = runQuest && !cheated ? recordQuest(campaign, runQuest.id, record.pipes) : null;
@@ -2133,6 +2235,8 @@ function renderBadgesSheet(): void {
   el.deathGrid.innerHTML = DEATH_CONTEXTS.map((c) => `<span>${CONTEXT_LABEL[c]}<b>${stats.deaths[c] ?? 0}</b></span>`).join('');
   btnResetStats.hidden = !debug.enabled;
   btnAlbum.textContent = `📖 Sổ tay cà khịa · ${totalSeen(album)}/${TOTAL_LINES}`;
+  const rv = loadRivals();
+  btnRivals.textContent = rv.length ? `⚔️ Sổ đối thủ · thắng ${rv.filter((r) => r.won).length}/${rv.length}` : '⚔️ Sổ đối thủ';
   renderInstallRow();
   renderSkins();
   const st = liveStreak(daily);

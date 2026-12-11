@@ -87,6 +87,12 @@ export function acceptChallenge(c: Challenge): Challenge {
   return next;
 }
 
+/** Phase 20: chơi lại 1 thách đấu từ Sổ đối thủ (giữ nguyên tiến độ đã có). */
+export function activateChallenge(c: Challenge): Challenge {
+  storage.setJSON(CHALLENGE_KEY, c);
+  return c;
+}
+
 export interface ChallengeOutcome {
   state: Challenge;
   win: boolean;
