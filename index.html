@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="description" content="Game arcade dọc: vỗ cánh né ống, né bẫy đánh lừa, nhặt vật phẩm rủi ro và nhận câu cà khịa mỗi lần thua." />
+    <meta name="theme-color" content="#0e1024" />
+    <!-- Ảnh & chữ xem trước khi gửi link (Facebook / Zalo / Messenger / X). Đường dẫn được đổi thành URL tuyệt đối lúc build nếu có VITE_SITE_URL / GAME_URL. -->
+    <meta property="og:url" content="https://loc16021998.github.io/Game2/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Flap Roast" />
+    <meta property="og:title" content="Flap Roast — Vỗ cánh, né bẫy, bị cà khịa" />
+    <meta property="og:description" content="Game arcade dọc miễn phí trên trình duyệt. Thách bạn bè vượt điểm trên cùng một chuỗi ống!" />
+    <meta property="og:image" content="https://loc16021998.github.io/Game2/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Flap Roast — chú chim vàng bay giữa hai ống xanh" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Flap Roast — Vỗ cánh, né bẫy, bị cà khịa" />
+    <meta name="twitter:description" content="Game arcade dọc miễn phí trên trình duyệt. Thách bạn bè vượt điểm trên cùng một chuỗi ống!" />
+    <meta name="color-scheme" content="light" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- PWA / iOS -->
+    <meta name="application-name" content="Flap Roast" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Flap Roast" />
+    <!-- black-translucent: nội dung tràn dưới thanh trạng thái → CSS dùng env(safe-area-inset-*) để né tai thỏ -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" sizes="180x180" />
+    <title>Flap Roast</title>
+    <script type="module" crossorigin src="./assets/index-CD4gN7KB.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BseZsCE-.css">
+  </head>
+  <body>
+    <div id="rotate-hint" class="rotate-hint" role="status"><span aria-hidden="true">📱</span><b>Xoay dọc màn hình để chơi</b><small>Game tự tạm dừng — xoay lại là chơi tiếp</small></div>
+    <main id="app" data-state="ready">
+      <canvas id="game" aria-label="Màn chơi"></canvas>
+      <!-- Phase 11: thông báo cho trình đọc màn hình (stage mới, kết quả ván, tạm dừng) -->
+      <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Tắt âm thanh" aria-pressed="false">🔊</button>
+      <button id="btn-badges" class="icon-btn icon-left" type="button" aria-label="Danh hiệu & thống kê">🎖️</button>
+      <button id="btn-settings" class="icon-btn icon-right2" type="button" aria-label="Cài đặt">⚙️</button>
+      <button id="btn-mode" class="icon-btn icon-left2" type="button" aria-label="Thử thách ngày" aria-pressed="false">📅<span id="daily-badge" class="daily-badge" aria-hidden="true"></span></button>
+      <button id="btn-lb" class="icon-btn icon-left3" type="button" aria-label="Bảng xếp hạng">🏆</button>
+      <button id="btn-pause" class="icon-btn icon-left" type="button" aria-label="Tạm dừng" aria-pressed="false">⏸</button>
+
+      <section id="screen-ready" class="screen show">
+        <div class="ready-top">
+          <h1 class="title">FLAP <span>ROAST</span></h1>
+          <p class="best-chip"><span aria-hidden="true">🏆</span> <span class="sr-only">Best</span><b id="ready-best">0</b><i class="sep" aria-hidden="true"></i><span id="ready-rank"></span></p>
+        </div>
+        <!-- gợi ý chạm được vẽ trên canvas quanh chim (TapCue.ts); dòng này chỉ cho trình đọc màn hình -->
+        <p class="sr-only">Chạm màn hình, click hoặc nhấn Space để vỗ cánh và bắt đầu.</p>
+        <div class="ready-bottom">
+            <div id="daily-chip" class="daily-chip" hidden>
+            <b>📅 THỬ THÁCH NGÀY <span id="daily-date"></span></b>
+            <small id="daily-sub"></small>
+          </div>
+          <div id="vs-chip" class="vs-chip" hidden>
+            <b>⚔️ <span id="vs-name"></span> thách vượt <span class="vs-target" id="vs-target">0</span></b>
+            <span class="vs-row"><small id="vs-sub"></small><button id="btn-vs-quit" class="vs-quit" type="button">✕ Bỏ</button></span>
+            <q id="vs-taunt" class="vs-taunt" hidden></q>
+          </div>
+          <button id="event-chip" class="event-chip" type="button" hidden><span id="event-icon" aria-hidden="true">🎄</span><span class="ev-text"><b id="event-name"></b><small id="event-sub"></small></span></button>
+          <div id="practice-chip" class="vs-chip practice-chip" hidden>
+            <b>🐢 LUYỆN TẬP · <span id="practice-label"></span></b>
+            <span class="vs-row"><small>Không tính điểm / kỷ lục</small><button id="btn-practice-edit" class="vs-quit" type="button">Chỉnh</button><button id="btn-practice-off" class="vs-quit" type="button">✕ Tắt</button></span>
+          </div>
+          <div id="quest-chip" class="vs-chip quest-chip" hidden>
+            <b>🗺️ ẢI <span id="quest-num"></span> · <span id="quest-name"></span></b>
+            <span class="vs-row"><small id="quest-sub"></small><button id="btn-quest-edit" class="vs-quit" type="button">Đổi ải</button><button id="btn-quest-off" class="vs-quit" type="button">✕ Thoát</button></span>
+          </div>
+          <div class="ready-row">
+            <button id="btn-practice" class="prog-pill round" type="button" aria-label="Chế độ luyện tập" title="Luyện tập">🐢</button>
+            <button id="btn-quest" class="prog-pill round" type="button" aria-label="Ải thử thách" title="Ải thử thách">🗺️</button>
+            <button id="ready-prog" class="prog-pill" type="button" aria-label="Cấp độ & nhiệm vụ hôm nay"></button>
+            <button id="btn-shop" class="prog-pill coin-pill" type="button" aria-label="Cửa hàng — số xu"><span aria-hidden="true">🪙</span><b id="coin-count">0</b></button>
+          </div>
+        </div>
+        <div id="install-banner" class="pwa-banner" hidden>
+          <span class="pwa-icon">📲</span>
+          <p id="install-text">Cài Flap Roast vào màn hình chính</p>
+          <button id="btn-install" class="pwa-btn" type="button">Cài</button>
+          <button id="btn-install-close" class="pwa-close" type="button" aria-label="Ẩn gợi ý cài đặt">✕</button>
+        </div>
+      </section>
+
+      <section id="screen-over" class="screen">
+        <div class="card">
+          <h2>GAME OVER</h2>
+          <div class="scores">
+            <div><small>ĐIỂM</small><b id="over-score">0</b></div>
+            <div class="best-box"><small id="over-best-label">BEST</small><b id="over-best">0</b><span id="new-best" class="ribbon" hidden>🏆 KỶ LỤC!</span></div>
+          </div>
+          <div id="rank-chip" class="rank-chip">
+            <span id="rank-icon" class="rank-icon">🐣</span>
+            <div class="rank-text">
+              <small id="rank-label">DANH HIỆU VÁN NÀY</small>
+              <b id="rank-name">Tập Sự Run Tay</b>
+              <span id="rank-next" class="rank-next"></span>
+            </div>
+          </div>
+          <div id="unlocks" class="unlocks" hidden></div>
+          <p class="death-line"><span id="death-cause"></span><span id="death-greed" class="greed" hidden></span><span id="death-net" class="net" hidden></span></p>
+          <p id="run-stats" class="run-stats"></p>
+          <button id="over-prog" class="prog-row" type="button" aria-label="Cấp độ & nhiệm vụ hôm nay"></button>
+          <div class="roast">
+            <div class="roast-head"><span id="roast-tag" class="tag">🔥 CÀ KHỊA</span><button id="roast-new" class="roast-new" type="button" hidden aria-label="Câu mới vào Sổ tay cà khịa — mở sổ tay"></button></div>
+            <p id="roast-text"></p>
+            <div class="roast-actions"><button id="btn-reroll" class="link-btn" type="button">🎲 Đổi câu cà khịa khác</button><button id="btn-fav" class="fav-btn" type="button" aria-pressed="false" aria-label="Lưu câu này vào mục yêu thích">♡</button></div>
+          </div>
+          <button id="btn-retry" class="primary-btn" type="button">↻ CHƠI LẠI<small><span class="kb-only">Space · Enter · </span><span class="kb-only">tap ra ngoài</span><span class="touch-only">Chạm ra ngoài cũng được</span></small></button>
+          <div class="share-row three">
+            <button id="btn-replay" class="secondary-btn" type="button" aria-label="Xem lại pha thua (phím R)">📼<span>Xem lại</span></button>
+            <button id="btn-share" class="secondary-btn" type="button">⚔️<span>Thách bạn</span></button>
+            <button id="btn-card" class="secondary-btn" type="button">🖼️<span>Thẻ ảnh</span></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Phase 12: điều khiển khi xem lại -->
+      <div id="replay-bar" class="replay-bar" hidden>
+        <button id="btn-clip" class="secondary-btn" type="button">🎬 Lưu clip</button>
+        <button id="btn-replay-close" class="secondary-btn" type="button">✕ Đóng</button>
+      </div>
+
+      <!-- Danh hiệu & thống kê -->
+      <section id="sheet-badges" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="badges-title">
+        <div class="sheet-card">
+          <header><h3 id="badges-title">🎖️ Bộ sưu tập</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <div id="stats-grid" class="stats-grid"></div>
+          <button id="btn-analysis" class="secondary-btn analysis-btn" type="button">📊 Phân tích lối chơi</button>
+          <button id="btn-album" class="secondary-btn analysis-btn" type="button">📖 Sổ tay cà khịa</button>
+          <button id="btn-weekly" class="secondary-btn analysis-btn" type="button">📰 Bản tin tuần</button>
+          <button id="btn-rivals" class="secondary-btn analysis-btn" type="button">⚔️ Sổ đối thủ</button>
+          <h4>🎨 Skin chim <small id="skin-count"></small></h4>
+          <div id="skin-grid" class="skin-grid"></div>
+          <h4>📅 Thử thách ngày</h4>
+          <div id="daily-grid" class="stats-grid"></div>
+          <h4>Danh hiệu theo điểm</h4>
+          <ul id="rank-list" class="badge-list"></ul>
+          <h4>Huy hiệu thành tích</h4>
+          <ul id="ach-list" class="badge-list"></ul>
+          <h4>Kiểu thua</h4>
+          <div id="death-grid" class="death-grid"></div>
+          <div id="install-row" class="install-row">
+            <p id="install-row-text"></p>
+            <button id="btn-install-2" class="secondary-btn" type="button">📲 Cài vào màn hình chính</button>
+          </div>
+          <button id="btn-reset-stats" class="link-btn danger" type="button" hidden>🗑 Xoá toàn bộ dữ liệu (debug)</button>
+        </div>
+      </section>
+
+      <!-- Nhiệm vụ & cấp độ (Phase 8) -->
+      <section id="sheet-missions" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="missions-title">
+        <div class="sheet-card missions">
+          <header><h3 id="missions-title">🎯 Nhiệm vụ hôm nay</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <div id="lv-card" class="lv-card"></div>
+          <ul id="mission-list" class="mission-list"></ul>
+          <p id="mission-foot" class="set-note center"></p>
+          <h4>🎁 Phần thưởng theo cấp</h4>
+          <div id="lv-rewards" class="lv-rewards"></div>
+          <h4>🎙️ Bộ câu thoại thưởng</h4>
+          <p id="voice-note" class="set-note"></p>
+          <div id="voice-packs" class="voice-packs"></div>
+          <p class="set-note">XP mỗi ván = 2 + số ống + số vật phẩm (+3 nếu là Thử thách ngày). Nhiệm vụ: Dễ +40 · Vừa +80 · Khó +150 · xong cả 3 +100.</p>
+        </div>
+      </section>
+
+      <!-- Luyện tập (Phase 11) -->
+      <section id="sheet-practice" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="practice-title">
+        <div class="sheet-card settings">
+          <header><h3 id="practice-title">🐢 Luyện tập</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Chơi chậm lại hoặc vào thẳng stage khó để tập. Ván luyện tập <b>không tính</b> kỷ lục, danh hiệu, XP, nhiệm vụ hay bảng xếp hạng.</p>
+          <div class="set-row">
+            <span>⏱ Tốc độ game</span>
+            <div class="seg" role="radiogroup" aria-label="Tốc độ luyện tập" id="practice-speed">
+              <button type="button" role="radio" data-v="0.6">60%</button>
+              <button type="button" role="radio" data-v="0.75">75%</button>
+              <button type="button" role="radio" data-v="0.9">90%</button>
+              <button type="button" role="radio" data-v="1">100%</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>🚩 Bắt đầu từ</span>
+            <div class="seg" role="radiogroup" aria-label="Stage bắt đầu" id="practice-stage"></div>
+            <small id="practice-stage-note" class="set-note"></small>
+          </div>
+          <button id="practice-go" class="primary-btn" type="button">🐢 Bật luyện tập</button>
+          <button id="practice-stop" class="secondary-btn wide" type="button">Tắt luyện tập — về chế độ thường</button>
+        </div>
+      </section>
+
+      <!-- Phase 16: Ải thử thách -->
+      <section id="sheet-quest" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="quest-title">
+        <div class="sheet-card settings">
+          <header><h3 id="quest-title">🗺️ Ải thử thách</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Mỗi ải có chuỗi ống <b>cố định</b> — chơi lại là thuộc đường. Vượt đủ số ống để lấy ⭐; có 1 sao là mở ải tiếp theo. Sao mới đạt được thưởng xu.</p>
+          <p id="quest-total" class="quest-total"></p>
+          <div id="quest-grid" class="quest-grid"></div>
+        </div>
+      </section>
+
+      <!-- v1.2: Góp ý — chỉ copy nội dung, không gửi đi đâu -->
+      <section id="sheet-feedback" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="fb-title">
+        <div class="sheet-card settings">
+          <header><h3 id="fb-title">💬 Góp ý cho game</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Viết vài chữ rồi bấm <b>Copy</b> — sau đó dán gửi cho người phát triển qua Zalo / Messenger. Game không tự gửi gì đi đâu.</p>
+          <div id="fb-kinds" class="fb-kinds" role="radiogroup" aria-label="Loại góp ý"></div>
+          <label class="fb-label" for="fb-text">Bạn muốn nói gì?</label>
+          <textarea id="fb-text" class="fb-text" rows="4" maxlength="500" placeholder="Vd: chạm nhiều lúc chim không vỗ · stage 3 khó quá · thêm skin mèo đi…"></textarea>
+          <p id="fb-count" class="set-note fb-count">0/500</p>
+          <label class="fb-check"><input id="fb-ctx" type="checkbox" checked /> Kèm thông tin máy &amp; số liệu chơi (không có tên / biệt danh)</label>
+          <details class="fb-preview"><summary>Xem trước nội dung sẽ copy</summary><pre id="fb-preview"></pre></details>
+          <button id="fb-copy" class="primary-btn fb-copy" type="button">📋 Copy góp ý</button>
+          <textarea id="fb-manual" class="fb-text" rows="6" readonly hidden aria-label="Nội dung góp ý — giữ để chọn và copy"></textarea>
+        </div>
+      </section>
+
+      <!-- Phase 20: Sổ đối thủ -->
+      <section id="sheet-rivals" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="rivals-title">
+        <div class="sheet-card settings">
+          <header><h3 id="rivals-title">⚔️ Sổ đối thủ</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Mọi thách đấu bạn bè gửi qua link đều được ghi lại ở đây. Bấm <b>Đấu</b> để chơi lại đúng chuỗi ống đó, tiến độ vẫn giữ.</p>
+          <p id="rivals-total" class="quest-total"></p>
+          <ul id="rivals-list" class="rivals-list"></ul>
+        </div>
+      </section>
+
+      <!-- Phase 19: Lời thách tự viết -->
+      <section id="sheet-taunt" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="taunt-title">
+        <div class="sheet-card settings">
+          <header><h3 id="taunt-title">✍️ Lời thách kèm link</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Câu này đi kèm mọi link <b>⚔️ Thách bạn</b> bạn gửi. Bạn bè sẽ thấy khi mở link và mỗi lần thua bạn (xen kẽ câu cà khịa có sẵn). Không chứa link.</p>
+          <label class="fb-label" for="taunt-text">Lời thách của bạn</label>
+          <input id="taunt-text" class="fb-text taunt-input" type="text" maxlength="80" enterkeyhint="done" placeholder="Vd: Qua được điểm này mình bao trà sữa 🧋" autocomplete="off" />
+          <p id="taunt-count" class="set-note fb-count">0/60</p>
+          <p class="fb-label">Hoặc chọn nhanh</p>
+          <div id="taunt-ideas" class="taunt-ideas"></div>
+          <div class="taunt-preview" aria-live="polite"><small>Bạn bè sẽ thấy</small><b id="taunt-preview"></b></div>
+          <p id="taunt-warn" class="taunt-warn" hidden>⚠️ Lời thách không được chứa link / tên miền — câu này sẽ không được gửi.</p>
+          <div class="wk-actions">
+            <button id="taunt-send" class="primary-btn" type="button">⚔️ Lưu &amp; gửi</button>
+            <button id="taunt-save" class="secondary-btn" type="button">💾 Lưu</button>
+          </div>
+          <button id="taunt-clear" class="link-btn taunt-clear" type="button">Gửi không kèm lời thách</button>
+        </div>
+      </section>
+
+      <!-- Phase 18: Bản tin tuần -->
+      <section id="sheet-weekly" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="wk-title">
+        <div class="sheet-card settings">
+          <header><h3 id="wk-title">📰 Bản tin tuần</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <div id="wk-tabs" class="seg wk-tabs" role="radiogroup" aria-label="Chọn tuần">
+            <button type="button" role="radio" data-wk="last" aria-checked="true">Tuần trước</button>
+            <button type="button" role="radio" data-wk="current" aria-checked="false">Tuần này</button>
+          </div>
+          <div id="wk-body" class="wk-body" aria-live="polite"></div>
+          <div id="wk-actions" class="wk-actions">
+            <button id="wk-card" class="primary-btn" type="button">🖼️ Thẻ ảnh để khoe</button>
+            <button id="wk-copy" class="secondary-btn" type="button">📋 Copy chữ</button>
+          </div>
+          <div id="wk-cardbox" class="wk-cardbox" hidden>
+            <img id="wk-img" alt="Thẻ bản tin tuần" />
+            <div class="wk-actions">
+              <button id="wk-share" class="primary-btn" type="button">📤 Gửi ảnh</button>
+              <button id="wk-dl" class="secondary-btn" type="button">⬇️ Tải PNG</button>
+            </div>
+          </div>
+          <textarea id="wk-manual" class="fb-text" rows="7" readonly hidden aria-label="Bản tin tuần — giữ để chọn và copy"></textarea>
+          <p class="set-note">Tính từ thứ Hai đến Chủ nhật, chỉ các ván được tính điểm (không tính luyện tập, ải). Sang tuần mới, lần mở game đầu tiên sẽ tự hiện bản tin tuần trước (một lần).</p>
+        </div>
+      </section>
+
+      <!-- Phase 17: Sổ tay cà khịa -->
+      <section id="sheet-album" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="album-title">
+        <div class="sheet-card settings">
+          <header><h3 id="album-title">📖 Sổ tay cà khịa</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Mỗi ván, câu <b>đầu tiên</b> bạn nhận sẽ vào sổ (đổi câu hay ván luyện tập không tính). Đủ một chương được xu. Câu ✨ hiếm thỉnh thoảng mới rơi ra.</p>
+          <p id="album-total" class="quest-total"></p>
+          <div id="album-list" class="album-list"></div>
+        </div>
+      </section>
+
+      <!-- Sao lưu (Phase 10) -->
+      <section id="sheet-backup" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="backup-title">
+        <div class="sheet-card backup">
+          <header><h3 id="backup-title">💾 Sao lưu dữ liệu</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Mọi tiến độ (kỷ lục, cấp, skin, huy hiệu, chuỗi ngày, tên trên bảng xếp hạng) chỉ lưu trong trình duyệt này. Giữ mã bên dưới để chuyển sang máy khác hoặc phòng khi trình duyệt tự xoá dữ liệu.</p>
+          <h4>📤 Mã sao lưu của bạn <small id="backup-info"></small></h4>
+          <textarea id="backup-code" class="code-box" readonly rows="3" aria-label="Mã sao lưu"></textarea>
+          <div class="set-actions">
+            <button id="backup-copy" class="secondary-btn" type="button">📋 Sao chép mã</button>
+            <button id="backup-file" class="secondary-btn" type="button">⬇️ Tải file</button>
+          </div>
+          <h4>📥 Khôi phục</h4>
+          <textarea id="restore-code" class="code-box" rows="3" placeholder="Dán mã FR1.… vào đây" aria-label="Dán mã sao lưu"></textarea>
+          <input id="restore-file" type="file" accept=".json,.txt,application/json,text/plain" hidden />
+          <p id="restore-preview" class="restore-preview" hidden></p>
+          <div class="set-actions">
+            <button id="restore-pick" class="secondary-btn" type="button">📂 Chọn file</button>
+            <button id="restore-go" class="secondary-btn danger" type="button">♻️ Khôi phục</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bảng xếp hạng -->
+      <section id="sheet-lb" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lb-title">
+        <div class="sheet-card lb">
+          <header><h3 id="lb-title">🏆 Bảng xếp hạng</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <div class="seg" role="tablist" id="lb-tabs">
+            <button type="button" role="tab" data-tab="daily">📅 Hôm nay</button>
+            <button type="button" role="tab" data-tab="all">🌐 Mọi lúc</button>
+            <button type="button" role="tab" data-tab="mine">👤 Của tôi</button>
+          </div>
+          <div id="lb-body" class="lb-body" aria-live="polite"></div>
+          <form id="lb-name-form" class="lb-name" autocomplete="off">
+            <label for="lb-name">Tên hiển thị</label>
+            <div>
+              <input id="lb-name" type="text" maxlength="16" enterkeyhint="done" spellcheck="false" />
+              <button class="secondary-btn" type="submit">Lưu</button>
+            </div>
+          </form>
+          <p id="lb-note" class="set-note center"></p>
+        </div>
+      </section>
+
+      <!-- Cài đặt -->
+      <section id="sheet-settings" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="sheet-card settings">
+          <header><h3 id="settings-title">⚙️ Cài đặt</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+
+          <div class="set-row">
+            <label for="set-volume">🔊 Âm lượng <b id="set-volume-val">80%</b></label>
+            <input id="set-volume" type="range" min="0" max="100" step="5" value="80" />
+          </div>
+
+          <div class="set-row">
+            <label for="set-music">🎵 Nhạc nền <b id="set-music-val">60%</b></label>
+            <input id="set-music" type="range" min="0" max="100" step="5" value="60" />
+          </div>
+
+          <div class="set-row inline">
+            <span>🔇 Tắt tiếng <small>(phím M)</small></span>
+            <button id="set-mute" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
+          </div>
+
+          <div class="set-row inline" id="set-haptics-row">
+            <span>📳 Rung khi va chạm / ăn đồ <small id="set-haptics-note"></small></span>
+            <button id="set-haptics" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+          </div>
+
+          <div class="set-row">
+            <span>🎞 Rung & chớp màn hình</span>
+            <div class="seg" role="radiogroup" aria-label="Mức chuyển động" id="set-motion">
+              <button type="button" role="radio" data-v="auto">Tự động</button>
+              <button type="button" role="radio" data-v="reduce">Giảm</button>
+              <button type="button" role="radio" data-v="full">Đầy đủ</button>
+            </div>
+            <small id="set-motion-note" class="set-note"></small>
+          </div>
+
+          <div class="set-row inline">
+            <span>👻 Bóng ma Thử thách ngày <small>(đua với ván tốt nhất hôm nay)</small></span>
+            <button id="set-ghost" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+          </div>
+
+          <div class="set-row inline">
+            <span>♿ Tương phản cao <small>(viền đậm, ống di động có mũi tên ⇕, bẫy có sọc, nền nhạt màu — dễ nhìn & hợp người mù màu)</small></span>
+            <button id="set-clear" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
+          </div>
+
+          <button id="set-taunt" class="secondary-btn wide" type="button">✍️ Lời thách kèm link</button>
+          <button id="set-feedback" class="secondary-btn wide" type="button">💬 Góp ý cho game</button>
+          <button id="set-backup" class="secondary-btn wide" type="button">💾 Sao lưu / khôi phục dữ liệu</button>
+          <div class="set-actions">
+            <button id="set-hints" class="secondary-btn" type="button">💡 Xem lại gợi ý</button>
+            <button id="set-wipe" class="secondary-btn danger" type="button">🗑 Xoá dữ liệu</button>
+          </div>
+          <p id="set-version" class="set-note center"></p>
+        </div>
+      </section>
+
+      <!-- Phase 15: phân tích lối chơi -->
+      <section id="sheet-analysis" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="analysis-title">
+        <div class="sheet-card analysis">
+          <header><h3 id="analysis-title">📊 Phân tích lối chơi</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <div id="an-body" class="an-body"></div>
+        </div>
+      </section>
+
+      <!-- Phase 13: cửa hàng -->
+      <section id="sheet-shop" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shop-title">
+        <div class="sheet-card shop">
+          <header><h3 id="shop-title">🛒 Cửa hàng</h3><span id="shop-coins" class="coin-bal" aria-live="polite">🪙 0</span><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <p class="set-note">Chỉ đồ trang trí, không đổi độ khó. Kiếm xu: mỗi ống +1, vật phẩm +2, nhiệm vụ +10/20/40, xong cả 3 +30, thắng thách đấu +20. Ván luyện tập không có xu.</p>
+          <div id="shop-tabs" class="seg shop-tabs" role="radiogroup" aria-label="Loại hàng">
+            <button type="button" role="radio" data-tab="trail" aria-checked="true">✨ Vệt bay</button>
+            <button type="button" role="radio" data-tab="skin" aria-checked="false">🐦 Skin</button>
+            <button type="button" role="radio" data-tab="event" aria-checked="false" id="shop-tab-event" hidden>🎁 Sự kiện</button>
+          </div>
+          <div id="shop-grid" class="shop-grid"></div>
+        </div>
+      </section>
+
+      <!-- Phase 12: clip replay -->
+      <section id="sheet-clip" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Clip xem lại">
+        <div class="sheet-card card-preview">
+          <header><h3>🎬 Clip pha thua</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <video id="clip-video" class="clip-video" playsinline muted loop autoplay></video>
+          <p id="clip-note" class="sheet-hint"></p>
+          <div class="share-row">
+            <button id="btn-clip-share" class="secondary-btn" type="button">📤 Gửi clip</button>
+            <button id="btn-clip-dl" class="secondary-btn" type="button">⬇️ Tải video</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Xem trước thẻ ảnh -->
+      <section id="sheet-card" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Thẻ kết quả">
+        <div class="sheet-card card-preview">
+          <header><h3>🖼️ Thẻ kết quả</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
+          <img id="card-img" alt="Thẻ kết quả" />
+          <p class="sheet-hint">Trong Zalo / Messenger: <b>nhấn giữ ảnh → Lưu</b> nếu nút tải không chạy.</p>
+          <div class="share-row">
+            <button id="btn-card-share" class="secondary-btn" type="button">📤 Gửi ảnh</button>
+            <button id="btn-card-dl" class="secondary-btn" type="button">⬇️ Tải PNG</button>
+          </div>
+          <details class="manual-copy" id="manual-copy" hidden>
+            <summary>Không copy được? Chọn & copy tay</summary>
+            <textarea id="manual-text" readonly rows="5"></textarea>
+          </details>
+        </div>
+      </section>
+
+      <div id="update-banner" class="pwa-banner top" hidden role="status">
+        <span class="pwa-icon">🔄</span>
+        <p>Đã có bản mới của game!</p>
+        <button id="btn-update" class="pwa-btn" type="button">Tải lại</button>
+        <button id="btn-update-close" class="pwa-close" type="button" aria-label="Để sau">✕</button>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    </main>
+  </body>
+</html>

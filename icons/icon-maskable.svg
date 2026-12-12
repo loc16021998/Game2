@@ -1,0 +1,22 @@
+<!-- Maskable: nền tràn viền, hình chính nằm trong vùng an toàn (vòng tròn bán kính 40% ở giữa) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fb6ff"/>
+      <stop offset="1" stop-color="#9fe3ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <rect x="0" y="420" width="512" height="92" fill="#e9c46a"/>
+  <rect x="0" y="420" width="512" height="12" fill="#5fbf6e"/>
+  <g transform="translate(256 262) scale(0.72) translate(-256 -262)">
+    <rect x="360" y="0" width="96" height="170" fill="#5ec639" stroke="#1f4d12" stroke-width="10"/>
+    <rect x="360" y="342" width="96" height="170" fill="#5ec639" stroke="#1f4d12" stroke-width="10"/>
+    <ellipse cx="230" cy="262" rx="130" ry="112" fill="#ffd23f" stroke="#2b1d0e" stroke-width="16"/>
+    <ellipse cx="210" cy="300" rx="80" ry="52" fill="#fff3c4"/>
+    <circle cx="276" cy="222" r="36" fill="#fff" stroke="#2b1d0e" stroke-width="10"/>
+    <circle cx="290" cy="222" r="15" fill="#2b1d0e"/>
+    <path d="M340 250 L420 276 L340 304 Z" fill="#ff8c42" stroke="#2b1d0e" stroke-width="12" stroke-linejoin="round"/>
+    <ellipse cx="170" cy="270" rx="56" ry="34" fill="#ffb703" stroke="#2b1d0e" stroke-width="12" transform="rotate(-20 170 270)"/>
+  </g>
+</svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <!-- Ảnh xem trước khi gửi link (Facebook / Zalo / Messenger). Sửa xong chạy `npm run icons` để xuất og-image.png -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fb6ff"/>
+      <stop offset="1" stop-color="#b8ecff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#sky)"/>
+  <ellipse cx="180" cy="120" rx="90" ry="38" fill="#fff" opacity="0.9"/>
+  <ellipse cx="1010" cy="90" rx="110" ry="40" fill="#fff" opacity="0.85"/>
+  <path d="M0 520 Q300 440 600 520 T1200 500 V630 H0 Z" fill="#7cd67a"/>
+  <rect y="560" width="1200" height="70" fill="#5ec639" stroke="#1f4d12" stroke-width="8"/>
+  <!-- ống -->
+  <g stroke="#1f4d12" stroke-width="10" fill="#5ec639">
+    <rect x="860" y="-10" width="120" height="200"/>
+    <rect x="845" y="170" width="150" height="40"/>
+    <rect x="860" y="400" width="120" height="170"/>
+    <rect x="845" y="390" width="150" height="40"/>
+  </g>
+  <!-- chim -->
+  <g transform="translate(735 300) scale(0.78)">
+    <ellipse cx="0" cy="0" rx="130" ry="112" fill="#ffd23f" stroke="#2b1d0e" stroke-width="16"/>
+    <ellipse cx="-20" cy="38" rx="80" ry="52" fill="#fff3c4"/>
+    <circle cx="46" cy="-40" r="36" fill="#fff" stroke="#2b1d0e" stroke-width="10"/>
+    <circle cx="60" cy="-40" r="15" fill="#2b1d0e"/>
+    <path d="M110 -12 L190 14 L110 42 Z" fill="#ff8c42" stroke="#2b1d0e" stroke-width="12" stroke-linejoin="round"/>
+    <ellipse cx="-60" cy="8" rx="56" ry="34" fill="#ffb703" stroke="#2b1d0e" stroke-width="12" transform="rotate(-20 -60 8)"/>
+  </g>
+  <!-- chữ -->
+  <g font-family="'Segoe UI', system-ui, Roboto, sans-serif" font-weight="900" stroke="#2b1d0e" stroke-linejoin="round" paint-order="stroke fill">
+    <text x="70" y="200" font-size="150" fill="#ffffff" stroke-width="22">FLAP</text>
+    <text x="70" y="345" font-size="150" fill="#ffd23f" stroke-width="22">ROAST</text>
+  </g>
+  <g font-family="'Segoe UI', system-ui, Roboto, sans-serif" font-weight="800">
+    <rect x="70" y="390" width="520" height="70" rx="35" fill="#2b1d0e" opacity="0.85"/>
+    <text x="330" y="437" font-size="34" fill="#ffffff" text-anchor="middle">Né ống · né bẫy · bị cà khịa</text>
+    <rect x="70" y="478" width="560" height="62" rx="31" fill="#5c3dd6" stroke="#2b1d0e" stroke-width="6"/>
+    <text x="350" y="520" font-size="30" fill="#ffe066" text-anchor="middle">Dám vượt điểm của mình không?</text>
+  </g>
+</svg>
