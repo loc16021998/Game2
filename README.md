@@ -166,6 +166,12 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Biểu cảm · vệt bay · cảnh báo bẫy (v1.6.5)
+- **Biểu cảm** (`Bird.ts`): `normal`, `flap` (co giãn + nheo mắt gắng sức), `falling` (rơi sâu: nhìn xuống + mồ hôi, thân vươn theo hướng lao), `panic` (sát mép / vừa thoát chết sát nút: mắt to, run nhẹ, mồ hôi văng), `happy`, `excited` (vật phẩm rủi ro / combo: mắt sao), `bonk` (va chạm: thân bẹp + mắt X → mắt xoáy). Ngưỡng ở `EXPRESSION` (`src/config/effects.ts`).
+- **Vệt bay**: bóng mờ sau mốc 10 điểm / lên stage và khi combo ≥ 3; tia sáng 4 cánh tại mép vừa lướt sát; vòng sóng + mảnh vỡ màu ống tại **đúng điểm va chạm** (`MOTION_FX`).
+- **Cảnh báo bẫy** (`TRAP_CUE`): nắp ống bẫy chưa lộ có ốc vít lỏng (gợi ý nhẹ); 0,3s cuối của pha cảnh báo 0,42s là **báo động** — đầu ống sắp dịch rung theo chiều sẽ dịch, viền nắp nhấp nháy nhanh dần, "!" đập mạnh hơn, mũi tên nhỏ chạy về mép đích. Thân ống không còn rung ngang. Thời gian bẫy / hitbox / vật lý không đổi.
+- Hiệu năng: render cảnh nặng nhất (bẫy báo động + bóng mờ) chênh ~0,1–0,2ms/khung ở CPU chậm 4×; bài dồn hiệu ứng CPU chậm 6×: 51,9 → 51,6 fps (trong mức nhiễu). Máy yếu / giảm chuyển động: 2 bóng mờ, bớt hạt va chạm.
+
 ## Màn mở đầu gọn & gợi ý chạm (v1.6.4)
 - Màn chờ là **sân khấu**: tên game 1 dòng + 🏆 best · danh hiệu nhỏ ở trên; phần giữa để trống cho chim nhấp nhô; chip chế độ + hàng nút tiện ích sát mặt đất. Bỏ 2 dòng chữ hướng dẫn.
 - **Gợi ý chạm vẽ trên canvas** (`src/game/TapCue.ts`): vòng sóng lan quanh chim + bàn tay găng trắng "gõ" theo nhịp + nhãn `TAP` (máy có chuột: `CLICK · SPACE`). Chạm lần đầu → ván chạy ngay ở pointerdown, gợi ý phóng nhẹ rồi tan trong 0,3s. Giảm chuyển động → gợi ý đứng yên.

@@ -3,6 +3,7 @@ import { FONT, GROUND_Y, WORLD } from '../config';
 import { fakeoutLeadTime, type Envelope } from '../safety';
 import { A11Y } from '../a11y';
 import { DECOR } from '../decor';
+import { TRAP_CUE } from '../../config/effects';
 
 type FakePhase = 'idle' | 'warning' | 'moving' | 'done';
 
@@ -132,7 +133,7 @@ export class Obstacle {
         break;
       case 'warning':
         this.fakeT += dt;
-        this.shakeX = Math.sin(this.fakeT * 80) * 2.5;
+        // (rung giờ chỉ ở ĐẦU ỐNG sắp dịch, trong pha báo động — xem render; thân ống đứng yên dễ đọc hơn)
         if (this.fakeT >= f.warnTime) {
           this.fake = 'moving';
           this.fakeT = 0;
@@ -177,10 +178,33 @@ export class Obstacle {
 
   // ───────────────────────── render ─────────────────────────
 
+  /** Màu mảnh vỡ khi chim đâm vào ống này (theo màu đang hiện). */
+  shardColors(): readonly string[] {
+    const p = this.kind === 'moving_vertical' ? TEAL : this.fake !== 'idle' ? RED : GREEN;
+    return [p.light, p.base, p.dark];
+  }
+
+  /** 0..1 trong pha báo động (cuối pha cảnh báo), −1 nếu chưa tới / không cảnh báo. */
+  private get alertK(): number {
+    if (this.fake !== 'warning') return -1;
+    const wt = OBSTACLE.fakeout.warnTime;
+    const A = Math.min(TRAP_CUE.ALERT, wt);
+    const t = this.fakeT - (wt - A);
+    return t < 0 ? -1 : Math.min(1, t / A);
+  }
+
   render(c: CanvasRenderingContext2D): void {
     const x = this.x + this.shakeX;
     const warn = this.isWarning;
-    const blink = warn && Math.floor(this.fakeT * 16) % 2 === 0;
+    const ak = this.alertK;
+    let blink = warn && Math.floor(this.fakeT * 16) % 2 === 0;
+    if (ak >= 0) {
+      // báo động: nhấp nháy nhanh dần BLINK_HZ_FROM → BLINK_HZ_TO (pha = ∫f dt)
+      const A = Math.min(TRAP_CUE.ALERT, OBSTACLE.fakeout.warnTime);
+      const tau = ak * A;
+      const ph = TRAP_CUE.BLINK_HZ_FROM * tau + ((TRAP_CUE.BLINK_HZ_TO - TRAP_CUE.BLINK_HZ_FROM) * tau * tau) / (2 * A);
+      blink = Math.floor(ph * 2) % 2 === 0;
+    }
     // fakeout & decoy trông y hệt ống thường cho tới lúc cảnh báo — đó là cú lừa (giữ nguyên luật chơi).
     // Từ lúc bẫy LỘ (cảnh báo) trở đi: phần ống dịch chuyển mang "nhận diện bẫy" nhất quán —
     // đỏ (cảnh báo: đỏ ↔ màu cũ nhấp nháy; đang dịch / đã dịch: đỏ cố định) + sọc chéo + ký hiệu ⚠ trên nắp.
@@ -190,8 +214,18 @@ export class Obstacle {
     const revealed = this.fake !== 'idle';
     const trapPal = (moves: boolean) => (!moves || !revealed ? pal : warn ? (blink ? RED : pal) : RED);
 
-    drawSegment(c, x, -4, this.topY, true, trapPal(topMoves));
-    drawSegment(c, x, this.botY, GROUND_Y + 2, false, trapPal(botMoves));
+    // báo động: đầu ống sắp dịch rung theo chiều sẽ dịch (chỉ hình — va chạm vẫn theo topY / botY thật)
+    const tr = ak >= 0 ? Math.sin(this.fakeT * Math.PI * 2 * TRAP_CUE.TREMBLE_HZ) * TRAP_CUE.TREMBLE_PX * (0.5 + 0.5 * ak) : 0;
+    const topY = this.topY + (topMoves ? tr : 0);
+    const botY = this.botY + (botMoves ? tr : 0);
+    drawSegment(c, x, -4, topY, true, trapPal(topMoves));
+    drawSegment(c, x, botY, GROUND_Y + 2, false, trapPal(botMoves));
+    if (this.fake === 'idle' && this.kind === 'fakeout_gap' && TRAP_CUE.TELL_ALPHA > 0) {
+      // dấu hiệu nhận biết nhẹ: nắp ống bẫy có ốc vít lỏng (1 con lệch) — để ý mới thấy, không lộ đích dịch
+      const a = A11Y.clear ? Math.min(1, TRAP_CUE.TELL_ALPHA * 1.8) : TRAP_CUE.TELL_ALPHA;
+      if (topMoves) drawLooseBolts(c, x, this.topY - OBSTACLE.CAP_H / 2, a);
+      if (botMoves) drawLooseBolts(c, x, this.botY + OBSTACLE.CAP_H / 2, a);
+    }
     if (DECOR.pipes) drawDecor(c, x, this.topY, this.botY, DECOR.pipes);
     if (this.kind === 'moving_vertical' && this.amp > 4) this.renderMotionCue(c, x);
     if (A11Y.clear && this.kind === 'moving_vertical') {
@@ -202,13 +236,24 @@ export class Obstacle {
     if (revealed) {
       // sọc chéo trên đoạn ống là bẫy: mờ khi chơi thường, đậm ở chế độ tương phản cao
       const a = A11Y.clear ? 0.55 : warn ? 0.3 : 0.2;
-      if (topMoves) drawHazard(c, x, -4, this.topY - OBSTACLE.CAP_H, a);
-      if (botMoves) drawHazard(c, x, this.botY + OBSTACLE.CAP_H, GROUND_Y + 2, a);
-      if (topMoves) drawTrapBadge(c, x + W / 2, this.topY - OBSTACLE.CAP_H / 2);
-      if (botMoves) drawTrapBadge(c, x + W / 2, this.botY + OBSTACLE.CAP_H / 2);
+      if (topMoves) drawHazard(c, x, -4, topY - OBSTACLE.CAP_H, a);
+      if (botMoves) drawHazard(c, x, botY + OBSTACLE.CAP_H, GROUND_Y + 2, a);
+      if (topMoves) drawTrapBadge(c, x + W / 2, topY - OBSTACLE.CAP_H / 2);
+      if (botMoves) drawTrapBadge(c, x + W / 2, botY + OBSTACLE.CAP_H / 2);
+    }
+    if (ak >= 0) {
+      // viền nắp ống sắp dịch nhấp nháy trắng / đỏ
+      c.save();
+      c.lineWidth = 3;
+      c.strokeStyle = blink ? '#ffffff' : '#ff4d6d';
+      c.globalAlpha = 0.95;
+      const CH = OBSTACLE.CAP_H;
+      if (topMoves) c.strokeRect(x - OH - 2.5, topY - CH - 2.5, W + OH * 2 + 5, CH + 5);
+      if (botMoves) c.strokeRect(x - OH - 2.5, botY - 2.5, W + OH * 2 + 5, CH + 5);
+      c.restore();
     }
 
-    if (warn) this.renderWarning(c, x, blink, topMoves, botMoves);
+    if (warn) this.renderWarning(c, x, blink, topMoves, botMoves, ak);
   }
 
 /**
@@ -267,7 +312,7 @@ export class Obstacle {
     c.restore();
   }
 
-  private renderWarning(c: CanvasRenderingContext2D, x: number, blink: boolean, topMoves: boolean, botMoves: boolean): void {
+  private renderWarning(c: CanvasRenderingContext2D, x: number, blink: boolean, topMoves: boolean, botMoves: boolean, ak: number): void {
     const k = this.fakeT / OBSTACLE.fakeout.warnTime;
 
     // tia sáng quét ngang qua thân ống
@@ -310,6 +355,20 @@ export class Obstacle {
       c.lineTo(ax, to - dir * 2);
       c.closePath();
       c.fill();
+      if (ak >= 0) {
+        // báo động: mũi tên nhỏ "chạy" từ mép hiện tại tới mép đích, lặp lại — hướng dịch đọc được trong nháy mắt
+        const m = (this.fakeT * 3.2) % 1;
+        const y = from + (to - from) * m;
+        c.globalAlpha = 1 - m * 0.6;
+        c.beginPath();
+        c.moveTo(ax - 5, y - dir * 5);
+        c.lineTo(ax, y);
+        c.lineTo(ax + 5, y - dir * 5);
+        c.lineWidth = 2.5;
+        c.stroke();
+        c.lineWidth = 3;
+        c.globalAlpha = 1;
+      }
       c.setLineDash([6, 5]);
     };
     if (topMoves) drawGhost(this.topY, this.toTop);
@@ -319,7 +378,7 @@ export class Obstacle {
     // icon "!" — kẹp trong màn hình khi ống mới lộ một phần
     const cx = Math.min(x + W / 2, WORLD.W - 22);
     const cy = (this.toTop + this.toBot) / 2;
-    const pulse = 1 + Math.sin(this.fakeT * 30) * 0.12;
+    const pulse = 1 + Math.sin(this.fakeT * 30) * (ak >= 0 ? 0.2 : 0.12);
     c.save();
     c.translate(cx, cy);
     c.scale(pulse, pulse);
@@ -361,6 +420,30 @@ function drawChevrons(c: CanvasRenderingContext2D, x: number, y1: number, y2: nu
     c.lineTo(cx - 9, y - 4);
     c.closePath();
     c.fill();
+    c.stroke();
+  }
+  c.restore();
+}
+
+/** Dấu hiệu bẫy chưa lộ: 2 ốc vít trên nắp, con bên phải lỏng (lệch + nghiêng rãnh). Chỉ là gợi ý nhẹ. */
+function drawLooseBolts(c: CanvasRenderingContext2D, x: number, cy: number, alpha: number): void {
+  c.save();
+  c.globalAlpha = alpha;
+  c.fillStyle = '#e8f5d0';
+  c.strokeStyle = '#1f4d12';
+  c.lineWidth = 1.2;
+  const pts: [number, number, number][] = [
+    [x - OH + 5, cy, 0.3],
+    [x + W + OH - 5, cy + 2, 1.2], // ốc lỏng: tụt xuống 2px, rãnh nghiêng
+  ];
+  for (const [bx, by, rot] of pts) {
+    c.beginPath();
+    c.arc(bx, by, 2.6, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(bx - Math.cos(rot) * 2, by - Math.sin(rot) * 2);
+    c.lineTo(bx + Math.cos(rot) * 2, by + Math.sin(rot) * 2);
     c.stroke();
   }
   c.restore();

@@ -1,10 +1,13 @@
 import { FONT } from './config';
 
-/** 0 = chấm tròn, 1 = lông vũ (ellipse xoay), 2 = tia (vuông xoay) */
-type Shape = 0 | 1 | 2;
+/** 0 = chấm tròn, 1 = lông vũ (ellipse xoay), 2 = tia (vuông xoay), 3 = mảnh vỡ (tam giác xoay), 4 = tia sáng 4 cánh, 5 = giọt mồ hôi */
+type Shape = 0 | 1 | 2 | 3 | 4 | 5;
 const DOT: Shape = 0;
 const FEATHER: Shape = 1;
 const SPARK: Shape = 2;
+const SHARD: Shape = 3;
+const GLINT: Shape = 4;
+const DROP: Shape = 5;
 
 interface Popup {
   x: number; y: number; text: string; color: string; size: number; life: number; max: number; font: string;
@@ -141,8 +144,8 @@ export class Particles {
     }
   }
 
-  hit(x: number, y: number): void {
-    for (let i = 0; i < 22; i++) {
+  hit(x: number, y: number, n = 22): void {
+    for (let i = 0; i < n; i++) {
       const a = rand(0, TAU);
       const s = rand(120, 340);
       this.add(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.4, 0.8), rand(2, 4.5), pick(HIT_COLORS), 600, rand(0, 6), rand(-12, 12), i % 3 === 0 ? FEATHER : SPARK);
@@ -157,6 +160,25 @@ export class Particles {
     for (let i = 0; i < 6; i++) {
       this.add(x + rand(-4, 4), y, rand(-260, -120), dir * rand(20, 90), rand(0.18, 0.32), rand(1.6, 2.6), i % 2 ? color : '#ffffff', 0, rand(0, 6), rand(-20, 20), SPARK);
     }
+    // tia sáng 4 cánh ngay tại mép vừa lướt qua — trôi theo ống, xoay nhẹ, tắt nhanh
+    this.add(x + 4, y, -150, 0, 0.3, 7, '#ffffff', 0, 0, 3, GLINT);
+  }
+
+  /**
+   * Mảnh vỡ tại điểm va chạm: bắn theo hình nón quanh pháp tuyến `angle` (hướng từ điểm chạm về phía chim),
+   * rơi nhanh theo trọng lực, xoay — màu theo ống bị đâm.
+   */
+  shards(x: number, y: number, angle: number, colors: readonly string[], n = 10): void {
+    for (let i = 0; i < n; i++) {
+      const a = angle + (i / Math.max(1, n - 1) - 0.5) * 2.2 + rand(-0.15, 0.15);
+      const sp = rand(110, 280);
+      this.add(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 60, rand(0.4, 0.7), rand(2.6, 4.6), pick(colors), 900, rand(0, 6), rand(-18, 18), SHARD);
+    }
+  }
+
+  /** Giọt mồ hôi văng ra sau đầu (thoát chết sát nút). */
+  sweat(x: number, y: number): void {
+    for (let i = 0; i < 2; i++) this.add(x - i * 4, y + i * 3, rand(-120, -70), rand(-110, -60), rand(0.35, 0.5), rand(2.6, 3.4), '#8fd8ff', 520, 0, 0, DROP);
   }
 
   score(x: number, y: number, color: string): void {
@@ -228,8 +250,32 @@ export class Particles {
           const cos = Math.cos(p.rot);
           const sin = Math.sin(p.rot);
           c.setTransform(a * cos + mc * sin, b * cos + d * sin, mc * cos - a * sin, d * cos - b * sin, a * p.x + mc * p.y + e, b * p.x + d * p.y + f);
-          if (p.shape === FEATHER) c.ellipse(0, 0, p.size * 1.7, p.size * 0.65, 0, 0, TAU);
-          else c.rect(-p.size / 2, -p.size / 2, p.size, p.size);
+          const z = p.size;
+          if (p.shape === FEATHER) c.ellipse(0, 0, z * 1.7, z * 0.65, 0, 0, TAU);
+          else if (p.shape === SHARD) {
+            c.moveTo(-z, -z * 0.6);
+            c.lineTo(z, -z * 0.2);
+            c.lineTo(-z * 0.2, z * 0.8);
+            c.closePath();
+          } else if (p.shape === GLINT) {
+            // ngôi sao 4 cánh mảnh; phóng to rồi thu lại theo tuổi hạt
+            const k = p.life / p.max;
+            const r = z * Math.sin(k * Math.PI);
+            const w = r * 0.22;
+            c.moveTo(0, -r);
+            c.lineTo(w, -w);
+            c.lineTo(r, 0);
+            c.lineTo(w, w);
+            c.lineTo(0, r);
+            c.lineTo(-w, w);
+            c.lineTo(-r, 0);
+            c.lineTo(-w, -w);
+            c.closePath();
+          } else if (p.shape === DROP) {
+            c.moveTo(0, -z * 1.6);
+            c.quadraticCurveTo(z * 1.2, 0, 0, z);
+            c.quadraticCurveTo(-z * 1.2, 0, 0, -z * 1.6);
+          } else c.rect(-z / 2, -z / 2, z, z);
           c.setTransform(a, b, mc, d, e, f);
         }
         c.fill();

@@ -54,6 +54,19 @@ Mỗi bước: `rot += (đích − rot) · (1 − e^(−rate·dt))`. Đây là l
 | `RULES.introPipes` | `src/config/balance.ts` | số ống đầu ván dùng nhịp làm quen (3) |
 | `RULES.introMaxStep` | `src/config/balance.ts` | độ lệch tâm khe tối đa giữa 2 ống liền nhau trong nhịp làm quen (55px) |
 
+## 3c. Biểu cảm, vệt bay, cảnh báo bẫy (`src/config/effects.ts`, chỉ hình ảnh)
+| Thông số | Mặc định | Tăng lên thì |
+|---|---|---|
+| `TRAP_CUE.ALERT` | 0,3 s | pha báo động dài hơn (tối đa = `OBSTACLE.fakeout.warnTime` 0,42 s). Không đổi thời gian phản ứng — muốn người chơi có thêm thời gian thật thì tăng `warnTime` (bẫy dễ hơn) |
+| `TRAP_CUE.TREMBLE_PX` / `TREMBLE_HZ` | 2 px / 38 Hz | đầu ống rung mạnh / gắt hơn (giữ ≤ 3 px để không nhầm với khe đang dịch thật) |
+| `TRAP_CUE.BLINK_HZ_FROM` → `BLINK_HZ_TO` | 6 → 14 Hz | viền nhấp nháy nhanh hơn. Người nhạy cảm ánh sáng: hạ `BLINK_HZ_TO` (~8) |
+| `TRAP_CUE.TELL_ALPHA` | 0,5 | ốc vít lỏng trên ống bẫy chưa lộ rõ hơn; 0 = tắt hẳn (bẫy lừa "khó đoán" như trước) |
+| `EXPRESSION.FALL_VY` / `FALL_HOLD` | 380 px/s / 0,16 s | mặt "rơi sâu" xuất hiện muộn hơn |
+| `EXPRESSION.PANIC_MARGIN` | 10 px | mặt hoảng xuất hiện sớm hơn khi tới gần ống |
+| `EXPRESSION.BONK_TIME` | 0,45 s | mắt X giữ lâu hơn trước khi đổi sang mắt xoáy |
+| `MOTION_FX.AFTERIMAGES` / `AFTERIMAGE_ALPHA` | 3 / 0,4 | nhiều / đậm bóng mờ hơn (máy yếu luôn dùng 2) |
+| `MOTION_FX.IMPACT_SHARDS` | 10 | nhiều mảnh vỡ hơn (máy yếu: 6) |
+
 ## 4. Chạy thử trên điện thoại (bản dev, chỉnh số rồi thấy ngay)
 
 1. Máy tính và điện thoại dùng chung Wi-Fi. Chạy `npm run dev` (đã có `--host`) và xem dòng `Network: http://192.168.x.x:5173/`.

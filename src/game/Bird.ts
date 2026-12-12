@@ -3,15 +3,19 @@ import { WORLD } from './config';
 import { DEFAULT_SKIN, type Accessory, type Skin } from '../data/skins';
 import type { TrailStyle } from '../data/shop';
 import { drawTrail } from './trails';
+import { EXPRESSION, MOTION_FX } from '../config/effects';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /**
- * Biểu cảm theo ngữ cảnh (chỉ hình vẽ):
- *  normal — bay thường · focus — tập trung (sắp vào khe / bẫy đang báo) · scared — sát mép / lao xuống đất
- *  happy — vừa ăn vật phẩm · (chết: mắt xoáy + sao quay quanh đầu, vẽ theo cờ dead)
+ * Mood do Game đặt mỗi bước theo tình huống (chỉ hình vẽ, hitbox / vật lý không đổi):
+ *  normal — bay thường · focus — sắp vào khe / bẫy đang báo
+ *  falling — rơi sâu: mắt nhìn xuống + giọt mồ hôi · panic — sát mép / vừa thoát chết sát nút / lao xuống đất
+ *  happy — vừa ăn vật phẩm thường · excited — vật phẩm rủi ro / combo: mắt sao
  */
-export type BirdMood = 'normal' | 'focus' | 'scared' | 'happy';
+export type BirdMood = 'normal' | 'focus' | 'falling' | 'panic' | 'happy' | 'excited';
+/** Biểu cảm đang HIỆN: mood + 2 trạng thái tức thời — flap (vừa vỗ: co giãn + nheo mắt gắng sức), bonk (va chạm: mắt X → xoáy). */
+export type BirdExpression = BirdMood | 'flap' | 'bonk';
 
 export class Bird {
   x: number = BIRD.X;
@@ -32,6 +36,10 @@ export class Bird {
   /** mood vẽ ra thay đổi chậm hơn mood logic một chút → không nháy mặt liên tục */
   private shownMood: BirdMood = 'normal';
   private moodHold = 0;
+  /** > 0: vừa va chạm — mắt X (sau đó mắt xoáy). Đếm lùi theo updateVisuals. */
+  private bonkT = 0;
+  /** 1 → 0: thân bẹp lúc va chạm */
+  private impact = 0;
   /** viền sáng quanh thân (tách chim khỏi nền); tắt ở chế độ máy yếu */
   rim = true;
   private trailTimer = 0;
@@ -58,7 +66,21 @@ export class Bird {
     this.squash = 0;
     this.mood = this.shownMood = 'normal';
     this.moodHold = 0;
+    this.bonkT = this.impact = 0;
     this.trail.length = 0;
+  }
+
+  /** Va chạm: mắt X + thân bẹp (chỉ hình). */
+  bonk(): void {
+    this.bonkT = EXPRESSION.BONK_TIME;
+    this.impact = 1;
+  }
+
+  /** Biểu cảm đang hiện trên mặt (debug / test). */
+  expression(dead: boolean): BirdExpression {
+    if (dead) return 'bonk';
+    if (this.squash > 0.35 && (this.shownMood === 'normal' || this.shownMood === 'focus')) return 'flap';
+    return this.shownMood;
   }
 
   flap(): void {
@@ -122,6 +144,8 @@ export class Bird {
     // lerp theo deltaTime dạng mũ: cùng một cảm giác dù bước thời gian dài / ngắn
     this.rot += (target - this.rot) * (1 - Math.exp(-dt * rate));
     this.squash = Math.max(0, this.squash - dt / FEEL.SQUASH_TIME);
+    this.bonkT = Math.max(0, this.bonkT - dt);
+    this.impact = Math.max(0, this.impact - dt / 0.18);
     // đổi mặt ngay khi mood "mạnh" hơn (sợ / vui), còn về mặt thường thì giữ thêm 0,25s
     this.moodHold -= dt;
     if (this.mood !== this.shownMood && (this.mood !== 'normal' || this.moodHold <= 0)) {
@@ -146,15 +170,49 @@ export class Bird {
     drawTrail(c, this.trailStyle, this.trail, this.skin.palette.trail, this.flapGlow, speed, BIRD.RADIUS, this.t);
   }
 
+  /**
+   * Bóng mờ (afterimage) phía sau chim khi vào mốc tăng tốc / combo: vài hình elip màu thân,
+   * lấy vị trí từ vệt bay sẵn có (không cấp phát gì thêm). strength 0..1; count 2–3.
+   */
+  renderAfterimages(c: CanvasRenderingContext2D, speed: number, strength: number, count: number): void {
+    if (strength <= 0.02) return;
+    const R = BIRD.RADIUS;
+    const gap = MOTION_FX.AFTERIMAGE_GAP;
+    c.save();
+    c.fillStyle = this.skin.palette.body;
+    for (let i = 1; i <= count; i++) {
+      const p = this.trail[i * gap];
+      if (!p) break;
+      const x = p.x - i * gap * speed * (1 / 60);
+      c.globalAlpha = MOTION_FX.AFTERIMAGE_ALPHA * strength * (1 - (i - 1) / count);
+      c.beginPath();
+      c.ellipse(x, p.y, R * 1.12 * (1 - i * 0.06), R * 0.95 * (1 - i * 0.06), this.rot, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+
   render(c: CanvasRenderingContext2D, dead: boolean): void {
     const R = BIRD.RADIUS;
+    const mood0 = dead ? 'normal' : this.shownMood;
     c.save();
+    // panic: run nhẹ cả thân (±0,7px, chỉ hình)
+    if (mood0 === 'panic') c.translate(Math.sin(this.t * 70) * 0.7, 0);
     c.translate(this.x, this.y);
     c.rotate(this.rot);
     if (this.squash > 0 && !dead) {
       // vỗ cánh: thân vươn dài + thon lại một chút, hồi về trong ~0,14s (hitbox không đổi)
       const s = FEEL.SQUASH * this.squash * this.squash;
       c.scale(1 - s * 0.5, 1 + s);
+    } else if (!dead && this.vy > FEEL.TILT_HOLD_VY) {
+      // lao xuống nhanh: thân vươn theo hướng lao (trục mỏ) — "stretch" đối ứng với "squash" lúc vỗ
+      const k = clamp((this.vy - FEEL.TILT_HOLD_VY) / (PHYSICS.MAX_FALL - FEEL.TILT_HOLD_VY), 0, 1);
+      c.scale(1 + EXPRESSION.FALL_STRETCH * k, 1 - EXPRESSION.FALL_STRETCH * 0.6 * k);
+    }
+    if (this.impact > 0) {
+      // va chạm: bẹp ngang rồi bật lại
+      const s = EXPRESSION.BONK_SQUASH * this.impact * this.impact;
+      c.scale(1 + s, 1 - s);
     }
     const P = this.skin.palette;
     if (this.skin.alpha !== undefined) c.globalAlpha *= this.skin.alpha;
@@ -181,16 +239,17 @@ export class Bird {
     c.ellipse(-2, 5, R * 0.7, R * 0.45, 0, 0, Math.PI * 2);
     c.fill();
 
-    const mood = dead ? 'normal' : this.shownMood;
+    const mood = mood0;
+    const joy = mood === 'happy' || mood === 'excited';
     // má hồng (vui: to + đậm hơn)
     c.fillStyle = P.cheek;
     c.beginPath();
-    if (mood === 'happy') c.ellipse(5, 4, 4.8, 3, 0, 0, Math.PI * 2);
+    if (joy) c.ellipse(5, 4, 4.8, 3, 0, 0, Math.PI * 2);
     else c.ellipse(5, 4, 3.5, 2.2, 0, 0, Math.PI * 2);
     c.fill();
 
     // mỏ — há ra khi vừa vỗ cánh / đang sợ / choáng
-    const open = dead ? 3 : mood === 'scared' ? 3.5 : this.squash > 0.35 ? 3 * this.squash : 0;
+    const open = dead ? (this.bonkT > 0 ? 4 : 3) : mood === 'panic' ? 3.5 : mood === 'excited' ? 3 : mood === 'falling' ? 1.6 : this.squash > 0.35 ? 3 * this.squash : 0;
     c.fillStyle = P.beak;
     if (open > 0.4) {
       c.beginPath();
@@ -218,63 +277,23 @@ export class Bird {
     }
 
     // mắt
-    if (dead) {
-      // choáng: mắt xoáy ốc
-      c.fillStyle = '#fff';
+    drawEye(c, dead ? (this.bonkT > 0 ? 'x' : 'spiral') : eyeKind(mood, this.squash), P.eye, P.body, this.t);
+    if (!dead && (mood === 'panic' || mood === 'falling')) {
+      // giọt mồ hôi sau đầu (rơi: lắc lư nhẹ; hoảng: to hơn)
+      const big = mood === 'panic';
+      const wob = Math.sin(this.t * 9) * 1.2;
+      c.save();
+      c.translate(-6 + wob, big ? -8.5 : -10);
+      if (!big) c.scale(0.8, 0.8);
+      c.fillStyle = '#8fd8ff';
+      c.lineWidth = 1.4;
       c.beginPath();
-      c.arc(7.5, -6, 6, 0, Math.PI * 2);
+      c.moveTo(0, -8.5);
+      c.quadraticCurveTo(4.5, -1, 0, 0);
+      c.quadraticCurveTo(-4.5, -1, 0, -8.5);
       c.fill();
-      c.lineWidth = 2;
       c.stroke();
-      c.lineWidth = 1.6;
-      c.beginPath();
-      for (let i = 0; i <= 22; i++) {
-        const a = i * 0.55 + this.t * 6;
-        const rr = 0.4 + i * 0.2;
-        c.lineTo(7.5 + Math.cos(a) * rr, -6 + Math.sin(a) * rr);
-      }
-      c.stroke();
-    } else if (mood === 'happy') {
-      // mắt cười ^
-      c.lineWidth = 2.6;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(3.5, -4.5);
-      c.quadraticCurveTo(7.5, -12, 11.5, -4.5);
-      c.stroke();
-      c.lineCap = 'butt';
-    } else {
-      const big = mood === 'scared';
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(7.5, -6, big ? 7 : 6, 0, Math.PI * 2);
-      c.fill();
-      c.lineWidth = 2;
-      c.stroke();
-      c.fillStyle = P.eye;
-      c.beginPath();
-      // tập trung: con ngươi nhìn thẳng về trước; sợ: con ngươi co nhỏ
-      if (big) c.arc(9, -6.5, 1.8, 0, Math.PI * 2);
-      else c.arc(mood === 'focus' ? 10.5 : 9.5, -6, mood === 'focus' ? 2.5 : 2.8, 0, Math.PI * 2);
-      c.fill();
-      if (mood === 'focus') {
-        // lông mày chau xuống phía mỏ = quyết tâm
-        c.lineWidth = 2.4;
-        c.beginPath();
-        c.moveTo(2.5, -14);
-        c.lineTo(13, -10.5);
-        c.stroke();
-      } else if (big) {
-        // giọt mồ hôi sau đầu
-        c.fillStyle = '#8fd8ff';
-        c.lineWidth = 1.4;
-        c.beginPath();
-        c.moveTo(-6, -17);
-        c.quadraticCurveTo(-1.5, -9.5, -6, -8.5);
-        c.quadraticCurveTo(-10.5, -9.5, -6, -17);
-        c.fill();
-        c.stroke();
-      }
+      c.restore();
     }
 
     // cánh
@@ -318,6 +337,143 @@ export class Bird {
       c.stroke();
     }
     c.restore();
+  }
+}
+
+type EyeKind = 'normal' | 'focus' | 'flap' | 'falling' | 'panic' | 'happy' | 'excited' | 'x' | 'spiral';
+
+function eyeKind(mood: BirdMood, squash: number): EyeKind {
+  if (squash > 0.35 && (mood === 'normal' || mood === 'focus')) return 'flap';
+  return mood;
+}
+
+const EX = 7.5; // tâm mắt (hệ toạ độ chim, đã xoay theo thân)
+const EY = -6;
+
+/** Mắt theo biểu cảm. Dùng strokeStyle hiện tại (viền skin). */
+function drawEye(c: CanvasRenderingContext2D, k: EyeKind, pupil: string, body: string, t: number): void {
+  const TAU = Math.PI * 2;
+  const white = (r: number) => {
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.arc(EX, EY, r, 0, TAU);
+    c.fill();
+    c.lineWidth = 2;
+    c.stroke();
+  };
+  const dot = (x: number, y: number, r: number) => {
+    c.fillStyle = pupil;
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fill();
+  };
+  const brow = (x1: number, y1: number, x2: number, y2: number) => {
+    c.lineWidth = 2.4;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(x1, y1);
+    c.lineTo(x2, y2);
+    c.stroke();
+    c.lineCap = 'butt';
+  };
+  switch (k) {
+    case 'happy':
+      // mắt cười ^
+      c.lineWidth = 2.6;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(3.5, -4.5);
+      c.quadraticCurveTo(7.5, -12, 11.5, -4.5);
+      c.stroke();
+      c.lineCap = 'butt';
+      return;
+    case 'excited': {
+      // mắt sao vàng + tia lấp lánh nhỏ cạnh đầu
+      white(6.5);
+      c.fillStyle = '#ffd23f';
+      c.lineWidth = 1.3;
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU - Math.PI / 2;
+        const r = i % 2 === 0 ? 5.2 : 2.3;
+        c.lineTo(EX + 0.6 + Math.cos(a) * r, EY + Math.sin(a) * r);
+      }
+      c.closePath();
+      c.fill();
+      c.stroke();
+      const g = 2.5 + Math.sin(t * 14) * 1.2;
+      c.fillStyle = '#ffffff';
+      c.beginPath();
+      c.moveTo(16, -16 - g);
+      c.lineTo(16.9, -16);
+      c.lineTo(16, -16 + g);
+      c.lineTo(15.1, -16);
+      c.closePath();
+      c.moveTo(16 - g, -16);
+      c.lineTo(16, -16.9);
+      c.lineTo(16 + g, -16);
+      c.lineTo(16, -15.1);
+      c.closePath();
+      c.fill();
+      return;
+    }
+    case 'x':
+      // va chạm: mắt X
+      c.lineWidth = 2.8;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(EX - 4.2, EY - 4.2);
+      c.lineTo(EX + 4.2, EY + 4.2);
+      c.moveTo(EX + 4.2, EY - 4.2);
+      c.lineTo(EX - 4.2, EY + 4.2);
+      c.stroke();
+      c.lineCap = 'butt';
+      return;
+    case 'spiral': {
+      // choáng: mắt xoáy ốc
+      white(6);
+      c.lineWidth = 1.6;
+      c.beginPath();
+      for (let i = 0; i <= 22; i++) {
+        const a = i * 0.55 + t * 6;
+        const rr = 0.4 + i * 0.2;
+        c.lineTo(EX + Math.cos(a) * rr, EY + Math.sin(a) * rr);
+      }
+      c.stroke();
+      return;
+    }
+    case 'panic':
+      // hoảng: mắt to, con ngươi co nhỏ, lông mày nhướng cao
+      white(7);
+      dot(9, -6.5, 1.8);
+      brow(3, -16.5, 12, -17.5);
+      return;
+    case 'falling':
+      // rơi sâu: nhìn xuống phía trước, lông mày lo lắng
+      white(6);
+      dot(9.6, -3.4, 2.6);
+      brow(3, -13, 12, -15);
+      return;
+    case 'flap':
+      // gắng sức khi vỗ: mi trên sụp xuống nửa mắt
+      white(6);
+      dot(9.5, -5, 2.8);
+      c.fillStyle = body;
+      c.beginPath();
+      c.arc(EX, EY, 6, Math.PI * 1.05, Math.PI * 1.95);
+      c.closePath();
+      c.fill();
+      c.lineWidth = 2;
+      c.stroke();
+      return;
+    case 'focus':
+      white(6);
+      dot(10.5, -6, 2.5);
+      brow(2.5, -14, 13, -10.5); // chau xuống phía mỏ = quyết tâm
+      return;
+    default:
+      white(6);
+      dot(9.5, -6, 2.8);
   }
 }
 

@@ -16,7 +16,7 @@ import { HINTS, type HintId } from '../data/hints';
 import type { Skin } from '../data/skins';
 import type { HapticKind } from '../config/effects';
 import { GHOST_SKIN } from '../data/skins';
-import { SCREEN_FX } from '../config/effects';
+import { EXPRESSION, MOTION_FX, SCREEN_FX } from '../config/effects';
 import { A11Y } from './a11y';
 import { QUALITY } from './quality';
 import type { TrailStyle } from '../data/shop';
@@ -122,6 +122,8 @@ const WIND_MAX = 10;
 const HIT_STOP = FEEL.HIT_STOP;
 const COIN_FX =['#ffd23f', '#fff3c4', '#ffb703', '#ffffff'] as const;
 const STAR_FX = ['#ff6ad5', '#7af0ff', '#ffffff'] as const;
+/** mảnh vỡ khi đâm đất / trần */
+const IMPACT_GROUND = ['#ded895', '#c9a96b', '#ffffff'] as const;
 /** màu nhãn combo x2 → x5+: nóng dần */
 const COMBO_COLORS = ['#ffffff', '#ffe37a', '#ffb347', '#ff7a59'] as const;
 /** Tâm khe THẬT của ống (ống đổi khe → khe đích) — dùng cho đường bay an toàn khi xét "tham". */
@@ -204,6 +206,14 @@ export class Game implements DebugControls {
   private lastNearT = -99;
   /** còn bao lâu giữ mặt vui sau khi ăn vật phẩm */
   private happyT = 0;
+  /** mắt sao sau vật phẩm rủi ro / combo */
+  private excitedT = 0;
+  /** mặt hoảng còn lại sau pha thoát chết sát nút */
+  private panicT = 0;
+  /** thời gian đang rơi nhanh liên tục (cho mặt "falling") */
+  private fallT = 0;
+  /** 1 → 0: bóng mờ sau mốc 10 điểm / lên stage */
+  private boostT = 0;
   /** Vệt gió ngang (pool cố định): thưa → dày theo tốc độ game; dồn dập 1 đợt khi lên stage. */
   private readonly wind = Array.from({ length: WIND_MAX }, () => ({ x: 0, y: 0, len: 0, v: 0, a: 0, live: false }));
   private windAcc = 0;
@@ -283,6 +293,7 @@ export class Game implements DebugControls {
     this.resumeT = 0;
     this.resumeFlap = false;
     this.nearMisses = this.nearStreak = this.nearFx = this.happyT = 0;
+    this.excitedT = this.panicT = this.fallT = this.boostT = 0;
     this.stageGlow = this.milestoneT = this.hitStop = this.windAcc = 0;
     for (const w of this.wind) w.live = false;
     this.lastNearT = -99;
@@ -565,6 +576,7 @@ export class Game implements DebugControls {
     this.nearFx = Math.max(0, this.nearFx - dt * 3.2);
     this.stageGlow = Math.max(0, this.stageGlow - dt * 1.4);
     this.milestoneT = Math.max(0, this.milestoneT - dt * 1.6);
+    this.boostT = Math.max(0, this.boostT - dt / MOTION_FX.BOOST_TIME);
     this.updateWind(dt);
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.toast && (this.toast.t += dt) > 2.2) this.toast = null;
@@ -745,9 +757,17 @@ export class Game implements DebugControls {
    *  scared — đang trong / sắp vào ống mà sát mép (< 10px hở), hoặc lao nhanh sát đất
    *  focus  — ống kế tiếp đã gần (≤ 70px) hoặc có bẫy đang báo động
    */
+  /**
+   * Chọn biểu cảm theo ưu tiên: panic > excited > happy > falling > focus > normal.
+   * (flap / bonk là trạng thái tức thời do Bird tự vẽ: vừa vỗ cánh / vừa va chạm)
+   */
   private updateMood(dt: number): void {
     const b = this.bird;
+    const E = EXPRESSION;
     this.happyT = Math.max(0, this.happyT - dt);
+    this.excitedT = Math.max(0, this.excitedT - dt);
+    this.panicT = Math.max(0, this.panicT - dt);
+    this.fallT = b.vy > E.FALL_VY ? this.fallT + dt : 0;
     let mood: BirdMood = 'normal';
     let trapAlert = false;
     for (const o of this.obstacles) {
@@ -756,12 +776,17 @@ export class Game implements DebugControls {
       const ahead = o.x - (b.x + b.hitR);
       if (ahead > 70) continue;
       const margin = Math.min(b.y - o.topY, o.botY - b.y) - b.hitR;
-      if (margin < 10) mood = 'scared';
+      if (margin < E.PANIC_MARGIN) mood = 'panic';
       else if (mood === 'normal') mood = 'focus';
     }
-    if (b.vy > 420 && b.y > GROUND_Y - 90) mood = 'scared';
     if (mood === 'normal' && trapAlert) mood = 'focus';
-    if (this.happyT > 0 && mood !== 'scared') mood = 'happy';
+    if (b.vy > 420 && b.y > GROUND_Y - 90) mood = 'panic';
+    if (this.panicT > 0) mood = 'panic';
+    if (mood !== 'panic') {
+      if (this.excitedT > 0) mood = 'excited';
+      else if (this.happyT > 0) mood = 'happy';
+      else if (this.fallT >= E.FALL_HOLD) mood = 'falling';
+    }
     b.mood = mood;
   }
 
@@ -784,6 +809,8 @@ export class Game implements DebugControls {
     const dir = this.nearDir; // -1: lướt sát mép trên, +1: sát mép dưới
     const edgeY = dir < 0 ? b.y - b.hitR : b.y + b.hitR;
     this.fx.nearMiss(b.x - 6, edgeY, dir, this.params.stage.accent);
+    this.panicT = EXPRESSION.PANIC_AFTER_NEAR;
+    this.fx.sweat(b.x - 8, b.y - BIRD.RADIUS);
     this.nearFx = 1;
     const label = trap ? 'LÁCH BẪY!' : this.nearStreak >= 2 ? `SÁT NÚT x${this.nearStreak}` : 'SÁT NÚT!';
     this.fx.text(b.x + 34, b.y + (dir < 0 ? 26 : -26), label, '#ffffff', 12, 0.65);
@@ -854,6 +881,7 @@ export class Game implements DebugControls {
   /** Mốc mỗi 10 điểm (không trùng lúc lên stage): số điểm sáng màu stage + vòng loang quanh số, tiếng chuông nhỏ. */
   private onMilestone(): void {
     this.milestoneT = 1;
+    this.boostT = 1;
     this.fx.ring(WORLD.W / 2, 78, this.params.stage.accent, 22, 64, 0.45, 3);
     this.sfx.milestone();
     for (let i = 0; i < 3; i++) if (!this.screen.isReduced) this.spawnWind(0.3);
@@ -886,6 +914,7 @@ export class Game implements DebugControls {
   }
 
   private onStageChanged(): void {
+    this.boostT = 1;
     this.hooks.onStage?.(this.params.idx);
     this.bg.setStage(this.params.stage);
     this.sfx.stageUp();
@@ -905,7 +934,6 @@ export class Game implements DebugControls {
 
   private collect(k: Pickup): void {
     k.collected = true;
-    this.happyT = 0.55;
     this.combo++;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.pickupsTaken++;
@@ -934,6 +962,8 @@ export class Game implements DebugControls {
     this.fx.burst(k.x, k.y, colors, 6, 120); // vài hạt nhỏ tại chỗ cho "đặc" điểm ăn
     // vòng sóng: vật phẩm sát mép ống (rủi ro cao) hoặc từ combo x2
     const risky = k.placement === 'lip' || k.placement === 'trap';
+    if (risky || this.combo >= 2 || k.isBait) this.excitedT = EXPRESSION.EXCITED_TIME;
+    else this.happyT = EXPRESSION.HAPPY_TIME;
     if (risky || this.combo >= 2) this.fx.ring(k.x, k.y, star ? '#ff9be8' : '#ffd23f', 8, 26 + Math.min(this.combo, 5) * 3, 0.26);
     // chữ nổi gọn: "+3" bay nhanh, tắt sau ~0,55s; combo chỉ là nhãn ngắn "x3" bên cạnh
     this.fx.text(k.x, k.y - 20, `+${pts}`, star ? '#ff9be8' : '#ffd23f', risky ? 22 : 20, 0.55, 75);
@@ -1006,7 +1036,8 @@ export class Game implements DebugControls {
     this.screen.play(cause);
     this.hooks.haptic?.(cause === 'hit_trap' ? 'trap' : 'hit');
     if (this.pendingDeath.greed) this.screen.play('greedy');
-    this.fx.hit(b.x, b.y);
+    b.bonk();
+    this.impactFx(cause, o);
     if (this.pendingDeath.greed) this.fx.text(b.x + 24, b.y - 36, '🤑 THAM!', '#ffd23f', 18, 1.2);
     if (cause === 'fell_bottom') {
       b.y = GROUND_Y - BIRD.RADIUS * 0.85;
@@ -1018,6 +1049,39 @@ export class Game implements DebugControls {
     if (cause === 'fell_bottom') this.fx.dust(b.x, GROUND_Y);
     this.hitStop = HIT_STOP; // khựng đúng khung va chạm: chớp + rung + tiếng đâm cùng một nhịp
     this.setState('dying');
+  }
+
+  /**
+   * Va chạm: vòng sóng + mảnh vỡ màu ống tại ĐÚNG điểm chạm (điểm gần tâm chim nhất trên thân ống / mặt đất / trần),
+   * mảnh bắn ngược về phía chim; lông vũ toé quanh chim. Chỉ hình ảnh.
+   */
+  private impactFx(cause: DeathCause, o: Obstacle | null): void {
+    const b = this.bird;
+    let px = b.x;
+    let py = b.y;
+    let colors: readonly string[] = IMPACT_GROUND;
+    if (cause === 'fell_bottom') py = GROUND_Y;
+    else if (cause === 'hit_ceiling') py = Math.max(0, b.y - b.hitR);
+    else if (o) {
+      px = Math.max(o.x, Math.min(b.x, o.x + OW));
+      if (b.y > o.topY && b.y < o.botY) py = b.y - o.topY < o.botY - b.y ? o.topY : o.botY;
+      colors = o.shardColors();
+    }
+    let nx = b.x - px;
+    let ny = b.y - py;
+    const len = Math.hypot(nx, ny);
+    if (len < 0.5) {
+      nx = -1; // chim đâm thẳng vào thành ống → mảnh bắn ngược về sau
+      ny = 0;
+    } else {
+      nx /= len;
+      ny /= len;
+    }
+    const lite = QUALITY.lite;
+    this.fx.ring(px, py, '#ffffff', 4, MOTION_FX.IMPACT_RING, 0.3, 3.5);
+    if (!lite) this.fx.ring(px, py, '#ffd23f', 2, MOTION_FX.IMPACT_RING * 0.6, 0.22, 2.5);
+    this.fx.shards(px, py, Math.atan2(ny, nx), colors, lite ? 6 : MOTION_FX.IMPACT_SHARDS);
+    this.fx.hit(b.x, b.y, lite ? 10 : 16);
   }
 
   /** Tâm các khe thật theo x tăng dần (đường bay an toàn). */
@@ -1149,6 +1213,10 @@ export class Game implements DebugControls {
     if (this.state === 'playing') this.renderTrapCue(c);
     this.renderGhost(c);
     this.bird.renderTrail(c, this.state === 'playing' ? this.params.speed : 0);
+    if (this.state === 'playing') {
+      const s = Math.max(this.boostT, this.combo >= MOTION_FX.BOOST_COMBO ? 0.6 : 0);
+      if (s > 0) this.bird.renderAfterimages(c, this.params.speed, s, QUALITY.lite || this.screen.isReduced ? 2 : MOTION_FX.AFTERIMAGES);
+    }
     if (this.nearFx > 0 && this.state === 'playing') this.renderNearStreak(c);
     this.fx.render(c);
     if (this.invuln > 0 && Math.floor(this.time * 20) % 2 === 0) c.globalAlpha = 0.4;
