@@ -166,6 +166,9 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Gợi ý không đè chữ "Tạm dừng" (v1.6.12)
+- Bấm ⏸ ngay đầu ván: gợi ý "👆 Tap nhẹ, đều tay" từng vẽ đè lên chữ **TẠM DỪNG**. Giờ gợi ý ẩn trong lúc tạm dừng và đếm ngược 3-2-1; đồng hồ gợi ý cũng đứng yên → chơi tiếp thì hiện nốt phần thời gian còn lại.
+
 ## Kiểm thử e2e (Chrome headless)
 Ba bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
 

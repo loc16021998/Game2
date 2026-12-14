@@ -1248,7 +1248,8 @@ export class Game implements DebugControls {
     this.renderVignette(c);
     if (this.stageGlow > 0.01) this.renderStageGlow(c);
     this.renderHud(c);
-    if (this.state === 'playing') this.renderHint(c);
+    // tạm dừng / đếm ngược: ẩn gợi ý (khỏi đè chữ TẠM DỪNG / số đếm); đồng hồ gợi ý cũng đứng → chơi tiếp hiện nốt
+    if (this.state === 'playing' && !this.paused) this.renderHint(c);
     if (!this.paused) this.tapCue.render(c, this.screen.isReduced, this.state !== 'ready');
     if (this.dbg.info) this.renderDebugInfo(c);
 
