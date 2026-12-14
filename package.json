@@ -12,7 +12,8 @@
     "lb:dev": "node server/dev-server.mjs",
     "lb:test": "node server/lb-core.test.mjs",
     "test": "node --import ./tests/setup.mjs --test --test-isolation=none \"tests/*.test.ts\" && node server/lb-core.test.mjs",
-    "deploy": "node scripts/deploy-pages.mjs"
+    "deploy": "node scripts/deploy-pages.mjs",
+    "e2e": "node e2e/run.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

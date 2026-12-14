@@ -166,6 +166,12 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Kiểm thử thao tác chạm (e2e)
+- `npm run e2e` (hoặc `npm run e2e -- --repeat 10` để chạy nhiều lượt): tự bật Vite (cổng 5179) + Chrome headless (cổng gỡ lỗi 9333, hồ sơ tạm ngoài repo), giả lập chạm thật trên màn 360×640, xong tự tắt đúng 2 tiến trình đó.
+- 23 kiểm tra / lượt: chạm hụt quanh nút ở màn chờ, chip Luyện tập, nút Back, tạm dừng / tiếp tục, tắt tiếng khi đang chơi, ẩn tab, phím P, tap dồn lúc chết (không bấm nhầm nút phụ, không chơi lại ngay), mở khoá rồi Chơi lại.
+- Mỗi tình huống chạy ở 1 ván riêng và chờ đúng trạng thái (không ngủ cố định) → không phụ thuộc chim chết sớm / muộn; tap dồn đều ~50ms/lần. Kết quả: 10 lượt liên tiếp 230/230.
+- Cần Chrome (tự tìm ở đường dẫn cài đặt mặc định; khác thì đặt `CHROME_PATH`). Đổi cổng: `E2E_PORT`, `E2E_DEBUG_PORT`. Dùng server sẵn có: `E2E_URL`.
+
 ## Điện thoại gập (v1.6.11)
 - **Gập / mở khi đang chơi**: nhận biết "điện thoại hay màn lớn" được tính lại mỗi lần gập, mở, xoay, đổi cỡ cửa sổ (trước đây chỉ tính 1 lần lúc tải trang). Gập lại khi đang cầm ngang → hiện nhắc xoay dọc và tự tạm dừng.
 - **Nhắc "Xoay dọc" chỉ khi xoay thật sự giúp được**: màn dài kiểu điện thoại (cạnh ngắn < 600px, tỉ lệ ≥ 1,5). Màn trong gần vuông của máy gập ngang và màn ngoài nhỏ gần vuông của máy gập dọc → không nhắc, nút co theo khung.
