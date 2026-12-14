@@ -3122,3 +3122,9 @@ textarea {
     --tap: clamp(30px, 14cqw, 44px);
   }
 }
+
+/* v1.6.13: thẻ thua cao hơn khung (ván đầu có thêm hàng huy hiệu, màn thấp) → CUỘN thẻ, không ép nhỏ các khối
+   (trước đây nút Chơi lại bị ép nên dòng "Chạm ra ngoài cũng được" bị cắt mất nửa) */
+.card > * {
+  flex-shrink: 0;
+}

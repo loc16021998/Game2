@@ -75,6 +75,18 @@ const CHECK = `(() => {
     const inView = !sp || (() => { const s = sp.getBoundingClientRect(); return cy > s.top && cy < s.bottom; })();
     const top = document.elementFromPoint(cx, cy);
     if (inView && top && top !== e && !e.contains(top) && !top.contains(e)) out.push('COVERED ' + name(e) + ' bởi ' + name(top));
+    // chữ trong nút bị cắt theo chiều dọc (nút bị ép thấp hơn nội dung, overflow: hidden)
+    const ocs = getComputedStyle(e);
+    if (/(hidden|clip)/.test(ocs.overflowY) && e.scrollHeight > e.clientHeight + 3 && e.textContent.trim()) out.push('CLIP-V ' + name(e) + ' ' + e.scrollHeight + '>' + e.clientHeight);
+  }
+  // thông báo nổi (toast) đè lên nội dung bảng đang mở — toast để chạm xuyên nên kiểm tra COVERED không thấy
+  const toast = document.getElementById('toast');
+  if (root !== app && toast && vis(toast)) {
+    const t = toast.getBoundingClientRect();
+    for (const e of ints) {
+      const r = e.getBoundingClientRect();
+      if (Math.min(r.right, t.right) - Math.max(r.left, t.left) > 2 && Math.min(r.bottom, t.bottom) - Math.max(r.top, t.top) > 2) { out.push('TOAST-OVER ' + name(e)); break; }
+    }
   }
   for (let i = 0; i < ints.length; i++)
     for (let j = i + 1; j < ints.length; j++) {

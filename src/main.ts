@@ -323,6 +323,21 @@ let freshPack: VoicePack | null = null;
 // ───────── Toast ─────────
 
 let toastTimer = 0;
+/**
+ * Thông báo tự bật trễ (lời chào sự kiện / thách đấu lúc mở game; lên cấp, đủ xu, bóng ma mới sau ván): nếu người chơi đang mở bảng thì ĐỢI đóng bảng
+ * rồi mới hiện (khỏi đè nội dung bảng); đã vào ván thì bỏ (lúc chơi toast vốn bị ẩn, chip sự kiện vẫn ở màn chờ).
+ */
+function ambientToast(msg: string | (() => string | null), ms: number, waitedMs = 0): void {
+  if (game.state === 'playing' || game.state === 'dying') return;
+  if (isSheetOpen() && waitedMs < 60_000) {
+    window.setTimeout(() => ambientToast(msg, ms, waitedMs + 400), 400);
+    return;
+  }
+  // nội dung soạn ĐÚNG LÚC hiện (vd lời chào thách đấu: người chơi có thể đã bấm ✕ Bỏ trong lúc chờ → không hiện)
+  const text = typeof msg === 'function' ? msg() : msg;
+  if (text) toast(text, ms);
+}
+
 function toast(msg: string, ms = 2200): void {
   toastEl.textContent = msg;
   toastEl.hidden = false;
@@ -1121,7 +1136,7 @@ function onGameOver(record: DeathRecord): void {
   if (dres) {
     daily = dres.state;
     const replaced = offerGhost(game.lastTrace);
-    if (replaced && dres.state.attempts > 1) setTimeout(() => toast('👻 Bóng ma mới: ván này thành mốc để đua tiếp!', 2400), 2700);
+    if (replaced && dres.state.attempts > 1) setTimeout(() => ambientToast('👻 Bóng ma mới: ván này thành mốc để đua tiếp!', 2400), 2700);
   }
   game.setGhost(settings.ghost ? loadGhost() : null);
   if (runMode === 'daily') game.setMode('daily', dailySeed()); // qua ngày mới giữa chừng → ván sau dùng đề mới
@@ -1153,7 +1168,7 @@ function onGameOver(record: DeathRecord): void {
     wallet = earn(wallet, coinTotal);
     saveWallet(wallet);
     const afford = cheapestNewlyAffordable(before, wallet.coins);
-    if (afford) setTimeout(() => toast(`🛒 Đủ xu mua “${afford}” rồi đó!`, 2600), 1700);
+    if (afford) setTimeout(() => ambientToast(`🛒 Đủ xu mua “${afford}” rồi đó!`, 2600), 1700);
   }
   const newSkins = cheated ? [] : unlockedSkins(stats, daily).filter((k) => !skinsBefore.has(k.id));
   last = { record, result, roast: { kind: 'roast', text: '', key: '' }, mode: runMode, daily: dres, vs: vres, quest: qres };
@@ -1271,7 +1286,7 @@ function renderOverProg(g: XpGain | null, why = 'debug: không tính XP', coins 
   if (up) {
     void row.offsetWidth;
     row.classList.add('lvup');
-    setTimeout(() => toast(`⬆️ Lên cấp ${g.after.level}!${g.levelUps.map(rewardFor).join("")}`, 2600), 900);
+    setTimeout(() => ambientToast(`⬆️ Lên cấp ${g.after.level}!${g.levelUps.map(rewardFor).join("")}`, 2600), 900);
   }
 }
 
@@ -1641,7 +1656,7 @@ function greetSeason(): void {
   storage.setJSON(EVENT_SEEN_KEY, tag);
   // mở từ link thách đấu: để toast thách đấu (có thể kèm lời thách) hiện xong trước
   const delay = incomingVs ? (incomingVs.taunt ? 4800 : 3800) : 900;
-  setTimeout(() => toast(`${season!.event.icon} ${season!.event.name} bắt đầu! Xu ×${season!.event.coinMult} + đồ giới hạn trong 🛒`, 3400), delay);
+  setTimeout(() => ambientToast(`${season!.event.icon} ${season!.event.name} bắt đầu! Xu ×${season!.event.coinMult} + đồ giới hạn trong 🛒`, 3400), delay);
 }
 let armed: { id: string; t: number } | null = null;
 const shopSkins = () => SKINS.filter((k) => k.unlock !== 'free' && 'shop' in k.unlock);
@@ -2245,6 +2260,10 @@ function openSheet(s: HTMLElement): void {
   // mở bảng từ trong bảng khác (Cài đặt → Sao lưu): giữ nút để quay về ban đầu
   if (!fromSheet) sheetReturnFocus = document.activeElement as HTMLElement | null;
   hideSheets();
+  // thông báo đang hiện (vd lời chào sự kiện lúc mở game) không được đè lên nội dung bảng vừa mở;
+  // thông báo do chính thao tác trong bảng gọi ra (copy, lưu…) đến SAU lệnh này nên vẫn hiện bình thường
+  clearTimeout(toastTimer);
+  toastEl.hidden = true;
   s.hidden = false;
   s.querySelector<HTMLButtonElement>('[data-close]')?.focus({ preventScroll: true });
   if (!sheetInHistory) {
@@ -2761,7 +2780,7 @@ booted = true;
 // dấu hiệu "đã khởi động xong" cho kiểm thử e2e (cả bản dev lẫn bản build)
 document.documentElement.dataset.booted = '1';
 syncSky();
-if (incomingVs && challenge) setTimeout(() => toast(vsGreeting(challenge!), challenge!.taunt ? 4200 : 3200), 400);
+if (incomingVs && challenge) setTimeout(() => ambientToast(() => (challenge ? vsGreeting(challenge) : null), challenge?.taunt ? 4200 : 3200), 400);
 game.setGhost(settings.ghost ? loadGhost() : null);
 renderMute();
 renderReady();
