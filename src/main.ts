@@ -3155,9 +3155,13 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('blur', () => game.pause());
 // điện thoại xoay ngang → lớp nhắc xoay dọc che game → tạm dừng cho khỏi chết oan
+// chỉ điện thoại (cạnh ngắn của màn hình < 600px) mới nhắc xoay dọc; máy tính bảng chia đôi màn hình / cửa sổ thấp
+// vẫn chơi được (nút co theo khung, xem --tap trong styles.css) thay vì bị lớp nhắc che kín
+const isPhone = Math.min(screen.width, screen.height) < 600;
+document.documentElement.classList.toggle('phone', isPhone);
 const landscapeMq = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
 landscapeMq.addEventListener?.('change', (e) => {
-  if (e.matches) game.pause();
+  if (e.matches && isPhone) game.pause();
 });
 window.addEventListener('pagehide', onLeave);
 // iOS Safari khôi phục trang từ bộ nhớ đệm (bfcache) khi vuốt quay lại: đặt lại đồng hồ, cho phép bật lại âm thanh

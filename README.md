@@ -166,6 +166,11 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Máy tính bảng cảm ứng, cửa sổ thấp (v1.6.10)
+- Màn cảm ứng: `--tap: clamp(30px, 14cqw, 44px)`. Khung game ≥ ~315px ngang (mọi điện thoại cầm dọc) vẫn đúng **44px**; khung hẹp hơn (máy tính bảng chia đôi màn hình, cửa sổ thấp) thì nút co theo khung nhưng không dưới 30px → không còn nút đè nhau.
+- Lớp nhắc "Xoay dọc màn hình" (và tự tạm dừng khi xoay) **chỉ còn trên điện thoại** (cạnh ngắn màn hình < 600px). Máy tính bảng ở cửa sổ ngang thấp vẫn chơi được thay vì bị che kín.
+- Kiểm tra cảm ứng ở 1200×450, 800×420, 1024×360, 700×560 (màn máy tính bảng): 0 chỗ đè / che; điện thoại 320×568, 360×640, 390×844: nút vẫn 44px.
+
 ## Cửa sổ máy tính thấp không còn nút đè nhau (v1.6.9)
 - Vùng chạm tối thiểu gom về một biến `--tap` (`src/styles.css`): **44px** trên điện thoại / máy cảm ứng (không đổi).
 - Máy dùng chuột với cửa sổ cao ≤ 620px (khung game dọc chỉ còn ~170–350px ngang): `--tap` hạ còn **26px** → 5 nút tròn trên cùng, hàng nút màn chờ, ♡ / Chơi lại ở màn thua co theo khung, không đè lên nhau. Ở cửa sổ cao 300px, thẻ thua giờ vừa khung, không phải cuộn.

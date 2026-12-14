@@ -2271,7 +2271,7 @@ textarea {
   display: none;
 }
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  .rotate-hint {
+  html.phone .rotate-hint {
     position: fixed;
     inset: 0;
     z-index: 100;
@@ -3072,5 +3072,13 @@ textarea {
 @media (pointer: fine) and (max-height: 620px) {
   :root {
     --tap: 26px;
+  }
+}
+/* v1.6.10: màn cảm ứng (máy tính bảng chia đôi màn hình, cửa sổ thấp): khung ≥ ~315px ngang vẫn đủ 44px;
+   khung hẹp hơn thì vùng chạm co theo khung (14% bề ngang) nhưng không dưới 30px — vẫn dễ bấm bằng ngón tay.
+   cqw tính theo khung game (#app là container) ở nơi dùng biến. */
+@media (pointer: coarse) {
+  :root {
+    --tap: clamp(30px, 14cqw, 44px);
   }
 }
