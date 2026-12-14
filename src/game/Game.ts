@@ -58,6 +58,9 @@ interface ReplayFrame {
   score: number;
   speed: number;
   time: number;
+  /** kho object riêng của khung (không bị cắt khi số ống / vật phẩm giảm) → dùng lại ở lần ghi sau */
+  op?: Obstacle[];
+  pp?: Pickup[];
 }
 
 /** Phase 12: đích vẽ phụ khi quay clip (canvas riêng, kích thước khác) */
@@ -206,6 +209,10 @@ export class Game implements DebugControls {
   private lastNearT = -99;
   /** còn bao lâu giữ mặt vui sau khi ăn vật phẩm */
   private happyT = 0;
+  /** ảnh chụp nền "thật" giữ trong lúc vẽ replay (dùng lại mỗi khung) */
+  private liveBg: BgSnap | null = null;
+  /** debug: dòng đo khung hình (main.ts cập nhật 2 lần / giây khi ?debug=1) */
+  perfLine = '';
   /** mắt sao sau vật phẩm rủi ro / combo */
   private excitedT = 0;
   /** mặt hoảng còn lại sau pha thoát chết sát nút */
@@ -1344,16 +1351,42 @@ export class Game implements DebugControls {
 
   // ───────────────────────── Phase 12: replay ─────────────────────────
 
+  /**
+   * Khung replay. Khung cũ bị đẩy ra khỏi bộ đệm được TÁI SỬ DỤNG (rec.recycle): chép giá trị vào object có sẵn
+   * → ghi 60 khung / giây trong lúc chơi mà gần như không tạo rác cho GC (trước đây ~65 KB/s).
+   */
   private snap(): ReplayFrame {
-    return {
-      bird: this.bird.clone(),
-      obstacles: this.obstacles.map((o) => o.clone()),
-      pickups: this.pickups.filter((k) => !k.collected).map((k) => k.clone()),
-      bg: this.bg.snapshot(),
-      score: this.score,
-      speed: this.params.speed,
-      time: this.time,
-    };
+    const f = this.rec.recycle();
+    if (!f) {
+      return {
+        bird: this.bird.clone(),
+        obstacles: this.obstacles.map((o) => o.clone()),
+        pickups: this.pickups.filter((k) => !k.collected).map((k) => k.clone()),
+        bg: this.bg.snapshot(),
+        score: this.score,
+        speed: this.params.speed,
+        time: this.time,
+      };
+    }
+    this.bird.copyTo(f.bird);
+    const op = (f.op ??= f.obstacles.slice());
+    const os = f.obstacles;
+    for (let i = 0; i < this.obstacles.length; i++) os[i] = this.obstacles[i].copyTo(op[i] ?? (op[i] = Object.create(Obstacle.prototype) as Obstacle));
+    os.length = this.obstacles.length;
+    const pp = (f.pp ??= f.pickups.slice());
+    const ps = f.pickups;
+    let n = 0;
+    for (const k of this.pickups) {
+      if (k.collected) continue;
+      ps[n] = k.copyTo(pp[n] ?? (pp[n] = Object.create(Pickup.prototype) as Pickup));
+      n++;
+    }
+    ps.length = n;
+    this.bg.snapshot(f.bg);
+    f.score = this.score;
+    f.speed = this.params.speed;
+    f.time = this.time;
+    return f;
   }
 
   /** Có đủ khung để xem lại pha vừa thua không */
@@ -1393,7 +1426,7 @@ export class Game implements DebugControls {
   }
 
   private renderReplay(c: CanvasRenderingContext2D, p: ReplayPlayer<ReplayFrame>): void {
-    const live = this.bg.snapshot();
+    const live = (this.liveBg = this.bg.snapshot(this.liveBg ?? undefined));
     this.drawReplayWorld(c, p);
     this.renderReplayHud(c, p);
     const out = this.replayOut;
@@ -1673,7 +1706,8 @@ export class Game implements DebugControls {
       `S${p.idx + 1} ${p.stage.id} · spd ${p.speed.toFixed(0)} · gap ${p.gap.toFixed(0)} · spc ${p.spacing.toFixed(0)}`,
       `force ${d.forceKind ?? 'auto'}${d.forceVariant ? '/' + d.forceVariant : ''} · đồ ${d.forcePickups ? 'ON' : 'off'} · god ${d.god ? 'ON' : 'off'} · x${d.timeScale}`,
       `combo ${this.combo} (max ${this.maxCombo}) · safety ${this.spawner.constrained}/${this.spawner.fallbacks}`,
-      this.screen.debugInfo,
+      this.screen.debugInfo + ` · hạt ${this.fx.active}`,
+      this.perfLine,
       `last: ${this.lastDeath ? this.lastDeath.cause + (this.lastDeath.greed ? ' +' + this.lastDeath.greed : '') : '—'}`,
     ];
     // bảng debug mở thì che vùng đất → chuyển info lên trên

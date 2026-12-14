@@ -43,14 +43,31 @@ export class Bird {
   /** viền sáng quanh thân (tách chim khỏi nền); tắt ở chế độ máy yếu */
   rim = true;
   private trailTimer = 0;
-  private readonly trail: { x: number; y: number }[] = [];
+  private trail: { x: number; y: number }[] = [];
 
-  /** Phase 12: bản sao để vẽ lại trong replay (vệt mờ copy riêng). */
+  /** Phase 12: bản sao để vẽ lại trong replay. */
   clone(): Bird {
-    const b: Bird = Object.create(Bird.prototype);
-    // điểm vệt bay là bất biến (chỉ thêm đầu / bỏ đuôi) → chép mảng tham chiếu là đủ, không tạo lại từng điểm
-    Object.assign(b, this, { trail: this.trail.slice() });
-    return b;
+    return this.copyTo(Object.create(Bird.prototype) as Bird);
+  }
+
+  /**
+   * Chép trạng thái vào `dst` có sẵn (khung replay dùng lại) — không tạo object mới:
+   * vệt bay của `dst` là mảng + điểm RIÊNG, chép giá trị (điểm vệt sống được tái sử dụng nên không chia sẻ tham chiếu).
+   */
+  copyTo(dst: Bird): Bird {
+    const own = dst.trail && dst.trail !== this.trail ? dst.trail : [];
+    Object.assign(dst, this);
+    const src = this.trail;
+    for (let i = 0; i < src.length; i++) {
+      const p = own[i];
+      if (p) {
+        p.x = src[i].x;
+        p.y = src[i].y;
+      } else own[i] = { x: src[i].x, y: src[i].y };
+    }
+    own.length = src.length;
+    dst.trail = own;
+    return dst;
   }
 
   get hitR(): number {
@@ -160,8 +177,13 @@ export class Bird {
     this.trailTimer += dt;
     if (this.trailTimer >= 1 / 60) {
       this.trailTimer = 0;
-      this.trail.unshift({ x: this.x, y: this.y });
-      while (this.trail.length > (this.trailStyle === 'skin' ? BIRD.TRAIL_LEN : BIRD.TRAIL_LEN * 2)) this.trail.pop();
+      // điểm cuối bị bỏ được dùng lại làm điểm đầu mới → không cấp phát object mỗi 1/60 s
+      const max = this.trailStyle === 'skin' ? BIRD.TRAIL_LEN : BIRD.TRAIL_LEN * 2;
+      const p = this.trail.length >= max ? this.trail.pop()! : { x: 0, y: 0 };
+      p.x = this.x;
+      p.y = this.y;
+      this.trail.unshift(p);
+      while (this.trail.length > max) this.trail.pop();
     }
   }
 

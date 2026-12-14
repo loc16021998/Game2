@@ -2791,9 +2791,16 @@ if (import.meta.env.DEV) {
  * hình hoạt hoạ gần như không khác. Đổi ở đây nếu muốn nét hơn (3) hoặc nhẹ hơn nữa (1.5).
  */
 const MAX_DPR = 2;
+/** trạng thái phát hiện máy yếu (watchPerf bên dưới) — khai báo trước resize() vì resize chạy ngay khi tải */
+const perf = { frames: 0, slow: 0, strikes: 0, lite: false };
+/**
+ * Máy yếu (tự phát hiện khung chậm kéo dài, xem watchPerf): hạ tiếp còn 1,5 → ít hơn ~44% pixel phải tô mỗi khung
+ * so với 2x. Hình vẫn nét ở cỡ chữ / nét vẽ của game; chỉ áp dụng khi máy thật sự không kịp 60 fps.
+ */
+const MAX_DPR_LITE = 1.5;
 
 function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+  const dpr = Math.min(window.devicePixelRatio || 1, perf.lite ? MAX_DPR_LITE : MAX_DPR);
   const rect = app.getBoundingClientRect();
   const w = Math.max(1, Math.round(rect.width * dpr));
   const h = Math.max(1, Math.round(rect.height * dpr));
@@ -3053,7 +3060,6 @@ let acc = 0;
  * Phát hiện máy yếu: trong lúc đang chơi, nếu ≥ 1/2 số khung chậm hơn 25ms (< 40fps) ở 2 đợt đo liên tiếp
  * (mỗi đợt 90 khung ≈ 1,5–4s) → bật chế độ nhẹ cho hiệu ứng rung. Chỉ bật một chiều trong phiên (không bật/tắt qua lại).
  */
-const perf = { frames: 0, slow: 0, strikes: 0, lite: false };
 function watchPerf(gapMs: number): void {
   if (perf.lite || game.state !== 'playing' || game.paused || gapMs > 250) return; // khung > 250ms = vừa quay lại app, không tính
   perf.frames++;
@@ -3064,11 +3070,39 @@ function watchPerf(gapMs: number): void {
   if (perf.strikes >= 2) {
     perf.lite = true;
     game.screen.lite = true;
+    resize(); // canvas nhỏ lại ngay (trần DPR máy yếu)
   }
 }
 if (import.meta.env.DEV) Object.assign(window, { perf });
 
+/**
+ * Đo khung hình cho dòng debug (chỉ khi ?debug=1): FPS trung bình + khung tệ nhất trong ~2s gần nhất.
+ * Bộ đệm vòng cố định (Float32Array) → không cấp phát mỗi khung; chỉ dựng chuỗi 2 lần / giây.
+ */
+const meter = { gaps: new Float32Array(120), i: 0, n: 0, next: 0 };
+function meterFrame(now: number, gapMs: number): void {
+  if (gapMs > 0 && gapMs < 1000) {
+    meter.gaps[meter.i] = gapMs;
+    meter.i = (meter.i + 1) % meter.gaps.length;
+    meter.n = Math.min(meter.n + 1, meter.gaps.length);
+  }
+  if (now < meter.next || !meter.n) return;
+  meter.next = now + 500;
+  let sum = 0;
+  let worst = 0;
+  let slow = 0;
+  for (let k = 0; k < meter.n; k++) {
+    const g = meter.gaps[k];
+    sum += g;
+    if (g > worst) worst = g;
+    if (g > 25) slow++;
+  }
+  const dpr = canvas.width / Math.max(1, app.getBoundingClientRect().width);
+  game.perfLine = `fps ${((1000 * meter.n) / sum).toFixed(0)} · tệ nhất ${worst.toFixed(0)}ms · >25ms ${slow}/${meter.n} · dpr ${dpr.toFixed(2)}${perf.lite ? ' · MÁY YẾU' : ''}`;
+}
+
 function frame(now: number): void {
+  if (debug.enabled) meterFrame(now, now - lastT);
   watchPerf(now - lastT);
   const dt = Math.min(PHYSICS.MAX_FRAME_DT, Math.max(0, now - lastT) / 1000) * debug.timeScale * (game.isPractice ? practice.speed : 1);
   lastT = now;

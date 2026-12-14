@@ -25,13 +25,22 @@ export const REPLAY = {
 
 export class ReplayBuffer<T> {
   private frames: T[] = [];
+  /** khung đã bị đẩy ra / xoá — đem ghi đè cho khung mới thay vì tạo mới */
+  private spare: T[] = [];
   private death = -1;
   private acc = 0;
 
   clear(): void {
-    this.frames = [];
+    // không giữ tham chiếu ra ngoài: player() tạo bản sao mảng, và Game luôn dừng replay trước khi clear
+    for (const f of this.frames) if (this.spare.length <= REPLAY.MAX_FRAMES) this.spare.push(f);
+    this.frames.length = 0;
     this.death = -1;
     this.acc = 0;
+  }
+
+  /** Một khung cũ để ghi đè (undefined = chưa có, tự tạo mới). */
+  recycle(): T | undefined {
+    return this.spare.pop();
   }
 
   /** Gọi mỗi bước mô phỏng; true = tới lúc lấy 1 khung. */
@@ -46,7 +55,7 @@ export class ReplayBuffer<T> {
   push(f: T): void {
     this.frames.push(f);
     if (this.frames.length > REPLAY.MAX_FRAMES) {
-      this.frames.shift();
+      this.spare.push(this.frames.shift()!);
       if (this.death >= 0) this.death = Math.max(0, this.death - 1);
     }
   }

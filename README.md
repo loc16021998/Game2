@@ -166,6 +166,12 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Tối ưu máy yếu: bộ nhớ & DPR (v1.6.7)
+- Bộ ghi replay (60 khung/giây) **tái sử dụng khung cũ** thay vì tạo mới; vệt bay và tuyết / cánh mai dùng lại object → cấp phát khi chơi ~79 → ~20 KB/s (ít lần dừng GC giữa ván trên điện thoại yếu).
+- Máy bị phát hiện yếu: canvas hạ từ DPR 2 xuống **1,5** (ít hơn ~44% pixel), chớp màn hình chỉ tô 1 lớp mạnh nhất.
+- Dòng đo FPS / khung tệ nhất / số hạt / DPR trong debug info (`?debug=1`). Chi tiết + cách kiểm chứng trên điện thoại: [docs/hieu-nang.md](docs/hieu-nang.md).
+- Gameplay, vật lý, hiệu ứng (khi máy bình thường) không đổi.
+
 ## Bộ âm thanh tổng hợp (v1.6.6)
 - Toàn bộ tiếng vẫn tổng hợp bằng Web Audio (không file). Tách 3 lớp: **bảng thông số** `src/config/sfx.ts`, **lõi** `src/audio/SynthEngine.ts` (bus, voice pool, chống tràn node), **công thức tiếng** `src/audio/Sfx.ts`. Hướng dẫn chỉnh + 12 mốc test trên điện thoại: [docs/am-thanh.md](docs/am-thanh.md).
 - Làm lại 5 nhóm: `flap` (gió + "phụp" mềm, lệch cao độ ±45 cent, tap dồn nhỏ lại), `trap_telegraph` (1 lần / bẫy, đúng lúc vào pha báo động), `near_miss` ("vút" doppler), `risk_pickup` + combo (arpeggio đi lên, +1 bán cung / bậc, trần +7), `bonk` + `fail` ("bộp" + 3 nốt rớt nhịp, hết sau ~0,5s, bị cắt khi chơi lại).

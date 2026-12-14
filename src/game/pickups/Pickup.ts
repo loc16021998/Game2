@@ -34,6 +34,11 @@ export class Pickup {
     return Object.assign(Object.create(Pickup.prototype), this) as Pickup;
   }
 
+  /** Chép trạng thái vào object có sẵn (khung replay dùng lại, không cấp phát). */
+  copyTo(dst: Pickup): Pickup {
+    return Object.assign(dst, this);
+  }
+
   constructor(o: PickupInit) {
     this.kind = o.kind;
     this.placement = o.placement;

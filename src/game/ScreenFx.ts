@@ -3,6 +3,11 @@ import { WORLD } from './config';
 import { keepWhere } from '../utils/array';
 
 const flashAlive = (f: ActiveFlash): boolean => f.t < f.dur;
+/** độ đậm hiện tại của lớp chớp (easeOut nhanh) */
+const flashAlpha = (f: ActiveFlash): number => {
+  const p = f.t / f.dur;
+  return f.alpha * (1 - p) * (1 - p);
+};
 
 interface ActiveFlash extends FlashSpec {
   t: number;
@@ -109,9 +114,21 @@ export class ScreenFx {
   /** Vẽ flash + fade lên trên cùng. */
   renderOverlay(c: CanvasRenderingContext2D): void {
     if (!this.flashes.length && !this.fade) return;
+    // máy yếu: chỉ tô 1 lớp chớp mạnh nhất (mỗi lớp = 1 lần tô kín màn — đắt nhất đúng lúc va chạm)
+    let only: ActiveFlash | null = null;
+    if (this.lite) {
+      let best = 0;
+      for (const f of this.flashes) {
+        const a = flashAlpha(f);
+        if (a > best) {
+          best = a;
+          only = f;
+        }
+      }
+    }
     for (const f of this.flashes) {
-      const p = f.t / f.dur;
-      const a = f.alpha * (1 - p) * (1 - p); // easeOut nhanh
+      if (only && f !== only) continue;
+      const a = flashAlpha(f);
       if (a <= 0.005) continue;
       c.globalAlpha = a;
       c.fillStyle = f.fill;

@@ -263,9 +263,25 @@ export class Background {
   /** bảng màu của lần chụp trước — dùng lại nếu màu không đổi (đa số thời gian) */
   private snapPal: Palette | null = null;
 
-  snapshot(): BgSnap {
+  /** Ảnh chụp nền; truyền `into` để ghi đè vào ảnh chụp cũ (khung replay / vẽ replay dùng lại, không cấp phát). */
+  snapshot(into?: BgSnap): BgSnap {
     if (!this.snapPal || !samePal(this.snapPal, this.cur)) this.snapPal = copyPal(this.cur);
-    return { cur: this.snapPal, night: this.night, scroll: this.scroll, clouds: this.clouds.map((cl) => ({ x: cl.x, y: cl.y, s: cl.s })) };
+    const s = into ?? { cur: this.snapPal, night: 0, scroll: 0, clouds: [] };
+    s.cur = this.snapPal;
+    s.night = this.night;
+    s.scroll = this.scroll;
+    const out = s.clouds;
+    for (let i = 0; i < this.clouds.length; i++) {
+      const cl = this.clouds[i];
+      const d = out[i];
+      if (d) {
+        d.x = cl.x;
+        d.y = cl.y;
+        d.s = cl.s;
+      } else out[i] = { x: cl.x, y: cl.y, s: cl.s };
+    }
+    out.length = this.clouds.length;
+    return s;
   }
 
   restore(s: BgSnap): void {

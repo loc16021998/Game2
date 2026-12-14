@@ -75,6 +75,11 @@ export class Obstacle {
     return Object.assign(Object.create(Obstacle.prototype), this) as Obstacle;
   }
 
+  /** Chép trạng thái vào object có sẵn (khung replay dùng lại, không cấp phát). */
+  copyTo(dst: Obstacle): Obstacle {
+    return Object.assign(dst, this);
+  }
+
   constructor(o: ObstacleInit) {
     this.kind = o.kind;
     this.variant = o.variant ?? null;

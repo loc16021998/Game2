@@ -23,20 +23,20 @@ export class Weather {
     const n = kind ? (reduced ? 14 : kind === 'snow' ? 46 : 24) : 0;
     if (kind === this.kind && n === this.flakes.length) return;
     this.kind = kind;
-    this.flakes = Array.from({ length: n }, () => this.spawn(true));
+    this.flakes = Array.from({ length: n }, () => this.spawn(true, { x: 0, y: 0, r: 0, vy: 0, sway: 0, ph: 0, rot: 0 }));
   }
 
-  private spawn(anywhere: boolean): Flake {
+  /** Đặt lại hạt `f` (pool cố định: hạt rơi khỏi màn được dùng lại, không tạo object mới). */
+  private spawn(anywhere: boolean, f: Flake): Flake {
     const petal = this.kind === 'petals';
-    return {
-      x: Math.random() * (WORLD.W + 40) - 20,
-      y: anywhere ? Math.random() * GROUND_Y : -10 - Math.random() * 40,
-      r: petal ? 3 + Math.random() * 2.5 : 1.2 + Math.random() * 2.4,
-      vy: petal ? 26 + Math.random() * 22 : 18 + Math.random() * 34,
-      sway: petal ? 18 : 10 + Math.random() * 10,
-      ph: Math.random() * TAU,
-      rot: Math.random() * TAU,
-    };
+    f.x = Math.random() * (WORLD.W + 40) - 20;
+    f.y = anywhere ? Math.random() * GROUND_Y : -10 - Math.random() * 40;
+    f.r = petal ? 3 + Math.random() * 2.5 : 1.2 + Math.random() * 2.4;
+    f.vy = petal ? 26 + Math.random() * 22 : 18 + Math.random() * 34;
+    f.sway = petal ? 18 : 10 + Math.random() * 10;
+    f.ph = Math.random() * TAU;
+    f.rot = Math.random() * TAU;
+    return f;
   }
 
   update(dt: number, speed: number): void {
@@ -47,7 +47,7 @@ export class Weather {
       f.y += f.vy * dt;
       f.x -= (speed * 0.12 + 6) * dt;
       f.rot += dt * 1.5;
-      if (f.y > GROUND_Y + 8 || f.x < -24) this.flakes[i] = this.spawn(false);
+      if (f.y > GROUND_Y + 8 || f.x < -24) this.spawn(false, f);
     }
   }
 

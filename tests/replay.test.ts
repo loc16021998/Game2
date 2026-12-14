@@ -69,3 +69,44 @@ test('replay: không có va chạm (vd. thoát giữa chừng) → tốc độ �
   assert.equal(p.sinceDeath, -1);
   assert.equal(p.slow, false);
 });
+
+test('bộ đệm replay: khung bị đẩy ra được tái sử dụng, không bao giờ vượt MAX_FRAMES', async () => {
+  const { ReplayBuffer, REPLAY } = await import('../src/game/Replay.ts');
+  const rb = new ReplayBuffer<{ v: number }>();
+  let created = 0;
+  for (let i = 0; i < REPLAY.MAX_FRAMES * 5; i++) {
+    const f = rb.recycle() ?? (created++, { v: 0 });
+    f.v = i;
+    rb.push(f);
+    assert.ok(rb.length <= REPLAY.MAX_FRAMES);
+  }
+  assert.ok(created <= REPLAY.MAX_FRAMES + 1, `tạo ${created} object cho ${REPLAY.MAX_FRAMES * 5} khung`);
+  const fr = rb.player().frames;
+  assert.equal(fr[fr.length - 1].v, REPLAY.MAX_FRAMES * 5 - 1);
+  assert.equal(new Set(fr).size, fr.length, 'không khung nào trùng object');
+  rb.clear();
+  assert.ok(rb.recycle(), 'clear() đưa khung về kho dùng lại');
+});
+
+test('Bird.copyTo: bản chép có vệt bay riêng, chim thật bay tiếp không làm đổi khung đã ghi', async () => {
+  const { Bird } = await import('../src/game/Bird.ts');
+  const b = new Bird();
+  for (let i = 0; i < 40; i++) {
+    if (i % 10 === 0) b.flap();
+    b.physics(1 / 60);
+    b.updateVisuals(1 / 60, false);
+  }
+  const snap = b.copyTo(Object.create(Bird.prototype));
+  const y0 = snap.y;
+  const t0 = JSON.stringify((snap as unknown as { trail: unknown }).trail);
+  for (let i = 0; i < 30; i++) {
+    b.physics(1 / 60);
+    b.updateVisuals(1 / 60, false);
+  }
+  assert.equal(snap.y, y0);
+  assert.equal(JSON.stringify((snap as unknown as { trail: unknown }).trail), t0);
+  // chép lần 2 vào cùng object: dùng lại mảng vệt cũ
+  const arr = (snap as unknown as { trail: unknown }).trail;
+  b.copyTo(snap);
+  assert.equal((snap as unknown as { trail: unknown }).trail, arr);
+});
