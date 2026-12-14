@@ -166,6 +166,11 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Cửa sổ máy tính thấp không còn nút đè nhau (v1.6.9)
+- Vùng chạm tối thiểu gom về một biến `--tap` (`src/styles.css`): **44px** trên điện thoại / máy cảm ứng (không đổi).
+- Máy dùng chuột với cửa sổ cao ≤ 620px (khung game dọc chỉ còn ~170–350px ngang): `--tap` hạ còn **26px** → 5 nút tròn trên cùng, hàng nút màn chờ, ♡ / Chơi lại ở màn thua co theo khung, không đè lên nhau. Ở cửa sổ cao 300px, thẻ thua giờ vừa khung, không phải cuộn.
+- Kiểm tra ở 740×360, 900×300, 1024×500, 1280×400, 1280×620: 0 chỗ đè / che (trước khi sửa: 42 ở 740×360 + 900×300).
+
 ## Rà soát thao tác & giao diện (v1.6.8)
 - **Thẻ thua khoá theo nút Chơi lại** (~0,35s): tap dồn lúc vừa chết rơi vào thẻ không còn bấm nhầm *Thách bạn / Xem lại / Thẻ ảnh / Đổi câu*; vẫn đang tap dồn thì khoá giữ thêm ~0,2s sau lần chạm cuối.
 - **Chip chế độ ở màn chờ** (Luyện tập · Ải · Thách đấu) tính là vùng nút: chạm hụt quanh *Chỉnh / ✕ Tắt / Đổi ải / ✕ Thoát / ✕ Bỏ* không vô tình bắt đầu ván.
