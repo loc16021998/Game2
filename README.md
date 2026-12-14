@@ -179,13 +179,14 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Bấm ⏸ ngay đầu ván: gợi ý "👆 Tap nhẹ, đều tay" từng vẽ đè lên chữ **TẠM DỪNG**. Giờ gợi ý ẩn trong lúc tạm dừng và đếm ngược 3-2-1; đồng hồ gợi ý cũng đứng yên → chơi tiếp thì hiện nốt phần thời gian còn lại.
 
 ## Kiểm thử e2e (Chrome headless)
-Ba bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
+Bốn bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
 
 | Lệnh | Kiểm gì | Thời gian |
 |---|---|---|
 | `npm run e2e` (`-- --repeat 10`) | **Thao tác chạm** trên bản dev, 23 kiểm tra / lượt: chạm hụt quanh nút ở màn chờ, chip Luyện tập, nút Back, tạm dừng / tiếp tục, tắt tiếng khi đang chơi, ẩn tab, phím P, tap dồn lúc chết (không bấm nhầm nút phụ, không chơi lại ngay), mở khoá rồi Chơi lại | ~9s / lượt |
 | `npm run e2e:layout` (`-- --only phone-360` · `-- --shots <thư mục>`) | **Bố cục** ở 9 kiểu máy (điện thoại 320/360/390, máy tính 1280×720 / 740×360 / 900×300, máy tính bảng cửa sổ thấp, máy gập tư thế quyển sách, điện thoại xoay ngang) × màn chờ (thường / ngày / luyện tập / ải / thách đấu), 7 bảng ở màn chờ, đang chơi, tạm dừng, màn thua, 5 bảng ở màn thua: nút bị che / chồng nhau / nhỏ hơn vùng chạm tối thiểu của máy đó, chữ bị cắt / tràn, phần tử ra ngoài màn. `--shots` lưu ảnh từng màn để soi bằng mắt | ~2,5 phút |
 | `npm run e2e:release` (`-- --no-build`) | **Bản build thật**: `npm run build` → `vite preview` → không lộ debug, đúng version, manifest + icon + `sw.js`, service worker điều khiển trang, **tải lại khi mất mạng vẫn chơi được**, luồng chơi bằng chạm thật, nút Back đóng bảng, không lỗi JS (28 kiểm tra) | ~15s + build |
+| `npm run e2e:notebook` | **Thông báo thưởng sổ tay** ("📖 Đủ chương / ĐỦ CẢ SỔ TAY!"): dựng sổ tay thiếu đúng câu ván sẽ ra (cố định `Math.random` + `?seed`) → mở bảng ngay khi thua thì thông báo không đè, đóng bảng mới hiện; bấm Chơi lại ngay thì không hiện giữa ván và vẫn hiện ở màn thua sau (7 kiểm tra) | ~20s |
 
 - Mỗi tình huống chạy ở ván riêng và chờ đúng trạng thái (không ngủ cố định); vị trí nút đo theo bố cục cuối (bỏ qua hoạt ảnh đang chạy) → kết quả ổn định giữa các lần chạy.
 - Biến môi trường: `E2E_PORT` (mặc định 5179 cho dev, 5180 cho preview), `E2E_DEBUG_PORT` (9333), `E2E_URL` (dùng server có sẵn).

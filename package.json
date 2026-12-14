@@ -15,7 +15,8 @@
     "deploy": "node scripts/deploy-pages.mjs",
     "e2e": "node e2e/run.mjs",
     "e2e:layout": "node e2e/layout.mjs",
-    "e2e:release": "node e2e/release.mjs"
+    "e2e:release": "node e2e/release.mjs",
+    "e2e:notebook": "node e2e/notebook.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
