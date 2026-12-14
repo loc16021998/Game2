@@ -2758,6 +2758,8 @@ game.setPractice(practice.on ? practice.stage : null);
 renderModeUI();
 applySettings();
 booted = true;
+// dấu hiệu "đã khởi động xong" cho kiểm thử e2e (cả bản dev lẫn bản build)
+document.documentElement.dataset.booted = '1';
 syncSky();
 if (incomingVs && challenge) setTimeout(() => toast(vsGreeting(challenge!), challenge!.taunt ? 4200 : 3200), 400);
 game.setGhost(settings.ghost ? loadGhost() : null);

@@ -166,11 +166,18 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
-## Kiểm thử thao tác chạm (e2e)
-- `npm run e2e` (hoặc `npm run e2e -- --repeat 10` để chạy nhiều lượt): tự bật Vite (cổng 5179) + Chrome headless (cổng gỡ lỗi 9333, hồ sơ tạm ngoài repo), giả lập chạm thật trên màn 360×640, xong tự tắt đúng 2 tiến trình đó.
-- 23 kiểm tra / lượt: chạm hụt quanh nút ở màn chờ, chip Luyện tập, nút Back, tạm dừng / tiếp tục, tắt tiếng khi đang chơi, ẩn tab, phím P, tap dồn lúc chết (không bấm nhầm nút phụ, không chơi lại ngay), mở khoá rồi Chơi lại.
-- Mỗi tình huống chạy ở 1 ván riêng và chờ đúng trạng thái (không ngủ cố định) → không phụ thuộc chim chết sớm / muộn; tap dồn đều ~50ms/lần. Kết quả: 10 lượt liên tiếp 230/230.
-- Cần Chrome (tự tìm ở đường dẫn cài đặt mặc định; khác thì đặt `CHROME_PATH`). Đổi cổng: `E2E_PORT`, `E2E_DEBUG_PORT`. Dùng server sẵn có: `E2E_URL`.
+## Kiểm thử e2e (Chrome headless)
+Ba bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
+
+| Lệnh | Kiểm gì | Thời gian |
+|---|---|---|
+| `npm run e2e` (`-- --repeat 10`) | **Thao tác chạm** trên bản dev, 23 kiểm tra / lượt: chạm hụt quanh nút ở màn chờ, chip Luyện tập, nút Back, tạm dừng / tiếp tục, tắt tiếng khi đang chơi, ẩn tab, phím P, tap dồn lúc chết (không bấm nhầm nút phụ, không chơi lại ngay), mở khoá rồi Chơi lại | ~9s / lượt |
+| `npm run e2e:layout` (`-- --only phone-360` · `-- --shots <thư mục>`) | **Bố cục** ở 9 kiểu máy (điện thoại 320/360/390, máy tính 1280×720 / 740×360 / 900×300, máy tính bảng cửa sổ thấp, máy gập tư thế quyển sách, điện thoại xoay ngang) × màn chờ (thường / ngày / luyện tập / ải / thách đấu), 7 bảng ở màn chờ, đang chơi, tạm dừng, màn thua, 5 bảng ở màn thua: nút bị che / chồng nhau / nhỏ hơn vùng chạm tối thiểu của máy đó, chữ bị cắt / tràn, phần tử ra ngoài màn. `--shots` lưu ảnh từng màn để soi bằng mắt | ~2,5 phút |
+| `npm run e2e:release` (`-- --no-build`) | **Bản build thật**: `npm run build` → `vite preview` → không lộ debug, đúng version, manifest + icon + `sw.js`, service worker điều khiển trang, **tải lại khi mất mạng vẫn chơi được**, luồng chơi bằng chạm thật, nút Back đóng bảng, không lỗi JS (28 kiểm tra) | ~15s + build |
+
+- Mỗi tình huống chạy ở ván riêng và chờ đúng trạng thái (không ngủ cố định); vị trí nút đo theo bố cục cuối (bỏ qua hoạt ảnh đang chạy) → kết quả ổn định giữa các lần chạy.
+- Biến môi trường: `E2E_PORT` (mặc định 5179 cho dev, 5180 cho preview), `E2E_DEBUG_PORT` (9333), `E2E_URL` (dùng server có sẵn).
+- Giới hạn: audit bố cục chỉ thấy phần tử HTML — chữ / hình vẽ trên canvas (HUD, gợi ý chạm) cần xem bằng ảnh `--shots`.
 
 ## Điện thoại gập (v1.6.11)
 - **Gập / mở khi đang chơi**: nhận biết "điện thoại hay màn lớn" được tính lại mỗi lần gập, mở, xoay, đổi cỡ cửa sổ (trước đây chỉ tính 1 lần lúc tải trang). Gập lại khi đang cầm ngang → hiện nhắc xoay dọc và tự tạm dừng.

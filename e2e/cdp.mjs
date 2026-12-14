@@ -1,9 +1,14 @@
 // Kết nối tối giản tới Chrome qua DevTools Protocol (không cần thư viện ngoài, dùng WebSocket có sẵn của Node).
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function connect(debugPort) {
-  const list = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
-  const page = list.find((t) => t.type === 'page');
+/**
+ * Kết nối tới tab đầu tiên, hoặc (newTab) mở tab mới riêng — giả lập cảm ứng đã bật thì không tắt hẳn được trong
+ * cùng tab (vẫn báo pointer: coarse), nên mỗi kiểu máy chạy ở tab mới cho sạch. close() đóng luôn tab mới.
+ */
+export async function connect(debugPort, { newTab = false } = {}) {
+  const page = newTab
+    ? await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json()
+    : (await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()).find((t) => t.type === 'page');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r));
   let id = 0;
@@ -48,21 +53,40 @@ export async function connect(debugPort) {
       await sleep(25);
     }
   };
+  /**
+   * Tâm của phần tử theo BỐ CỤC CUỐI (bỏ qua transform đang chạy, vd thẻ thua đang rơi xuống):
+   * đo bằng getBoundingClientRect lúc hoạt ảnh chạy sẽ ra vị trí sai → chạm trúng nút khác.
+   */
+  const layoutCenter = (sel) =>
+    ev(`(() => { const el = document.querySelector('${sel}'); if (!el) return null; let x = 0, y = 0;
+      for (let e = el; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+      for (let e = el.parentElement; e; e = e.parentElement) { x -= e.scrollLeft; y -= e.scrollTop; }
+      return { cx: x + el.offsetWidth / 2, cy: y + el.offsetHeight / 2 }; })()`);
   /** chờ tới khi biểu thức JS đúng (hỏi mỗi 10ms); hết hạn → false */
   const waitFor = async (expr, timeoutMs = 8000) => {
     const end = Date.now() + timeoutMs;
     while (Date.now() < end) {
-      if (await ev(`!!(${expr})`)) return true;
+      if (await ev(`(async () => !!(await (${expr})))()`)) return true; // biểu thức trả Promise cũng được
       await sleep(10);
     }
     return false;
   };
   const nav = async (url) => {
+    // trang cũ còn hiện tới lúc trang mới thay chỗ → xoá dấu đã-khởi-động của nó trước, khỏi nhận nhầm
+    await ev("document.documentElement && (document.documentElement.dataset.booted = '0')").catch(() => {});
     await send('Page.navigate', { url });
     await sleep(300);
-    await waitFor(`document.readyState === 'complete' && typeof game !== 'undefined'`, 15000);
+    await waitFor(`document.readyState === 'complete' && document.documentElement.dataset.booted === '1'`, 15000);
   };
   await send('Runtime.enable');
   await send('Page.enable');
-  return { send, ev, key, tap, mash, waitFor, nav, errors, close: () => ws.close() };
+  const shot = async (file) => {
+    const r = await send('Page.captureScreenshot', { format: 'png' });
+    (await import('node:fs')).writeFileSync(file, Buffer.from(r.result.data, 'base64'));
+  };
+  const close = async () => {
+    ws.close();
+    if (newTab) await fetch(`http://127.0.0.1:${debugPort}/json/close/${page.id}`).catch(() => {});
+  };
+  return { send, ev, key, tap, mash, layoutCenter, waitFor, nav, shot, errors, close };
 }

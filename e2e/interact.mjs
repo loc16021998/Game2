@@ -88,7 +88,7 @@ export async function runInteract(c, base) {
   await c.waitFor(`game.state === 'playing'`, 2000);
   ok(await c.waitFor(`game.state === 'over'`, 10000), 'chim rơi → màn thua');
   const guard = await c.ev(`document.getElementById('screen-over').classList.contains('guard')`);
-  const share = await rect('#btn-share');
+  const share = await c.layoutCenter('#btn-share');
   await c.mash(share.cx, share.cy, 8);
   const stateAfterMash = await st();
   ok(guard, 'thẻ thua đang khoá ngay lúc vừa chết');
