@@ -349,6 +349,7 @@ export class Game implements DebugControls {
       this.restarting = false;
     }
     this.screen.fadeIn(SCREEN_FX.TRANSITION.restartIn);
+    this.sfx.cancelFail(); // chơi lại ngay: tiếng thua (nếu còn) không đè lên ván mới
     this.input();
   }
 
@@ -700,7 +701,14 @@ export class Game implements DebugControls {
     b.physics(dt);
     b.updateVisuals(dt, false);
 
-    for (const o of this.obstacles) o.update(dt, speed, b.x, this.onFakeoutWarn);
+    for (const o of this.obstacles) {
+      o.update(dt, speed, b.x, this.onFakeoutWarn);
+      // âm báo động: đúng 1 lần mỗi bẫy, lúc bước vào pha báo động (cùng lúc đầu ống bắt đầu rung)
+      if (!o.telegraphed && o.alertK >= 0) {
+        o.telegraphed = true;
+        this.sfx.trapTelegraph();
+      }
+    }
     for (const k of this.pickups) k.update(dt, speed);
     // lọc tại chỗ (120 lần/giây) — không tạo mảng mới mỗi bước
     keepWhere(this.obstacles, isOnScreen);
@@ -845,7 +853,6 @@ export class Game implements DebugControls {
   }
 
   private readonly onFakeoutWarn = (): void => {
-    this.sfx.warn();
     this.warnPulse = 1;
     this.screen.play('fakeoutWarn');
   };
@@ -949,7 +956,9 @@ export class Game implements DebugControls {
 
     const star = k.kind === 'combo_star';
     if (star) this.starsTaken++;
+    const riskyGrab = k.placement === 'lip' || k.placement === 'trap' || k.isBait;
     if (star) this.sfx.star(this.combo);
+    else if (riskyGrab) this.sfx.riskPickup(this.combo);
     else this.sfx.coin(this.combo);
     this.screen.play(star ? 'star' : 'coin');
     this.hooks.haptic?.(star ? 'star' : 'coin');

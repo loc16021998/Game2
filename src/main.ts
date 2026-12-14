@@ -3109,11 +3109,7 @@ window.addEventListener('pageshow', (e) => {
   acc = 0;
   sfx.allowResume();
 });
-// iOS chỉ cho mở âm thanh ở touchend / click (pointerdown sinh từ touchstart không đủ) → thử mở ở mọi lần nhả tay.
-// capture + passive: chạy trước mọi handler, không chặn gì, tự gỡ khi âm thanh đã chạy.
-const unlockAudio = (): void => {
-  sfx.unlock();
-  if (sfx.running) for (const t of ['touchend', 'click'] as const) document.removeEventListener(t, unlockAudio, true);
-};
-for (const t of ['touchend', 'click'] as const) document.addEventListener(t, unlockAudio, { capture: true, passive: true });
+// Tự mở / mở lại âm thanh ở mọi thao tác (pointerdown, touchend, click, keydown — capture + passive, không chặn gì).
+// iOS chỉ nhận touchend / click; sau cuộc gọi / chuyển app (state "interrupted") lần chạm kế tiếp tự resume.
+sfx.installAutoUnlock(document);
 window.addEventListener('focus', () => sfx.allowResume());

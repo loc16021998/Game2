@@ -166,6 +166,11 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Bộ âm thanh tổng hợp (v1.6.6)
+- Toàn bộ tiếng vẫn tổng hợp bằng Web Audio (không file). Tách 3 lớp: **bảng thông số** `src/config/sfx.ts`, **lõi** `src/audio/SynthEngine.ts` (bus, voice pool, chống tràn node), **công thức tiếng** `src/audio/Sfx.ts`. Hướng dẫn chỉnh + 12 mốc test trên điện thoại: [docs/am-thanh.md](docs/am-thanh.md).
+- Làm lại 5 nhóm: `flap` (gió + "phụp" mềm, lệch cao độ ±45 cent, tap dồn nhỏ lại), `trap_telegraph` (1 lần / bẫy, đúng lúc vào pha báo động), `near_miss` ("vút" doppler), `risk_pickup` + combo (arpeggio đi lên, +1 bán cung / bậc, trần +7), `bonk` + `fail` ("bộp" + 3 nốt rớt nhịp, hết sau ~0,5s, bị cắt khi chơi lại).
+- `masterGain` riêng cho tắt tiếng (hiệu ứng + nhạc đồng bộ), `sfxBus` / `musicBus` cho 2 thanh âm lượng; giới hạn voice theo nhóm + toàn cục (24); tự mở / mở lại AudioContext ở mọi thao tác (pointerdown / touchend / click / keydown).
+
 ## Biểu cảm · vệt bay · cảnh báo bẫy (v1.6.5)
 - **Biểu cảm** (`Bird.ts`): `normal`, `flap` (co giãn + nheo mắt gắng sức), `falling` (rơi sâu: nhìn xuống + mồ hôi, thân vươn theo hướng lao), `panic` (sát mép / vừa thoát chết sát nút: mắt to, run nhẹ, mồ hôi văng), `happy`, `excited` (vật phẩm rủi ro / combo: mắt sao), `bonk` (va chạm: thân bẹp + mắt X → mắt xoáy). Ngưỡng ở `EXPRESSION` (`src/config/effects.ts`).
 - **Vệt bay**: bóng mờ sau mốc 10 điểm / lên stage và khi combo ≥ 3; tia sáng 4 cánh tại mép vừa lướt sát; vòng sóng + mảnh vỡ màu ống tại **đúng điểm va chạm** (`MOTION_FX`).

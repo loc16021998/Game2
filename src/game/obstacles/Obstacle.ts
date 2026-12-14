@@ -184,8 +184,11 @@ export class Obstacle {
     return [p.light, p.base, p.dark];
   }
 
+  /** Game đã phát âm báo động cho bẫy này chưa (1 lần / bẫy). */
+  telegraphed = false;
+
   /** 0..1 trong pha báo động (cuối pha cảnh báo), −1 nếu chưa tới / không cảnh báo. */
-  private get alertK(): number {
+  get alertK(): number {
     if (this.fake !== 'warning') return -1;
     const wt = OBSTACLE.fakeout.warnTime;
     const A = Math.min(TRAP_CUE.ALERT, wt);
