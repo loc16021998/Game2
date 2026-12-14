@@ -166,6 +166,14 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Rà soát thao tác & giao diện (v1.6.8)
+- **Thẻ thua khoá theo nút Chơi lại** (~0,35s): tap dồn lúc vừa chết rơi vào thẻ không còn bấm nhầm *Thách bạn / Xem lại / Thẻ ảnh / Đổi câu*; vẫn đang tap dồn thì khoá giữ thêm ~0,2s sau lần chạm cuối.
+- **Chip chế độ ở màn chờ** (Luyện tập · Ải · Thách đấu) tính là vùng nút: chạm hụt quanh *Chỉnh / ✕ Tắt / Đổi ải / ✕ Thoát / ✕ Bỏ* không vô tình bắt đầu ván.
+- **Chip stage trên HUD mờ dần** khi chim bay sát trần (chim nằm ngay dưới chip) → không bị che đúng lúc nguy hiểm.
+- Màn tạm dừng: điện thoại hiện "Chạm màn hình để tiếp tục", máy tính "Click / Space để tiếp tục".
+- **Thẻ ảnh** dùng đúng nhãn câu thoại đang hiện (✨ CÂU HIẾM tím, gói giọng, lời nhắn thách đấu; nhãn dài tự thu nhỏ); câu đã có ngoặc kép không bị bọc 2 lần (““…””) ở cả thẻ ảnh lẫn văn bản chia sẻ.
+- Nhãn "📖 MỚI" ở màn thua: vùng chạm vô hình nới lên ≥ 45px trên màn 320px.
+
 ## Tối ưu máy yếu: bộ nhớ & DPR (v1.6.7)
 - Bộ ghi replay (60 khung/giây) **tái sử dụng khung cũ** thay vì tạo mới; vệt bay và tuyết / cánh mai dùng lại object → cấp phát khi chơi ~79 → ~20 KB/s (ít lần dừng GC giữa ván trên điện thoại yếu).
 - Máy bị phát hiện yếu: canvas hạ từ DPR 2 xuống **1,5** (ít hơn ~44% pixel), chớp màn hình chỉ tô 1 lớp mạnh nhất.

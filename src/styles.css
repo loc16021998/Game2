@@ -2237,7 +2237,7 @@ textarea {
 .roast-actions .fav-btn::after {
   content: '';
   position: absolute;
-  inset: -12px 0;
+  inset: -14px 0; /* nhãn chỉ cao ~17px ở màn 320px → vùng chạm ≥ 45px */
 }
 .roast-actions .fav-btn::after {
   inset: -4px 0;
@@ -3055,4 +3055,10 @@ textarea {
   /* left: 50% làm khung tự co về nửa bề ngang → chữ bẻ 3 dòng; max-content → 1–2 dòng gọn */
   width: max-content;
   max-width: 88cqw;
+}
+
+/* v1.6.8: trong ~0,35s khoá Chơi lại, mọi nút của thẻ thua cũng không nhận chạm (tap dồn lúc vừa chết
+   rơi vào thẻ → bị bỏ qua, không mở nhầm Thách bạn / Xem lại / Thẻ ảnh) */
+#screen-over.guard .card button {
+  pointer-events: none;
 }

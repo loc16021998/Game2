@@ -1,7 +1,7 @@
 import { SHARE, displayUrl } from '../config/share';
 import { FONT } from '../game/config';
 import { Bird } from '../game/Bird';
-import type { ShareResult } from './share';
+import { quoted, type ShareResult } from './share';
 
 const INK = '#2b1d0e';
 const PAPER = '#fff8e1';
@@ -118,13 +118,16 @@ export function renderResultCard(d: ShareResult): HTMLCanvasElement {
   rr(c, cx + 50, y, cw - 100, 300, 30);
   c.stroke();
   c.setLineDash([]);
-  const tag = d.lineKind === 'excuse' ? '🛡️ LÝ DO CHÍNH ĐÁNG' : '🔥 CÀ KHỊA';
-  c.font = font(900, 30);
-  const tw = c.measureText(tag).width + 48;
-  pill(c, W / 2 - tw / 2, y - 26, tw, 52, d.lineKind === 'excuse' ? '#4d7cff' : '#ff6b35', null, tag, font(900, 30), '#ffffff');
+  const tag = d.lineTag || (d.lineKind === 'excuse' ? '🛡️ LÝ DO CHÍNH ĐÁNG' : '🔥 CÀ KHỊA');
+  // nhãn dài (tên người thách 16 ký tự…) → thu nhỏ chữ cho vừa khung câu thoại
+  let tagPx = 30;
+  c.font = font(900, tagPx);
+  while (tagPx > 20 && c.measureText(tag).width + 48 > cw - 140) c.font = font(900, (tagPx -= 2));
+  const tw = Math.min(cw - 140, c.measureText(tag).width + 48);
+  pill(c, W / 2 - tw / 2, y - 26, tw, 52, d.lineRare ? '#9b4dff' : d.lineKind === 'excuse' ? '#4d7cff' : '#ff6b35', null, tag, font(900, tagPx), '#ffffff');
 
   c.font = font(800, 46);
-  const lines = wrap(c, `“${d.line}”`, cw - 180).slice(0, 4);
+  const lines = wrap(c, quoted(d.line), cw - 180).slice(0, 4);
   const lh = 60;
   const ty = y + 150 - ((lines.length - 1) * lh) / 2;
   c.fillStyle = INK;

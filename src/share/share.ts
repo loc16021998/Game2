@@ -12,6 +12,10 @@ export interface ShareResult {
   greedLabel: string | null;
   line: string;
   lineKind: 'roast' | 'excuse';
+  /** nhãn câu thoại đúng như màn thua đang hiện (✨ CÂU HIẾM, gói giọng, thách đấu…); thiếu → theo lineKind */
+  lineTag?: string | null;
+  /** câu hiếm → nhãn tím trên thẻ ảnh */
+  lineRare?: boolean;
   maxCombo: number;
   stageColors: readonly [string, string];
   hills: readonly [string, string];
@@ -28,6 +32,12 @@ export interface ShareResult {
 
 export type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'manual';
 
+/** Bọc câu thoại trong “…”; câu đã nằm trọn trong ngoặc kép (lời nhắn thách đấu) thì giữ nguyên, không bọc 2 lần. */
+export function quoted(line: string): string {
+  const t = line.trim();
+  return /^[“"«][^]*[”"»]$/.test(t) && t.length > 1 ? `“${t.slice(1, -1)}”` : `“${t}”`;
+}
+
 export function buildShareText(d: ShareResult, withUrl: boolean): string {
   const lines = [
     d.dailyLabel
@@ -35,7 +45,7 @@ export function buildShareText(d: ShareResult, withUrl: boolean): string {
       : `🐦 ${SHARE.GAME_NAME}: ${d.score} điểm${d.isNewBest ? ' — KỶ LỤC MỚI! 🏆' : ` (Best ${d.best})`}`,
     `${d.rank.icon} Danh hiệu: ${d.rank.name}`,
     `💀 ${stripEmoji(d.deathLabel)}${d.greedLabel ? ` · ${stripEmoji(d.greedLabel)}` : ''}`,
-    `“${d.line}”`,
+    quoted(d.line),
   ];
   if (d.vs) lines.splice(1, 0, d.vs.win ? `⚔️ Đã vượt mặt ${d.vs.name} (${d.vs.target} điểm)!` : `⚔️ Đang phục thù ${d.vs.name} (${d.vs.target} điểm)`);
   if (d.challengeUrl) {

@@ -133,6 +133,8 @@ const COMBO_COLORS = ['#ffffff', '#ffe37a', '#ffb347', '#ff7a59'] as const;
 const safeCenter = (o: Obstacle): number => (o.kind === 'fakeout_gap' ? (o.toTop + o.toBot) / 2 : o.centerY);
 /** chip stage nằm bên phải nút ⏸ (nút ≥ 44px ở góc trái) */
 const HUD_CHIP_X = 66;
+/** độ mờ thêm của chip stage khi chim bay sát (0 = không mờ, 0.7 = còn 30%) */
+const HUD_NEAR_FADE = 0.7;
 
 export class Game implements DebugControls {
   state: GameState = 'ready';
@@ -1559,7 +1561,7 @@ export class Game implements DebugControls {
       c.restore();
     } else {
       this.text(c, '⏸ TẠM DỪNG', WORLD.W / 2, WORLD.H * 0.4, 34, '#ffffff');
-      this.text(c, 'Chạm / Space để tiếp tục', WORLD.W / 2, WORLD.H * 0.4 + 40, 15, '#ffd23f');
+      this.text(c, this.tapCue.desktop ? 'Click / Space để tiếp tục' : 'Chạm màn hình để tiếp tục', WORLD.W / 2, WORLD.H * 0.4 + 40, 15, '#ffd23f');
     }
   }
 
@@ -1635,6 +1637,11 @@ export class Game implements DebugControls {
       c.font = `800 11px ${FONT}`;
       const label = this.practiceStart !== null ? `🐢 ${st.label}` : this.mode === 'daily' ? `📅 ${st.label}` : this.mode === 'challenge' ? `⚔️ ${st.label}` : this.mode === 'quest' ? `🗺️ ${st.label}` : st.label;
       const w = c.measureText(label).width + 30;
+      // chim bay sát trần (x = 96 nằm ngay dưới chip) → chip mờ dần, không che chim đúng lúc nguy hiểm nhất
+      const chipBottom = this.target || (this.mode === 'quest' && this.quest) ? 59 : 36;
+      const near = Math.min(1, Math.max(0, (chipBottom + 18 - (this.bird.y - BIRD.RADIUS)) / 24));
+      c.save();
+      c.globalAlpha = 1 - HUD_NEAR_FADE * near;
       c.fillStyle = 'rgba(0,0,0,0.35)';
       c.beginPath();
       c.roundRect(HUD_CHIP_X, 14, w, 22, 11);
@@ -1648,6 +1655,7 @@ export class Game implements DebugControls {
       c.fillText(label, HUD_CHIP_X + 21, 25.5);
       if (this.target) this.renderTargetChip(c);
       else if (this.mode === 'quest' && this.quest) this.renderQuestChip(c);
+      c.restore();
     }
 
     // toast stage mới — nhỏ, ở trên cao, không chặn gì

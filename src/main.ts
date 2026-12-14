@@ -938,11 +938,30 @@ function lockRetry(): void {
   btnRetry.style.setProperty('--lock-ms', `${ms}ms`);
   btnRetry.classList.add('locked');
   clearTimeout(lockTimer);
+  // cả thẻ thua khoá theo: tap dồn lúc chết không được bấm nhầm Xem lại / Thách bạn / Thẻ ảnh / Đổi câu…
+  screenOver.classList.add('guard');
+  clearTimeout(guardTimer);
   lockTimer = window.setTimeout(() => {
     btnRetry.classList.remove('locked');
     if (!isSheetOpen()) btnRetry.focus({ preventScroll: true });
   }, ms);
+  guardUntil = performance.now() + ms;
+  guardTimer = window.setTimeout(() => screenOver.classList.remove('guard'), ms);
 }
+/** còn đang tap dồn khi hết khoá → nút phụ của thẻ thua mở thêm một nhịp sau lần chạm cuối */
+const GUARD_MASH_MS = 220;
+let guardTimer = 0;
+let guardUntil = 0;
+screenOver.addEventListener(
+  'pointerdown',
+  () => {
+    if (!screenOver.classList.contains('guard')) return;
+    clearTimeout(guardTimer);
+    const wait = Math.max(GUARD_MASH_MS, guardUntil - performance.now());
+    guardTimer = window.setTimeout(() => screenOver.classList.remove('guard'), wait);
+  },
+  { capture: true, passive: true },
+);
 
 let prevState: GameState = 'ready';
 /** Tô phần màn hình thừa phía trên theo màu trời của stage (CSS --sky-top) + màu thanh trạng thái Android. */
@@ -1506,6 +1525,8 @@ function shareData(): ShareResult | null {
     greedLabel: r.greed ? GREED_LABEL[r.greed] : null,
     line: last.roast.text,
     lineKind: last.roast.kind,
+    lineTag: el.roastTag.textContent?.trim() || null,
+    lineRare: el.roastTag.dataset.kind === 'rare',
     maxCombo: r.maxCombo,
     stageColors: stage.sky,
     hills: stage.hills,
@@ -2847,10 +2868,13 @@ function inUiStrip(e: PointerEvent): boolean {
   const a = app.getBoundingClientRect();
   const top = (btnMute.getBoundingClientRect().bottom || a.top) - a.top;
   if (e.clientY - a.top <= top + 6) return true;
-  const row = document.querySelector<HTMLElement>('#screen-ready .ready-row');
-  if (!row) return false;
-  const r = row.getBoundingClientRect();
-  return r.height > 0 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6 && e.clientX >= r.left - 6 && e.clientX <= r.right + 6;
+  // hàng nút dưới + chip chế độ có nút chữ nhỏ (Luyện tập: Chỉnh / ✕ Tắt, Ải: Đổi ải / ✕ Thoát, Thách đấu: ✕ Bỏ):
+  // chạm hụt quanh các nút đó không được vô tình bắt đầu ván
+  for (const el of document.querySelectorAll<HTMLElement>('#screen-ready .ready-row, #screen-ready .vs-chip:not([hidden])')) {
+    const r = el.getBoundingClientRect();
+    if (r.height > 0 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6 && e.clientX >= r.left - 6 && e.clientX <= r.right + 6) return true;
+  }
+  return false;
 }
 
 // Nút tiện ích (Mute, Daily, Cài đặt, Pause, hàng nút màn chờ…): chặn nổi bọt ngay ở nút →
