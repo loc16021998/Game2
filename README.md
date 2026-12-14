@@ -166,6 +166,9 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Thông báo "Đủ chương sổ tay" không đè bảng (v1.6.14)
+- Thông báo **📖 Đủ chương… / ĐỦ CẢ SỔ TAY!** (hiện 1,3 giây sau khi thua) từng đè lên bảng người chơi vừa mở và hiện cả lúc đang chơi nếu bấm Chơi lại ngay. Giờ nó chờ đóng bảng mới hiện; nếu đã vào ván mới thì **giữ lại**, hiện ở màn thua ván sau (thưởng không bị mất thông báo). Tiếng + rung đi kèm cũng phát đúng lúc thông báo hiện.
+
 ## Rà soát toàn bộ lần 2 (v1.6.13)
 - **Lỗi JS khi bỏ thách đấu nhanh**: mở link thách đấu rồi bấm ✕ Bỏ trong 0,4 giây đầu → lời chào thách đấu đọc dữ liệu đã bị xoá và văng lỗi. Giờ lời chào soạn đúng lúc hiện, thách đấu đã bỏ thì thôi không chào.
 - **Thông báo che bảng vừa mở**: lời chào sự kiện, "Lên cấp", "Đủ xu mua", "Bóng ma mới" hiện trễ vài trăm ms nên hay đè lên nút trong bảng người chơi vừa mở. Giờ mở bảng thì thông báo cũ tắt; thông báo trễ chờ đến khi đóng bảng mới hiện (bỏ hẳn nếu đã vào ván).

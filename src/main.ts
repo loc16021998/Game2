@@ -324,18 +324,30 @@ let freshPack: VoicePack | null = null;
 
 let toastTimer = 0;
 /**
- * Thông báo tự bật trễ (lời chào sự kiện / thách đấu lúc mở game; lên cấp, đủ xu, bóng ma mới sau ván): nếu người chơi đang mở bảng thì ĐỢI đóng bảng
+ * Thông báo tự bật trễ (lời chào sự kiện / thách đấu lúc mở game; lên cấp, đủ xu, bóng ma mới, đủ chương sổ tay sau ván): nếu người chơi đang mở bảng thì ĐỢI đóng bảng
  * rồi mới hiện (khỏi đè nội dung bảng); đã vào ván thì bỏ (lúc chơi toast vốn bị ẩn, chip sự kiện vẫn ở màn chờ).
  */
-function ambientToast(msg: string | (() => string | null), ms: number, waitedMs = 0): void {
-  if (game.state === 'playing' || game.state === 'dying') return;
+function ambientToast(
+  msg: string | (() => string | null),
+  ms: number,
+  opts: { keep?: boolean; onShow?: () => void } = {},
+  waitedMs = 0,
+): void {
+  const again = (w: number): void => void window.setTimeout(() => ambientToast(msg, ms, opts, w), 400);
+  if (game.state === 'playing' || game.state === 'dying') {
+    // keep: thông báo phần thưởng (đủ chương sổ tay) không được mất → đợi hết ván, hiện ở màn thua
+    if (opts.keep) again(waitedMs);
+    return;
+  }
   if (isSheetOpen() && waitedMs < 60_000) {
-    window.setTimeout(() => ambientToast(msg, ms, waitedMs + 400), 400);
+    again(waitedMs + 400);
     return;
   }
   // nội dung soạn ĐÚNG LÚC hiện (vd lời chào thách đấu: người chơi có thể đã bấm ✕ Bỏ trong lúc chờ → không hiện)
   const text = typeof msg === 'function' ? msg() : msg;
-  if (text) toast(text, ms);
+  if (!text) return;
+  toast(text, ms);
+  opts.onShow?.();
 }
 
 function toast(msg: string, ms = 2200): void {
@@ -389,11 +401,17 @@ function collect(raw: string): void {
     saveWallet(wallet);
     renderCoins(true);
     const msg = res.allNow ? `📖 ĐỦ CẢ SỔ TAY! +${res.coins} xu` : `📖 Đủ chương “${res.completed?.name}”! +${res.coins} xu`;
-    setTimeout(() => {
-      toast(msg, 2800);
-      sfx.badge();
-      haptic('star');
-    }, 1300);
+    setTimeout(
+      () =>
+        ambientToast(msg, 2800, {
+          keep: true,
+          onShow: () => {
+            sfx.badge();
+            haptic('star');
+          },
+        }),
+      1300,
+    );
   }
 }
 
