@@ -2866,6 +2866,8 @@ app.addEventListener('pointerdown', onTapDown, { passive: false });
  */
 function inUiStrip(e: PointerEvent): boolean {
   const a = app.getBoundingClientRect();
+  // bên cạnh khung (nửa màn kia của máy gập kiểu quyển sách) là bàn chạm, không phải dải nút
+  if (e.clientX < a.left || e.clientX > a.right) return false;
   const top = (btnMute.getBoundingClientRect().bottom || a.top) - a.top;
   if (e.clientY - a.top <= top + 6) return true;
   // hàng nút dưới + chip chế độ có nút chữ nhỏ (Luyện tập: Chỉnh / ✕ Tắt, Ải: Đổi ải / ✕ Thoát, Thách đấu: ✕ Bỏ):
@@ -3155,12 +3157,26 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('blur', () => game.pause());
 // điện thoại xoay ngang → lớp nhắc xoay dọc che game → tạm dừng cho khỏi chết oan
-// chỉ điện thoại (cạnh ngắn của màn hình < 600px) mới nhắc xoay dọc; máy tính bảng chia đôi màn hình / cửa sổ thấp
-// vẫn chơi được (nút co theo khung, xem --tap trong styles.css) thay vì bị lớp nhắc che kín
-const isPhone = Math.min(screen.width, screen.height) < 600;
-document.documentElement.classList.toggle('phone', isPhone);
+// Nhắc "xoay dọc" chỉ khi xoay thật sự giúp được: màn điện thoại dài (cạnh ngắn < 600px, tỉ lệ ≥ 1,5).
+// Máy tính bảng / cửa sổ thấp, màn trong của điện thoại gập (gần vuông) và màn ngoài nhỏ gần vuông của máy gập dọc
+// → không nhắc, nút co theo khung (--tap trong styles.css). Tính lại mỗi lần gập / mở / xoay / đổi cỡ cửa sổ.
 const landscapeMq = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+let isPhone = false;
+function classifyScreen(): void {
+  const short = Math.min(screen.width, screen.height);
+  const long = Math.max(screen.width, screen.height);
+  const phone = short > 0 && short < 600 && long / short >= 1.5;
+  if (phone === isPhone) return;
+  isPhone = phone;
+  document.documentElement.classList.toggle('phone', phone);
+  // vừa gập máy lại khi đang cầm ngang → lớp nhắc hiện ra ngay → tạm dừng như khi xoay
+  if (phone && landscapeMq.matches) game.pause();
+}
+classifyScreen();
+window.addEventListener('resize', classifyScreen);
+screen.orientation?.addEventListener?.('change', classifyScreen);
 landscapeMq.addEventListener?.('change', (e) => {
+  classifyScreen();
   if (e.matches && isPhone) game.pause();
 });
 window.addEventListener('pagehide', onLeave);

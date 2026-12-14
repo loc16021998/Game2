@@ -166,6 +166,12 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Điện thoại gập (v1.6.11)
+- **Gập / mở khi đang chơi**: nhận biết "điện thoại hay màn lớn" được tính lại mỗi lần gập, mở, xoay, đổi cỡ cửa sổ (trước đây chỉ tính 1 lần lúc tải trang). Gập lại khi đang cầm ngang → hiện nhắc xoay dọc và tự tạm dừng.
+- **Nhắc "Xoay dọc" chỉ khi xoay thật sự giúp được**: màn dài kiểu điện thoại (cạnh ngắn < 600px, tỉ lệ ≥ 1,5). Màn trong gần vuông của máy gập ngang và màn ngoài nhỏ gần vuông của máy gập dọc → không nhắc, nút co theo khung.
+- **Gập dở** (Viewport Segments API, Chrome Android 138+): tư thế *quyển sách* (nếp dọc) → game nằm trọn nửa trái; tư thế *laptop* (nếp ngang) → game nằm trọn nửa trên. Nửa còn lại là bàn chạm ("👆 Chạm nửa này cũng vỗ cánh"). Mở phẳng → bố cục như cũ.
+- Kiểm tra giả lập (Chrome DevTools Protocol: kích thước màn ngoài / màn trong, nếp gấp dọc / ngang): 11/11.
+
 ## Máy tính bảng cảm ứng, cửa sổ thấp (v1.6.10)
 - Màn cảm ứng: `--tap: clamp(30px, 14cqw, 44px)`. Khung game ≥ ~315px ngang (mọi điện thoại cầm dọc) vẫn đúng **44px**; khung hẹp hơn (máy tính bảng chia đôi màn hình, cửa sổ thấp) thì nút co theo khung nhưng không dưới 30px → không còn nút đè nhau.
 - Lớp nhắc "Xoay dọc màn hình" (và tự tạm dừng khi xoay) **chỉ còn trên điện thoại** (cạnh ngắn màn hình < 600px). Máy tính bảng ở cửa sổ ngang thấp vẫn chơi được thay vì bị che kín.

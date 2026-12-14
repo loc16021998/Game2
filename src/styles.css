@@ -3074,6 +3074,46 @@ textarea {
     --tap: 26px;
   }
 }
+/* v1.6.11: điện thoại gập đang gập dở (Viewport Segments API, Chrome Android 138+).
+   Khung game không nằm vắt qua nếp gấp: tư thế "quyển sách" (nếp dọc) → game ở nửa trái, tư thế "laptop" (nếp ngang)
+   → game ở nửa trên. Nửa còn lại là bàn chạm: chạm vào đó cũng vỗ cánh (main.ts: chạm nền body). Máy mở phẳng /
+   trình duyệt không hỗ trợ → không có segment → bố cục như cũ. */
+@media (horizontal-viewport-segments: 2) {
+  body {
+    padding: 0;
+    grid-template-columns: env(viewport-segment-width 0 0) env(viewport-segment-width 1 0);
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+  #app {
+    --avail-w: env(viewport-segment-width 0 0);
+    --avail-h: env(viewport-segment-height 0 0);
+  }
+}
+@media (vertical-viewport-segments: 2) {
+  body {
+    padding: 0;
+    grid-template-rows: env(viewport-segment-height 0 0) env(viewport-segment-height 0 1);
+    row-gap: calc(env(viewport-segment-top 0 1) - env(viewport-segment-bottom 0 0));
+  }
+  #app {
+    --avail-w: env(viewport-segment-width 0 0);
+    --avail-h: env(viewport-segment-height 0 0);
+  }
+}
+@media (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2) {
+  body::after {
+    content: '👆 Chạm nửa này cũng vỗ cánh';
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: rgba(255, 255, 255, 0.55);
+    border: 2px dashed rgba(255, 255, 255, 0.25);
+    pointer-events: none;
+  }
+}
+
 /* v1.6.10: màn cảm ứng (máy tính bảng chia đôi màn hình, cửa sổ thấp): khung ≥ ~315px ngang vẫn đủ 44px;
    khung hẹp hơn thì vùng chạm co theo khung (14% bề ngang) nhưng không dưới 30px — vẫn dễ bấm bằng ngón tay.
    cqw tính theo khung game (#app là container) ở nơi dùng biến. */
