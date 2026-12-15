@@ -1,7 +1,7 @@
 /**
- * CẤU HÌNH BẢNG XẾP HẠNG ONLINE.
+ * CẤU HÌNH MÁY CHỦ ONLINE (bảng xếp hạng + thống kê ẩn danh + nhận góp ý).
  *  - URL: địa chỉ máy chủ (server/worker.js đã deploy, hoặc `npm run lb:dev` → http://localhost:8787).
- *    Để '' → tắt online, chỉ còn tab "Của tôi" (kỷ lục trên máy).
+ *    Để '' → tắt hết phần online: chỉ còn tab "Của tôi", góp ý bằng Copy, không gửi gì đi đâu.
  *  - Có thể ghi đè lúc build/dev bằng biến môi trường:  VITE_LB_URL=https://... npm run build
  */
 export const LEADERBOARD = {

@@ -1,6 +1,6 @@
 /**
  * Lõi bảng xếp hạng Flap Roast — KHÔNG phụ thuộc nền tảng.
- * Dùng chung cho server/dev-server.mjs (Node + file JSON) và server/worker.js (Cloudflare Worker + KV).
+ * Dùng chung cho server/dev-server.mjs (Node + SQLite) và server/worker.js (Cloudflare Worker + D1).
  *
  * API (JSON, CORS mở):
  *   GET  /api/health
@@ -8,9 +8,10 @@
  *        → { board, total, top: [{ rank, name, score, skin, me }], me: { rank, score } | null }
  *   POST /api/scores  { player, name, score, pipes, durationMs, board, skin, v }
  *        → { ok, rank, total, best, improved }
- *   POST /api/name    { player, name }  → đổi tên trên bảng "all" + bảng ngày hôm nay
+ *   POST /api/name    { player, name }  → đổi tên trên mọi bảng
  *
- * Lưu trữ: mỗi bảng là 1 khóa `board:<id>` = { entries: { [player]: { name, score, skin, at } } }.
+ * Lưu trữ: bảng SQL `scores` (server/schema.sql), mỗi người 1 dòng / bảng.
+ * Thống kê ẩn danh, góp ý, trang quản trị: server/metrics.mjs.
  * Chỉ giữ điểm CAO NHẤT của mỗi người trên mỗi bảng.
  *
  * ⚠️ Game chạy ở client nên không thể chống gian lận tuyệt đối. Lõi này chỉ chặn điểm phi lý
@@ -28,6 +29,8 @@ export const LIMITS = {
   /** mỗi ống: +1, vật phẩm tối đa +3 và thưởng combo tối đa +3 → ≤ 7đ/ống */
   MAX_POINTS_PER_PIPE: 7,
   RATE_MS: 3000,
+  /** bảng ngày cũ hơn N ngày → xoá */
+  KEEP_DAILY_DAYS: 14,
 };
 
 const BAD_WORDS = ['địt', 'đụ', 'lồn', 'cặc', 'buồi', 'đéo', 'đĩ', 'fuck', 'shit', 'bitch', 'dick'];
@@ -80,29 +83,37 @@ export function plausible({ score, pipes, durationMs }) {
   return null;
 }
 
-function ranked(board) {
-  return Object.entries(board.entries)
-    .map(([player, e]) => ({ player, ...e }))
-    .sort((a, b) => b.score - a.score || a.at - b.at);
+/** Bộ nhớ tạm giới hạn tần suất: không để phình mãi khi máy chủ sống lâu. */
+export function prune(map, max = 5000) {
+  for (const k of map.keys()) {
+    if (map.size <= max) break;
+    map.delete(k);
+  }
 }
 
-const emptyBoard = () => ({ entries: {} });
-
 /**
- * store: { get(key): Promise<object|null>, put(key, obj): Promise<void> }
- * rate:  Map<string, number> (bộ nhớ tạm, best-effort)
+ * db:   { all(sql, ...args): Promise<row[]>, run(sql, ...args): Promise<void>, batch([[sql, ...args], …]): Promise<void> }
+ * rate: Map<string, number> (bộ nhớ tạm, best-effort)
+ * extra(method, path, params, body, ctx): các API khác (metrics.mjs); trả null nếu không phải của nó
  */
-export function createLeaderboard(store, rate = new Map()) {
-  const load = async (id) => (await store.get(`board:${id}`)) ?? emptyBoard();
-  const save = (id, b) => store.put(`board:${id}`, b);
+export function createLeaderboard(db, rate = new Map(), extra = null) {
+  const one = async (sql, ...args) => (await db.all(sql, ...args))[0] ?? null;
+  const total = async (id) => (await one('SELECT COUNT(*) AS n FROM scores WHERE board = ?', id)).n;
+  /** { rank, score } của 1 người; hoà điểm → ai đạt trước đứng trên */
+  async function standing(id, player) {
+    const e = await one('SELECT score, at FROM scores WHERE board = ? AND player = ?', id, player);
+    if (!e) return null;
+    const above = await one('SELECT COUNT(*) AS n FROM scores WHERE board = ? AND (score > ? OR (score = ? AND (at < ? OR (at = ? AND player < ?))))', id, e.score, e.score, e.at, e.at, player);
+    return { rank: above.n + 1, score: e.score };
+  }
 
   async function leaderboard({ board, limit = 20, player = null }) {
     const id = parseBoard(board);
-    const n = Math.max(1, Math.min(LIMITS.TOP_MAX, Number(limit) || 20));
-    const list = ranked(await load(id));
-    const top = list.slice(0, n).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, skin: e.skin, me: e.player === player }));
-    const idx = player ? list.findIndex((e) => e.player === player) : -1;
-    return { board: id, total: list.length, top, me: idx >= 0 ? { rank: idx + 1, score: list[idx].score } : null };
+    const n = Math.max(1, Math.min(LIMITS.TOP_MAX, Math.floor(Number(limit)) || 20));
+    const rows = await db.all('SELECT player, name, score, skin FROM scores WHERE board = ? ORDER BY score DESC, at, player LIMIT ?', id, n);
+    const top = rows.map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, skin: e.skin, me: e.player === player }));
+    const me = isPlayerId(player) ? await standing(id, player) : null;
+    return { board: id, total: await total(id), top, me };
   }
 
   async function submit(body, now = Date.now()) {
@@ -115,45 +126,45 @@ export function createLeaderboard(store, rate = new Map()) {
     const last = rate.get(player) ?? 0;
     if (now - last < LIMITS.RATE_MS) throw new LbError(429, 'Gửi quá nhanh, thử lại sau vài giây');
     rate.set(player, now);
+    prune(rate);
 
-    const b = await load(id);
-    const prev = b.entries[player];
-    const improved = !prev || score > prev.score;
-    if (improved) {
-      if (!prev && Object.keys(b.entries).length >= LIMITS.MAX_PLAYERS_PER_BOARD) {
-        // bảng đầy: chỉ nhận nếu cao hơn người thấp nhất (thay thế người đó)
-        const worst = ranked(b).at(-1);
-        if (!worst || score <= worst.score) throw new LbError(409, 'Bảng đã đầy');
-        delete b.entries[worst.player];
+    const prev = await standing(id, player);
+    if (!prev) {
+      const count = await total(id);
+      if (count === 0 && id !== 'all') {
+        // người đầu tiên của bảng ngày mới → dọn bảng ngày cũ
+        const cutoff = new Date(now - LIMITS.KEEP_DAILY_DAYS * 86_400_000).toISOString().slice(0, 10);
+        await db.run("DELETE FROM scores WHERE board >= 'daily:' AND board < ?", `daily:${cutoff}`);
       }
-      b.entries[player] = { name, score, skin: isSkin(body.skin) ? body.skin : 'classic', at: now };
-    } else if (prev.name !== name) {
-      prev.name = name;
+      if (count >= LIMITS.MAX_PLAYERS_PER_BOARD) {
+        // bảng đầy: chỉ nhận nếu cao hơn người thấp nhất (thay thế người đó)
+        const worst = await one('SELECT player, score FROM scores WHERE board = ? ORDER BY score, at DESC LIMIT 1', id);
+        if (score <= worst.score) throw new LbError(409, 'Bảng đã đầy');
+        await db.run('DELETE FROM scores WHERE board = ? AND player = ?', id, worst.player);
+      }
     }
-    await save(id, b);
-    const list = ranked(b);
-    const rank = list.findIndex((e) => e.player === player) + 1;
-    return { ok: true, rank, total: list.length, best: b.entries[player].score, improved };
+    // 1 câu lệnh duy nhất: giữ điểm cao nhất kể cả khi 2 lần gửi tới cùng lúc
+    await db.run(
+      `INSERT INTO scores (board, player, name, score, skin, at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (board, player) DO UPDATE SET name = excluded.name,
+         skin = CASE WHEN excluded.score > scores.score THEN excluded.skin ELSE scores.skin END,
+         at = CASE WHEN excluded.score > scores.score THEN excluded.at ELSE scores.at END,
+         score = MAX(scores.score, excluded.score)`,
+      id, player, name, score, isSkin(body.skin) ? body.skin : 'classic', now,
+    );
+    const me = await standing(id, player);
+    return { ok: true, rank: me.rank, total: await total(id), best: me.score, improved: !prev || score > prev.score };
   }
 
-  async function rename(body, now = Date.now()) {
+  async function rename(body) {
     if (!isPlayerId(body?.player)) throw new LbError(400, 'Thiếu mã người chơi');
     const name = sanitizeName(body.name);
-    const today = new Date(now).toISOString().slice(0, 10);
-    let changed = 0;
-    for (const id of ['all', `daily:${today}`]) {
-      const b = await load(id);
-      if (b.entries[body.player]) {
-        b.entries[body.player].name = name;
-        await save(id, b);
-        changed++;
-      }
-    }
-    return { ok: true, name, changed };
+    await db.run('UPDATE scores SET name = ? WHERE player = ?', name, body.player);
+    return { ok: true, name };
   }
 
-  /** Router dùng chung: nhận (method, pathname, searchParams, jsonBody) → { status, body } */
-  async function handle(method, path, params, body) {
+  /** Router dùng chung: (method, pathname, searchParams, jsonBody, ctx) → { status, body } hoặc { status, html } */
+  async function handle(method, path, params, body, ctx = {}) {
     try {
       if (method === 'OPTIONS') return { status: 204, body: null };
       if (method === 'GET' && path === '/api/health') return { status: 200, body: { ok: true } };
@@ -161,14 +172,26 @@ export function createLeaderboard(store, rate = new Map()) {
         return { status: 200, body: await leaderboard({ board: params.get('board') ?? 'all', limit: params.get('limit'), player: params.get('player') }) };
       if (method === 'POST' && path === '/api/scores') return { status: 200, body: await submit(body) };
       if (method === 'POST' && path === '/api/name') return { status: 200, body: await rename(body) };
-      return { status: 404, body: { error: 'Không tìm thấy' } };
+      return (await extra?.(method, path, params, body, ctx)) ?? { status: 404, body: { error: 'Không tìm thấy' } };
     } catch (e) {
       if (e instanceof LbError) return { status: e.status, body: { error: e.message } };
+      console.error(e);
       return { status: 500, body: { error: 'Lỗi máy chủ' } };
     }
   }
 
   return { leaderboard, submit, rename, handle };
+}
+
+/** Giới hạn cỡ thân yêu cầu (góp ý ≤ 3000 ký tự) */
+export const MAX_BODY = 8192;
+export function parseBody(raw) {
+  if (raw.length > MAX_BODY) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 export const CORS = {

@@ -35,6 +35,7 @@ import { FEEDBACK_KINDS, FEEDBACK_MAX, buildFeedback, describeDevice, type Feedb
 import { leaderboardEnabled } from './config/leaderboard';
 import { api, ApiError, type BoardResponse } from './online/api';
 import { alreadyConfirmed, flush, pendingCount, submitNow } from './online/outbox';
+import { flushMetrics, privacySignal, setMetricsEnabled, track, trackRun, trackVisit } from './online/metrics';
 import { cleanName, loadProfile, saveProfile } from './meta/profile';
 import { loadHistory, recordHistory } from './meta/history';
 import { skinById } from './data/skins';
@@ -157,6 +158,9 @@ const set = {
   volumeVal: $('set-volume-val'),
   music: $<HTMLInputElement>('set-music'),
   clear: $<HTMLButtonElement>('set-clear'),
+  statsRow: $('set-stats-row'),
+  stats: $<HTMLButtonElement>('set-stats'),
+  statsNote: $('set-stats-note'),
   musicVal: $('set-music-val'),
   mute: $<HTMLButtonElement>('set-mute'),
   hapticsRow: $('set-haptics-row'),
@@ -458,7 +462,7 @@ function renderAlbum(): void {
   $('album-list').innerHTML = parts.join('');
 }
 
-// ───────── v1.2: Góp ý (chỉ copy, không gửi đi đâu) ─────────
+// ───────── v1.2: Góp ý (copy; có máy chủ thì gửi thẳng khi người chơi bấm Gửi) ─────────
 
 const fb = {
   sheet: $('sheet-feedback'),
@@ -467,6 +471,8 @@ const fb = {
   count: $('fb-count'),
   ctx: $<HTMLInputElement>('fb-ctx'),
   preview: $('fb-preview'),
+  intro: $('fb-intro'),
+  send: $<HTMLButtonElement>('fb-send'),
   copy: $<HTMLButtonElement>('fb-copy'),
   manual: $<HTMLTextAreaElement>('fb-manual'),
 };
@@ -514,6 +520,35 @@ function openFeedback(kind?: FeedbackKind): void {
   openSheet(fb.sheet);
 }
 
+if (leaderboardEnabled()) {
+  fb.intro.textContent = 'Viết vài chữ rồi bấm Gửi — tới thẳng người phát triển. Chỉ gửi đúng nội dung trong ô xem trước, và chỉ khi bạn bấm.';
+  fb.send.hidden = false;
+  fb.copy.className = 'secondary-btn wide';
+}
+fb.send.addEventListener('click', async () => {
+  sfx.unlock();
+  if (!fb.text.value.trim()) {
+    toast('✍️ Viết vài chữ trước đã nhé');
+    fb.text.focus();
+    return;
+  }
+  fb.send.disabled = true;
+  fb.send.textContent = '⏳ Đang gửi…';
+  try {
+    await api.feedback(fbKind, feedbackText());
+    sfx.pop();
+    fb.text.value = '';
+    renderFeedback();
+    if (!fb.sheet.hidden) closeSheets();
+    ambientToast('💌 Đã nhận góp ý — cảm ơn bạn nhiều!', 3000);
+  } catch (e) {
+    const offline = e instanceof ApiError && e.status === 0;
+    toast(offline ? '📡 Chưa gửi được — kiểm tra mạng rồi bấm lại (nội dung vẫn còn)' : `⚠️ ${(e as Error).message}`, 3200);
+  } finally {
+    fb.send.disabled = false;
+    fb.send.textContent = '📨 Gửi góp ý';
+  }
+});
 fb.kinds.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-kind]');
   if (!b) return;
@@ -1136,6 +1171,7 @@ function syncDay(): void {
   }
   if (!sheetMissions.hidden) renderMissionsSheet(); // bảng nhiệm vụ đang mở → đổi sang bộ của hôm nay
   greetSeason();
+  trackVisit(stats.totalRuns > 0, isStandalone());
 }
 
 function setMode(m: GameMode, announce = true): void {
@@ -1168,10 +1204,12 @@ function onGameOver(record: DeathRecord): void {
   const result = recordRun(stats, record, !cheated);
   stats = result.stats;
   const runMode = game.mode;
+  if (practiceRun || !cheated) trackRun({ mode: runMode, stage: STAGES.findIndex((s) => s.id === record.stage) + 1, practice: practiceRun, total: stats.totalRuns });
   const dres = runMode === 'daily' && !cheated ? recordDaily(daily, record.score, dailyDay) : null;
   const vres = runMode === 'challenge' && !cheated ? recordChallenge(record.score) : null;
   if (vres) {
     challenge = vres.state;
+    if (vres.state.attempts === 1) track('vs_start');
     syncRival(vres.state);
   }
   // Phase 16: ải thử thách
@@ -1611,6 +1649,7 @@ async function onShare(fromTaunt = false): Promise<void> {
   if (!fromTaunt && !tauntState.asked && d.challengeUrl) return openTaunt(true);
   sfx.unlock();
   const out = await shareText(d, debug.shareFallback);
+  if ((out === 'shared' || out === 'copied') && d.challengeUrl) track('share_vs');
   if (out === 'shared') toast('✅ Đã mở chia sẻ — khoe đi!');
   else if (out === 'copied') {
     sfx.pop();
@@ -1649,6 +1688,7 @@ async function onCardShare(): Promise<void> {
   const d = shareData();
   if (!cardFile || !d) return;
   const out = await shareFile(cardFile, d);
+  if (out === 'shared') track('share_card');
   if (out === 'shared') toast('✅ Đã gửi thẻ ảnh!');
   else if (out === 'manual') toast('⚠️ Không gửi được — thử "Tải PNG" hoặc nhấn giữ ảnh');
 }
@@ -2284,6 +2324,7 @@ clipEl.share.addEventListener('click', async () => {
   const d = shareData();
   if (!clipFile || !d) return;
   const out = await shareFile(clipFile, d);
+  if (out === 'shared') track('share_clip');
   if (out === 'shared') toast('✅ Đã gửi clip!');
   else if (out === 'manual') toast('⚠️ Không gửi được — thử “Tải video”');
 });
@@ -2449,6 +2490,7 @@ function renderInstallRow(): void {
 
 async function doInstall(): Promise<void> {
   const ok = await install.install();
+  if (ok) track('install');
   if (ok) toast('🎉 Đã cài! Mở Flap Roast từ màn hình chính nhé');
   renderInstallBanner();
   renderInstallRow();
@@ -2499,6 +2541,7 @@ function applySettings(): void {
   if (settings.music === 0) music.stop(0.1);
   else if (game.state === 'playing' && !game.paused && !music.playing) music.resume();
   setHapticsEnabled(settings.haptics);
+  setMetricsEnabled(settings.stats);
   game.screen.pref = settings.motion;
   applySeason();
   A11Y.clear = settings.clear;
@@ -2537,6 +2580,11 @@ function renderSettings(): void {
         : 'Luôn đầy đủ hiệu ứng (bỏ qua cài đặt hệ thống).';
   sw(set.ghost, settings.ghost);
   sw(set.clear, settings.clear);
+  set.statsRow.hidden = !leaderboardEnabled();
+  const blocked = privacySignal();
+  sw(set.stats, settings.stats && !blocked);
+  set.stats.disabled = blocked;
+  if (blocked) set.statsNote.textContent = '(đang tắt theo yêu cầu "không theo dõi" của trình duyệt)';
   set.version.textContent = `Flap Roast v${__APP_VERSION__} · build ${__BUILD_TIME__}`;
 }
 
@@ -3040,6 +3088,7 @@ set.motion.addEventListener('click', (e) => {
     if (v !== 'reduce') game.screen.play('stageUp'); // xem thử mức rung
   }
 });
+set.stats.addEventListener('click', () => updateSettings({ stats: !settings.stats }));
 set.clear.addEventListener('click', () => {
   updateSettings({ clear: !settings.clear });
   toast(settings.clear ? '♿ Bật tương phản cao' : 'Tắt tương phản cao');
@@ -3091,6 +3140,12 @@ for (const type of ['pointerdown', 'touchstart', 'keydown', 'focus', 'pageshow']
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncDay());
 setInterval(syncDay, 5000); // màn hình để sáng, không ai chạm → vẫn tự sang ngày mới (chỉ so 1 chuỗi ngày, rất nhẹ)
 setTimeout(tryFlush, 1500);
+// thống kê ẩn danh: đếm lượt vào, gửi sau khi game đã chạy êm, khi rời tab và mỗi 5 phút
+trackVisit(stats.totalRuns > 0, isStandalone());
+if (incomingVs) track('from_vs');
+setTimeout(() => void flushMetrics(), 4000);
+setInterval(() => void flushMetrics(), 300_000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flushMetrics());
 btnPause.addEventListener('click', () => {
   sfx.unlock();
   game.togglePause();

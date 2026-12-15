@@ -86,7 +86,7 @@ public/og-image.svg        ★ ảnh xem trước khi gửi link (npm run icons 
 server/
   lb-core.mjs              lõi API dùng chung: kiểm tra điểm hợp lý, lọc tên, giới hạn tần suất
   dev-server.mjs           máy chủ Node lưu file JSON (test / tự host)
-  worker.js wrangler.toml  bản Cloudflare Worker + KV (production)
+  worker.js wrangler.toml  bản Cloudflare Worker + D1 (production)
   lb-core.test.mjs         test lõi (node:test)
   audio/Sfx.ts  utils/storage.ts  utils/rng.ts
 ```
@@ -166,6 +166,15 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Thống kê ẩn danh & nhận góp ý (v1.7.0)
+Chỉ hoạt động khi đã cấu hình máy chủ (`src/config/leaderboard.ts`); để trống → game không gửi gì đi đâu, như trước.
+- **Thống kê**: chỉ gửi **số đếm theo ngày** (lượt vào, người mới, quay lại sau 1 / 7 ngày, số ván, thua ở stage nào, lượt chia sẻ, vào từ link thách đấu). Không kèm mã người chơi, biệt danh hay loại máy; máy chủ không lưu IP. "Quay lại hôm sau" tính trên máy người chơi.
+- **Tắt được** ở ⚙️ → 📈; tự tắt khi trình duyệt bật Global Privacy Control / Do Not Track. Chrome headless (bài test) không được đếm.
+- **Góp ý**: nút **📨 Gửi góp ý** gửi đúng nội dung ô xem trước, chỉ khi người chơi bấm. Nút Copy vẫn còn.
+- **Trang `/admin`** (cần mã): số liệu theo ngày, góp ý, xoá người có tên xấu / điểm gian lận.
+- Máy chủ đổi từ KV sang D1 (SQL): 2 người gửi điểm cùng lúc không đè nhau; đổi tên áp dụng cho mọi bảng.
+- Code: `src/online/metrics.ts`, `server/metrics.mjs`, `server/admin-page.mjs`. Kiểm bằng `npm run e2e:online`, `npm run lb:test`.
+
 ## Qua nửa đêm khi game đang mở (v1.6.15)
 - **Để máy qua đêm ở màn chờ / màn thua** rồi chạm chơi: Thử thách ngày từng ra **đề hôm qua** nhưng điểm ghi cho hôm nay. Giờ trước mỗi lần chạm / phím, khi quay lại tab và mỗi 5 giây (từ v1.6.16, không cần chạm), game kiểm ngày: sang ngày mới thì đổi bộ đề, bóng ma, nhiệm vụ, sự kiện và best hôm nay.
 - **Ván vắt qua nửa đêm** (hoặc tạm dừng rồi hôm sau chơi tiếp): điểm, lịch sử, chuỗi ngày và bảng xếp hạng tính cho **ngày của bộ đề** (trước đây tính cho hôm nay, chuỗi ngày có thể gãy oan); bóng ma đề cũ không làm mốc cho đề mới.
@@ -184,7 +193,7 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Bấm ⏸ ngay đầu ván: gợi ý "👆 Tap nhẹ, đều tay" từng vẽ đè lên chữ **TẠM DỪNG**. Giờ gợi ý ẩn trong lúc tạm dừng và đếm ngược 3-2-1; đồng hồ gợi ý cũng đứng yên → chơi tiếp thì hiện nốt phần thời gian còn lại.
 
 ## Kiểm thử e2e (Chrome headless)
-Năm bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
+Sáu bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
 
 | Lệnh | Kiểm gì | Thời gian |
 |---|---|---|
@@ -193,6 +202,7 @@ Năm bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài rep
 | `npm run e2e:release` (`-- --no-build`) | **Bản build thật**: `npm run build` → `vite preview` → không lộ debug, đúng version, manifest + icon + `sw.js`, service worker điều khiển trang, **tải lại khi mất mạng vẫn chơi được** (ngắt mạng cả service worker, xoá bộ nhớ đệm HTTP), luồng chơi bằng chạm thật, nút Back đóng bảng, không lỗi JS (29 kiểm tra) | ~15s + build |
 | `npm run e2e:notebook` | **Thông báo thưởng sổ tay** ("📖 Đủ chương / ĐỦ CẢ SỔ TAY!"): dựng sổ tay thiếu đúng câu ván sẽ ra (cố định `Math.random` + `?seed`) → mở bảng ngay khi thua thì thông báo không đè, đóng bảng mới hiện; bấm Chơi lại ngay thì không hiện giữa ván và vẫn hiện ở màn thua sau (7 kiểm tra) | ~20s |
 | `npm run e2e:midnight` | **Qua nửa đêm khi game đang mở**: dịch đồng hồ của trang (không đụng giờ máy) sang hôm sau lúc ở màn chờ, màn thua và giữa ván → đúng đề, đúng ngày ghi điểm, chuỗi ngày không gãy ; không chạm gì thì chip ngày, đề, bảng nhiệm vụ tự đổi (16 kiểm tra) | ~40s |
+| `npm run e2e:online` | **Phần online** với máy chủ chạy thử (dữ liệu tạm ngoài repo): lên bảng xếp hạng, đổi tên, đếm lượt vào / số ván, tắt thống kê, gửi góp ý, trang `/admin`, máy chủ sập vẫn chơi được (20 kiểm tra) | ~30s |
 
 - Mỗi tình huống chạy ở ván riêng và chờ đúng trạng thái (không ngủ cố định); vị trí nút đo theo bố cục cuối (bỏ qua hoạt ảnh đang chạy) → kết quả ổn định giữa các lần chạy.
 - Biến môi trường: `E2E_PORT` (mặc định 5179 cho dev, 5180 cho preview), `E2E_DEBUG_PORT` (9333), `E2E_URL` (dùng server có sẵn).
@@ -470,23 +480,25 @@ Nút 🏆 (màn chờ / Game Over) mở bảng 3 tab: **Hôm nay** (Thử thách
 
 **Chạy thử trên máy**
 ```bash
-npm run lb:dev                                   # terminal 1 → http://localhost:8787, lưu server/.lb-data.json
+npm run lb:dev                                   # terminal 1 → http://localhost:8787, lưu server/.lb-data.sqlite
 VITE_LB_URL=http://localhost:8787 npm run dev    # terminal 2 (PowerShell: $env:VITE_LB_URL="http://localhost:8787"; npm run dev)
 ```
 Test trên điện thoại cùng Wi-Fi: dùng IP LAN, ví dụ `VITE_LB_URL=http://192.168.1.10:8787`.
 
-**Triển khai Cloudflare Worker (miễn phí)**
+**Máy chủ online — triển khai Cloudflare Worker + D1**
 ```bash
-npm i -g wrangler && wrangler login
 cd server
-wrangler kv namespace create LB          # chép id vào wrangler.toml
-wrangler deploy                          # → https://flap-roast-lb.<tài-khoản>.workers.dev
+npx wrangler login                                        # mở trình duyệt, bấm Allow
+npx wrangler d1 create flap-roast                         # chép database_id vào wrangler.toml
+npx wrangler d1 execute flap-roast --remote --file schema.sql
+npx wrangler deploy                                       # → https://flap-roast-lb.<tài-khoản>.workers.dev
+npx wrangler secret put ADMIN_KEY                         # mã dài, ngẫu nhiên; KHÔNG ghi vào repo
 ```
-Rồi đặt URL vào `src/config/leaderboard.ts` (`URL`) hoặc build với `VITE_LB_URL=https://... npm run build`.
+Rồi đặt URL vào `src/config/leaderboard.ts` (`URL`) và build lại. Xem số liệu: `<URL>/admin`.
 
-**API** (JSON, CORS mở): `GET /api/health` · `GET /api/leaderboard?board=all|daily:YYYY-MM-DD&limit=20&player=<id>` · `POST /api/scores {player,name,score,pipes,durationMs,board,skin,v}` · `POST /api/name {player,name}`. Muốn đổi nơi lưu (D1, Redis, Postgres…) chỉ cần viết `store.get/put`, lõi giữ nguyên.
+**API** (JSON, CORS mở): `GET /api/health` · `GET /api/leaderboard?board=all|daily:YYYY-MM-DD&limit=20&player=<id>` · `POST /api/scores {player,name,score,pipes,durationMs,board,skin,v}` · `POST /api/name {player,name}` · `POST /api/stats` · `POST /api/feedback` · `/admin` (xem `server/metrics.mjs`). Dữ liệu: `server/schema.sql`.
 
-**Chống gian lận — giới hạn thật sự:** game chạy trên máy người chơi nên **không thể chống gian lận tuyệt đối**. Máy chủ chỉ chặn: điểm vượt số ống tối đa theo thời gian chơi, điểm > 7×số ống hoặc < số ống, ngày Thử thách lệch quá ±2 ngày, gửi < 3 giây/lần mỗi người, tên xấu / sai định dạng. Mã người chơi nằm ở localStorage nên có thể bị giả. KV đồng bộ “cuối cùng” (vài giây) và 2 lần gửi cùng lúc có thể ghi đè nhau — ổn cho game nhỏ; đông người → chuyển Durable Objects/D1.
+**Chống gian lận — giới hạn thật sự:** game chạy trên máy người chơi nên **không thể chống gian lận tuyệt đối**. Máy chủ chỉ chặn: điểm vượt số ống tối đa theo thời gian chơi, điểm > 7×số ống hoặc < số ống, ngày Thử thách lệch quá ±2 ngày, gửi < 3 giây/lần mỗi người, tên xấu / sai định dạng. Mã người chơi nằm ở localStorage nên có thể bị giả. Tên xấu / điểm gian lận lọt qua → xoá ở trang `/admin`.
 
 ## Debug / test nhanh
 Luôn bật khi `npm run dev`. Bản phát hành (`npm run build`) **không** có debug; cần test bản build trên điện thoại thì dùng `npm run build:debug` (thư mục `dist-debug/`) rồi thêm `?debug=1`. Ván debug (nhảy stage, god) **không** ghi thống kê/huy hiệu, trừ khi thêm `?count=1`.

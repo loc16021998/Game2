@@ -1,4 +1,6 @@
 node_modules
 dist
 dist-debug
-server/.lb-data.json
+server/.lb-data.*
+server/.wrangler
+server/.dev.vars

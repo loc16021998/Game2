@@ -14,6 +14,7 @@ const SKIP = new Set([
   'flapRoast.installSnoozeUntil',
   'flapRoast.lbOutbox', // điểm đang chờ gửi — tránh gửi trùng từ 2 máy
   'flapRoast.lastDeath',
+  'flapRoast.metrics', // thống kê ẩn danh: theo từng máy
   'flapRoast.muted',
 ]);
 const MAX_VALUE = 64 * 1024;

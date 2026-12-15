@@ -1,42 +1,34 @@
 /**
- * Bảng xếp hạng Flap Roast — Cloudflare Worker + KV (bản production tham khảo).
- *
- * Triển khai:
- *   1. npm i -g wrangler && wrangler login
- *   2. wrangler kv namespace create LB            → chép id vào server/wrangler.toml
- *   3. cd server && wrangler deploy               → nhận URL https://flap-roast-lb.<tên>.workers.dev
- *   4. Đặt URL đó vào src/config/leaderboard.ts (URL) hoặc biến môi trường VITE_LB_URL lúc build.
- *
- * Ghi chú: KV đồng bộ "cuối cùng" (vài giây), ổn cho game nhỏ. Lượng người lớn → chuyển sang D1/Durable Objects,
- * chỉ cần viết lại `store` (get/put), lõi giữ nguyên.
+ * Máy chủ Flap Roast — Cloudflare Worker + D1: bảng xếp hạng, thống kê ẩn danh, góp ý, trang /admin.
+ * Cách triển khai: README, mục "Máy chủ online".
  */
-import { CORS, createLeaderboard } from './lb-core.mjs';
+import { CORS, MAX_BODY, createLeaderboard, parseBody } from './lb-core.mjs';
+import { createMetrics } from './metrics.mjs';
 
-const rate = new Map(); // giới hạn tần suất best-effort theo từng isolate
+// giới hạn tần suất best-effort theo từng isolate (chỉ trong bộ nhớ)
+const rate = new Map();
+const hits = new Map();
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const store = {
-      get: (k) => env.LB.get(k, 'json'),
-      put: (k, v) => env.LB.put(k, JSON.stringify(v)),
+    const st = (sql, args) => env.DB.prepare(sql).bind(...args);
+    const db = {
+      all: async (sql, ...args) => (await st(sql, args).all()).results,
+      run: async (sql, ...args) => void (await st(sql, args).run()),
+      batch: async (ops) => void (await env.DB.batch(ops.map(([sql, ...args]) => st(sql, args)))),
     };
-    const lb = createLeaderboard(store, rate);
-    let body = null;
-    if (request.method === 'POST') {
-      const raw = await request.text();
-      if (raw.length <= 4096) {
-        try {
-          body = JSON.parse(raw);
-        } catch {
-          body = null;
-        }
-      }
-    }
-    const out = await lb.handle(request.method, url.pathname, url.searchParams, body);
+    const api = createLeaderboard(db, rate, createMetrics(db, { adminKey: env.ADMIN_KEY, hits }));
+    const tooBig = Number(request.headers.get('Content-Length')) > MAX_BODY * 4;
+    const body = request.method === 'POST' && !tooBig ? parseBody(await request.text()) : null;
+    const out = await api.handle(request.method, url.pathname, url.searchParams, body, {
+      ip: request.headers.get('CF-Connecting-IP'),
+      auth: request.headers.get('Authorization'),
+    });
+    if (out.html) return new Response(out.html, { status: out.status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } });
     return new Response(out.body === null ? null : JSON.stringify(out.body), {
       status: out.status,
-      headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' },
+      headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   },
 };

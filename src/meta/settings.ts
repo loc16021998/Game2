@@ -13,9 +13,11 @@ export interface Settings {
   ghost: boolean;
   /** Phase 11: tương phản cao */
   clear: boolean;
+  /** v1.7: gửi thống kê ẩn danh (online/metrics.ts) */
+  stats: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { volume: 0.8, music: 0.6, haptics: true, motion: 'auto', ghost: true, clear: false };
+export const DEFAULT_SETTINGS: Settings = { volume: 0.8, music: 0.6, haptics: true, motion: 'auto', ghost: true, clear: false, stats: true };
 
 export function loadSettings(): Settings {
   const raw = storage.getJSON<Partial<Settings>>(STORAGE_KEYS.SETTINGS) ?? {};
@@ -24,6 +26,7 @@ export function loadSettings(): Settings {
   s.music = Math.max(0, Math.min(1, Number.isFinite(Number(s.music)) ? Number(s.music) : DEFAULT_SETTINGS.music));
   if (!['auto', 'reduce', 'full'].includes(s.motion)) s.motion = 'auto';
   s.clear = s.clear === true;
+  s.stats = s.stats !== false;
   return s;
 }
 

@@ -75,5 +75,6 @@ export const api = {
   board: (board: string, player: string, limit: number = LEADERBOARD.TOP_LIMIT) =>
     call<BoardResponse>(`/api/leaderboard?board=${encodeURIComponent(board)}&limit=${limit}&player=${encodeURIComponent(player)}`),
   submit: (body: SubmitBody) => call<SubmitResponse>('/api/scores', { method: 'POST', body: JSON.stringify(body) }),
+  feedback: (kind: string, text: string) => call<{ ok: true }>('/api/feedback', { method: 'POST', body: JSON.stringify({ kind, text }) }),
   rename: (player: string, name: string) => call<{ ok: true; name: string }>('/api/name', { method: 'POST', body: JSON.stringify({ player, name }) }),
 };
