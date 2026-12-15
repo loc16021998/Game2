@@ -1,7 +1,7 @@
 {
   "name": "flap-roast",
   "private": true,
-  "version": "1.6.14",
+  "version": "1.6.15",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -16,7 +16,8 @@
     "e2e": "node e2e/run.mjs",
     "e2e:layout": "node e2e/layout.mjs",
     "e2e:release": "node e2e/release.mjs",
-    "e2e:notebook": "node e2e/notebook.mjs"
+    "e2e:notebook": "node e2e/notebook.mjs",
+    "e2e:midnight": "node e2e/midnight.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

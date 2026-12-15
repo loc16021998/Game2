@@ -166,6 +166,11 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Qua nửa đêm khi game đang mở (v1.6.15)
+- **Để máy qua đêm ở màn chờ / màn thua** rồi chạm chơi: Thử thách ngày từng ra **đề hôm qua** nhưng điểm ghi cho hôm nay. Giờ trước mỗi lần chạm / phím và khi quay lại tab, game kiểm ngày: sang ngày mới thì đổi bộ đề, bóng ma, nhiệm vụ, sự kiện và best hôm nay.
+- **Ván vắt qua nửa đêm** (hoặc tạm dừng rồi hôm sau chơi tiếp): điểm, lịch sử, chuỗi ngày và bảng xếp hạng tính cho **ngày của bộ đề** (trước đây tính cho hôm nay, chuỗi ngày có thể gãy oan); bóng ma đề cũ không làm mốc cho đề mới.
+- Code: `syncDay()`, `dailyDay` trong `src/main.ts`; `recordDaily(prev, score, day)`, `offerGhost(trace, day)`. Kiểm bằng `npm run e2e:midnight`.
+
 ## Thông báo "Đủ chương sổ tay" không đè bảng (v1.6.14)
 - Thông báo **📖 Đủ chương… / ĐỦ CẢ SỔ TAY!** (hiện 1,3 giây sau khi thua) từng đè lên bảng người chơi vừa mở và hiện cả lúc đang chơi nếu bấm Chơi lại ngay. Giờ nó chờ đóng bảng mới hiện; nếu đã vào ván mới thì **giữ lại**, hiện ở màn thua ván sau (thưởng không bị mất thông báo). Tiếng + rung đi kèm cũng phát đúng lúc thông báo hiện.
 
@@ -179,7 +184,7 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Bấm ⏸ ngay đầu ván: gợi ý "👆 Tap nhẹ, đều tay" từng vẽ đè lên chữ **TẠM DỪNG**. Giờ gợi ý ẩn trong lúc tạm dừng và đếm ngược 3-2-1; đồng hồ gợi ý cũng đứng yên → chơi tiếp thì hiện nốt phần thời gian còn lại.
 
 ## Kiểm thử e2e (Chrome headless)
-Bốn bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
+Năm bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài repo) và chỉ tắt đúng các tiến trình mình bật. Cần Chrome (tự tìm ở đường dẫn cài mặc định; khác thì đặt `CHROME_PATH`).
 
 | Lệnh | Kiểm gì | Thời gian |
 |---|---|---|
@@ -187,6 +192,7 @@ Bốn bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài re
 | `npm run e2e:layout` (`-- --only phone-360` · `-- --shots <thư mục>`) | **Bố cục** ở 9 kiểu máy (điện thoại 320/360/390, máy tính 1280×720 / 740×360 / 900×300, máy tính bảng cửa sổ thấp, máy gập tư thế quyển sách, điện thoại xoay ngang) × màn chờ (thường / ngày / luyện tập / ải / thách đấu), 7 bảng ở màn chờ, đang chơi, tạm dừng, màn thua, 5 bảng ở màn thua: nút bị che / chồng nhau / nhỏ hơn vùng chạm tối thiểu của máy đó, chữ bị cắt / tràn, phần tử ra ngoài màn. `--shots` lưu ảnh từng màn để soi bằng mắt | ~2,5 phút |
 | `npm run e2e:release` (`-- --no-build`) | **Bản build thật**: `npm run build` → `vite preview` → không lộ debug, đúng version, manifest + icon + `sw.js`, service worker điều khiển trang, **tải lại khi mất mạng vẫn chơi được** (ngắt mạng cả service worker, xoá bộ nhớ đệm HTTP), luồng chơi bằng chạm thật, nút Back đóng bảng, không lỗi JS (29 kiểm tra) | ~15s + build |
 | `npm run e2e:notebook` | **Thông báo thưởng sổ tay** ("📖 Đủ chương / ĐỦ CẢ SỔ TAY!"): dựng sổ tay thiếu đúng câu ván sẽ ra (cố định `Math.random` + `?seed`) → mở bảng ngay khi thua thì thông báo không đè, đóng bảng mới hiện; bấm Chơi lại ngay thì không hiện giữa ván và vẫn hiện ở màn thua sau (7 kiểm tra) | ~20s |
+| `npm run e2e:midnight` | **Qua nửa đêm khi game đang mở**: dịch đồng hồ của trang (không đụng giờ máy) sang hôm sau lúc ở màn chờ, màn thua và giữa ván → đúng đề, đúng ngày ghi điểm, chuỗi ngày không gãy (12 kiểm tra) | ~15s |
 
 - Mỗi tình huống chạy ở ván riêng và chờ đúng trạng thái (không ngủ cố định); vị trí nút đo theo bố cục cuối (bỏ qua hoạt ảnh đang chạy) → kết quả ổn định giữa các lần chạy.
 - Biến môi trường: `E2E_PORT` (mặc định 5179 cho dev, 5180 cho preview), `E2E_DEBUG_PORT` (9333), `E2E_URL` (dùng server có sẵn).

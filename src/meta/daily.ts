@@ -25,8 +25,9 @@ const now = (): Date => (todayOverride ? new Date(`${todayOverride}T12:00:00`) :
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const dateKey = (d = now()): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const yesterdayKey = (): string => {
-  const d = now();
+/** Ngày liền trước `day` (tính từ giữa trưa → không lệch ở vùng có đổi giờ mùa). */
+const dayBefore = (day: string): string => {
+  const d = new Date(`${day}T12:00:00`);
   d.setDate(d.getDate() - 1);
   return dateKey(d);
 };
@@ -68,7 +69,7 @@ export function loadDaily(): DailyState {
 
 /** Chuỗi còn sống? (chơi hôm nay hoặc hôm qua) */
 export function liveStreak(s: DailyState): number {
-  return s.lastDate === dateKey() || s.lastDate === yesterdayKey() ? s.streak : 0;
+  return s.lastDate === dateKey() || s.lastDate === dayBefore(dateKey()) ? s.streak : 0;
 }
 
 export interface DailyResult {
@@ -78,13 +79,14 @@ export interface DailyResult {
   streakUp: boolean;
 }
 
-export function recordDaily(prev: DailyState, score: number): DailyResult {
-  const today = dateKey();
+/** `day` = ngày của BỘ ĐỀ vừa chơi: ván vắt qua nửa đêm vẫn tính cho ngày bắt đầu. */
+export function recordDaily(prev: DailyState, score: number, day = dateKey()): DailyResult {
+  const today = day;
   const s: DailyState = prev.date === today ? { ...prev } : { ...prev, date: today, best: 0, attempts: 0 };
   const isNewDailyBest = score > s.best;
   const streakUp = s.lastDate !== today;
   if (streakUp) {
-    s.streak = s.lastDate === yesterdayKey() ? s.streak + 1 : 1;
+    s.streak = s.lastDate === dayBefore(today) ? s.streak + 1 : 1;
     s.bestStreak = Math.max(s.bestStreak, s.streak);
     s.totalDays += 1;
     s.lastDate = today;

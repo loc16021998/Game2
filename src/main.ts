@@ -21,7 +21,7 @@ import { strList } from './utils/validate';
 import { createDebugState, DEBUG_ALLOWED, installDebugUI } from './debug/debug';
 import { registerServiceWorker } from './pwa/register';
 import { InstallPrompt } from './pwa/install';
-import { dailySeed, dateLabel, liveStreak, loadDaily, recordDaily, setTodayOverride, type DailyResult } from './meta/daily';
+import { dailySeed, dateKey, dateLabel, liveStreak, loadDaily, recordDaily, setTodayOverride, type DailyResult } from './meta/daily';
 import { equipSkin, equippedSkin, isSkinUnlocked, unlockedSkins } from './meta/skins';
 import { SKINS, type Skin } from './data/skins';
 import type { HintId } from './data/hints';
@@ -37,7 +37,6 @@ import { api, ApiError, type BoardResponse } from './online/api';
 import { alreadyConfirmed, flush, pendingCount, submitNow } from './online/outbox';
 import { cleanName, loadProfile, saveProfile } from './meta/profile';
 import { loadHistory, recordHistory } from './meta/history';
-import { dateKey } from './meta/daily';
 import { skinById } from './data/skins';
 import { addXp, currentLevelInfo, xpForRun, type XpGain } from './meta/progress';
 import { applyRun, doneCount, loadMissions, msUntilReset, rerollMission, slots, type MissionResult } from './meta/missions';
@@ -1109,6 +1108,35 @@ function vsGreeting(vs: Challenge): string {
   return vs.taunt ? `⚔️ ${vs.name} thách vượt ${vs.target} điểm: “${vs.taunt}”` : `⚔️ ${vs.name} thách bạn vượt ${vs.target} điểm — cùng chuỗi ống!`;
 }
 
+/** Ngày (YYYY-MM-DD) của bộ đề Thử thách ngày đang nạp trong game. */
+let dailyDay = dateKey();
+/** Nạp bộ đề của hôm nay (ở màn chờ: dựng lại ngay; màn thua: từ ván kế tiếp). */
+function loadDailyCourse(): void {
+  dailyDay = dateKey();
+  game.setMode('daily', dailySeed(dailyDay));
+}
+
+/**
+ * Sang ngày mới khi game vẫn mở (để máy qua đêm, quay lại từ nền): đổi bộ đề, bóng ma, nhiệm vụ, sự kiện, best hôm nay.
+ * Gọi trước mỗi lần chạm / phím và khi quay lại tab. Đang chơi dở thì để nguyên — ván đó tính cho ngày bắt đầu.
+ */
+let shownDay = dateKey();
+function syncDay(): void {
+  if (!booted || game.state === 'playing' || game.state === 'dying') return;
+  const today = dateKey();
+  if (today === shownDay) return;
+  shownDay = today;
+  daily = loadDaily();
+  game.setGhost(settings.ghost ? loadGhost() : null);
+  if (mode === 'daily') loadDailyCourse();
+  if (game.state === 'ready') renderReady();
+  else {
+    renderEventChip();
+    renderModeUI();
+  }
+  greetSeason();
+}
+
 function setMode(m: GameMode, announce = true): void {
   const q = m === 'quest' ? currentQuest() : null;
   if (m === 'quest' && !q) m = 'normal'; // chưa chọn ải → chế độ thường
@@ -1117,7 +1145,8 @@ function setMode(m: GameMode, announce = true): void {
   if (m !== 'normal' && practice.on) setPractice(false, false); // Thử thách ngày / thách đấu luôn chơi thật
   storage.setJSON(STORAGE_KEYS.MODE, m);
   const vs = m === 'challenge' ? challenge : null;
-  game.setMode(m, m === 'daily' ? dailySeed() : q ? q.seed : (vs?.seed ?? 0), q ? 'pipes' : vs?.diffBy);
+  if (m === 'daily') loadDailyCourse();
+  else game.setMode(m, q ? q.seed : (vs?.seed ?? 0), q ? 'pipes' : vs?.diffBy);
   game.setTarget(vs ? { score: vs.target, name: vs.name } : null);
   renderModeUI();
   if (!announce) return;
@@ -1138,7 +1167,7 @@ function onGameOver(record: DeathRecord): void {
   const result = recordRun(stats, record, !cheated);
   stats = result.stats;
   const runMode = game.mode;
-  const dres = runMode === 'daily' && !cheated ? recordDaily(daily, record.score) : null;
+  const dres = runMode === 'daily' && !cheated ? recordDaily(daily, record.score, dailyDay) : null;
   const vres = runMode === 'challenge' && !cheated ? recordChallenge(record.score) : null;
   if (vres) {
     challenge = vres.state;
@@ -1153,11 +1182,11 @@ function onGameOver(record: DeathRecord): void {
   }
   if (dres) {
     daily = dres.state;
-    const replaced = offerGhost(game.lastTrace);
+    const replaced = offerGhost(game.lastTrace, dailyDay);
     if (replaced && dres.state.attempts > 1) setTimeout(() => ambientToast('👻 Bóng ma mới: ván này thành mốc để đua tiếp!', 2400), 2700);
   }
   game.setGhost(settings.ghost ? loadGhost() : null);
-  if (runMode === 'daily') game.setMode('daily', dailySeed()); // qua ngày mới giữa chừng → ván sau dùng đề mới
+  if (runMode === 'daily') loadDailyCourse(); // qua ngày mới giữa chừng → ván sau dùng đề mới
   // Phase 8: nhiệm vụ + XP (trước khi so skin → skin mở theo cấp hiện ngay ván này)
   const mres = cheated ? null : applyRun(record);
   // xong cả 3 nhiệm vụ hôm nay → +1 ngày, có thể mở bộ câu thoại mới
@@ -1563,7 +1592,7 @@ function shareData(): ShareResult | null {
     maxCombo: r.maxCombo,
     stageColors: stage.sky,
     hills: stage.hills,
-    dailyLabel: last.mode === 'daily' ? `Thử thách ngày ${dateLabel(daily.date)}` : null,
+    dailyLabel: last.mode === 'daily' ? `Thử thách ngày ${dateLabel(last.daily?.state.date ?? daily.date)}` : null,
     skin: equippedSkin(stats, daily),
     challengeUrl:
       r.seed !== undefined && last.mode !== 'quest'
@@ -1674,7 +1703,8 @@ function greetSeason(): void {
   storage.setJSON(EVENT_SEEN_KEY, tag);
   // mở từ link thách đấu: để toast thách đấu (có thể kèm lời thách) hiện xong trước
   const delay = incomingVs ? (incomingVs.taunt ? 4800 : 3800) : 900;
-  setTimeout(() => ambientToast(`${season!.event.icon} ${season!.event.name} bắt đầu! Xu ×${season!.event.coinMult} + đồ giới hạn trong 🛒`, 3400), delay);
+  const e = season.event; // giữ lại: sự kiện có thể hết trong lúc chờ
+  setTimeout(() => ambientToast(`${e.icon} ${e.name} bắt đầu! Xu ×${e.coinMult} + đồ giới hạn trong 🛒`, 3400), delay);
 }
 let armed: { id: string; t: number } | null = null;
 const shopSkins = () => SKINS.filter((k) => k.unlock !== 'free' && 'shop' in k.unlock);
@@ -3055,6 +3085,9 @@ const tryFlush = () => {
 };
 window.addEventListener('online', tryFlush);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && tryFlush());
+// sang ngày mới khi game vẫn mở: kiểm trước khi lần chạm / phím kịp bắt đầu ván (window + capture = chạy đầu tiên)
+for (const type of ['pointerdown', 'touchstart', 'keydown', 'focus', 'pageshow'] as const) window.addEventListener(type, syncDay, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncDay());
 setTimeout(tryFlush, 1500);
 btnPause.addEventListener('click', () => {
   sfx.unlock();

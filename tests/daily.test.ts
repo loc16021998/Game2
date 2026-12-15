@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailySeed, dateKey, setTodayOverride } from '../src/meta/daily.ts';
+import { dailySeed, dateKey, liveStreak, loadDaily, recordDaily, setTodayOverride } from '../src/meta/daily.ts';
 import { createRng } from '../src/utils/rng.ts';
 import { loadMissions } from '../src/meta/missions.ts';
 
@@ -37,4 +37,20 @@ test('nhiệm vụ đổi đúng lúc sang ngày (giả lập ngày bằng ?day=
   const b = loadMissions();
   assert.equal(b.date, '2026-12-11');
   assert.deepEqual(b.prog, [0, 0, 0]);
+});
+
+test('ván vắt qua nửa đêm: tính cho ngày của bộ đề, chuỗi không gãy', () => {
+  setTodayOverride('2026-12-31');
+  const start = loadDaily();
+  setTodayOverride('2027-01-01'); // sang ngày (và năm) mới trong lúc đang bay
+  const a = recordDaily(start, 7, '2026-12-31').state;
+  assert.equal(a.date, '2026-12-31');
+  assert.equal(a.lastDate, '2026-12-31');
+  assert.equal(liveStreak(a), 1, 'hôm qua có chơi → chuỗi còn sống');
+  const today = loadDaily();
+  assert.equal(today.best, 0, 'điểm đề hôm qua không thành best hôm nay');
+  assert.equal(today.attempts, 0);
+  const b = recordDaily(today, 3).state;
+  assert.equal(b.streak, 2);
+  assert.equal(b.best, 3);
 });

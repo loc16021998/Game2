@@ -130,6 +130,8 @@ async function auditProfile(debugPort, base, p, shotsDir) {
       await c.waitFor(SHEETS_CLOSED, 2000);
     };
     const check = async (state) => {
+      // màn đang mờ dần chưa tính: lần mở nguội ở bản dev CSS nạp bằng JS → màn thua thoáng hiện rồi mới ẩn (bản build không bị)
+      await c.waitFor(`[...document.querySelectorAll('.screen:not(.show)')].every((s) => (s.getAnimations().forEach((a) => a.finish()), getComputedStyle(s).visibility === 'hidden'))`, 3000);
       await sleep(350); // hết hoạt ảnh mở bảng / thẻ
       const found = await c.ev(CHECK);
       checked++;
