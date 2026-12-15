@@ -167,7 +167,7 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
 ## Thống kê ẩn danh & nhận góp ý (v1.7.0)
-Chỉ hoạt động khi đã cấu hình máy chủ (`src/config/leaderboard.ts`); để trống → game không gửi gì đi đâu, như trước.
+Chỉ hoạt động khi đã cấu hình máy chủ (`src/config/leaderboard.ts`); để trống → game không gửi gì đi đâu, như trước. Máy chủ đang dùng: `https://flap-roast-lb.flaproast.workers.dev`. `npm run dev` không nối máy chủ thật trừ khi đặt `VITE_LB_URL`. Mã vào `/admin` nằm ở `server/.admin-key.txt` trên máy người phát triển (không vào git).
 - **Thống kê**: chỉ gửi **số đếm theo ngày** (lượt vào, người mới, quay lại sau 1 / 7 ngày, số ván, thua ở stage nào, lượt chia sẻ, vào từ link thách đấu). Không kèm mã người chơi, biệt danh hay loại máy; máy chủ không lưu IP. "Quay lại hôm sau" tính trên máy người chơi.
 - **Tắt được** ở ⚙️ → 📈; tự tắt khi trình duyệt bật Global Privacy Control / Do Not Track. Chrome headless (bài test) không được đếm.
 - **Góp ý**: nút **📨 Gửi góp ý** gửi đúng nội dung ô xem trước, chỉ khi người chơi bấm. Nút Copy vẫn còn.

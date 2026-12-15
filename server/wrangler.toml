@@ -5,4 +5,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "flap-roast"
-database_id = "THAY_BANG_ID_TU_LENH_wrangler_d1_create"
+database_id = "90af08bc-d36f-4307-b644-06db1abb1e3c"
