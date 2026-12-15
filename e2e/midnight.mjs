@@ -2,6 +2,7 @@
 //   1) màn chờ Thử thách ngày để qua đêm → chạm là chơi ĐỀ HÔM NAY, không phải đề hôm qua
 //   2) màn thua để qua đêm → Chơi lại ra đề hôm nay
 //   3) ván bắt đầu hôm qua, kết thúc hôm nay → điểm ghi cho hôm qua, không tính vào Best hôm nay; chuỗi ngày không gãy
+//   4) không chạm gì → chip ngày, đề và bảng nhiệm vụ đang mở tự đổi trong vài giây; đang chơi thì không bị đụng
 // Đồng hồ trang được dịch bằng window.__off (ms); không đụng giờ máy.
 // Biến môi trường: E2E_PORT, E2E_DEBUG_PORT, CHROME_PATH, E2E_URL (dùng server dev có sẵn).
 import { connect, sleep } from './cdp.mjs';
@@ -82,6 +83,25 @@ await runMain(async () => {
   ok((await s1()) === b, 'chơi lại ra đề ngày mới');
   await over();
   ok((await stored()).streak === 2 && (await stored()).date === D2, 'ván sau tính cho hôm nay, chuỗi nối tiếp');
+
+  // ── 4) không chạm gì ──
+  const chip = `document.getElementById('daily-date').textContent`;
+  await fresh();
+  await nextDay();
+  ok(await c.waitFor(`${chip}.includes('11/03')`, 8000), 'không chạm: chip ngày tự đổi', await c.ev(chip));
+  ok((await s1()) === b && (await c.ev('game.state')) === 'ready', 'không chạm: đề đổi theo, vẫn ở màn chờ');
+  await fresh();
+  await c.ev(`document.getElementById('ready-prog').click()`);
+  const MISSIONS = `document.querySelector('#app > .sheet:not([hidden])')?.innerText ?? ''`;
+  const before = await c.ev(MISSIONS);
+  await nextDay();
+  ok(before && (await c.waitFor(`(${MISSIONS}) && (${MISSIONS}) !== ${JSON.stringify(before)}`, 8000)), 'bảng nhiệm vụ đang mở tự đổi sang bộ mới');
+  await c.nav(base + '?debug=1&god=1');
+  await c.tap(180, 420);
+  await c.waitFor(`game.state === 'playing'`, 2000);
+  await nextDay();
+  await sleep(6000);
+  ok((await s1()) === a && (await c.ev('game.state')) === 'playing', 'đang chơi: ván và đề giữ nguyên khi sang ngày');
 
   const errs = c.errors;
   await c.close();

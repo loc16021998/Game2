@@ -1118,7 +1118,7 @@ function loadDailyCourse(): void {
 
 /**
  * Sang ngày mới khi game vẫn mở (để máy qua đêm, quay lại từ nền): đổi bộ đề, bóng ma, nhiệm vụ, sự kiện, best hôm nay.
- * Gọi trước mỗi lần chạm / phím và khi quay lại tab. Đang chơi dở thì để nguyên — ván đó tính cho ngày bắt đầu.
+ * Gọi trước mỗi lần chạm / phím, khi quay lại tab và mỗi 5 giây. Đang chơi dở thì để nguyên — ván đó tính cho ngày bắt đầu.
  */
 let shownDay = dateKey();
 function syncDay(): void {
@@ -1134,6 +1134,7 @@ function syncDay(): void {
     renderEventChip();
     renderModeUI();
   }
+  if (!sheetMissions.hidden) renderMissionsSheet(); // bảng nhiệm vụ đang mở → đổi sang bộ của hôm nay
   greetSeason();
 }
 
@@ -3088,6 +3089,7 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 // sang ngày mới khi game vẫn mở: kiểm trước khi lần chạm / phím kịp bắt đầu ván (window + capture = chạy đầu tiên)
 for (const type of ['pointerdown', 'touchstart', 'keydown', 'focus', 'pageshow'] as const) window.addEventListener(type, syncDay, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncDay());
+setInterval(syncDay, 5000); // màn hình để sáng, không ai chạm → vẫn tự sang ngày mới (chỉ so 1 chuỗi ngày, rất nhẹ)
 setTimeout(tryFlush, 1500);
 btnPause.addEventListener('click', () => {
   sfx.unlock();
