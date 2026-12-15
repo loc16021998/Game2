@@ -442,7 +442,8 @@ export class Game implements DebugControls {
     const t = this.hint.t;
     const a = Math.min(1, t / 0.2, (2.6 - t) / 0.4);
     if (a <= 0) return;
-    const y = 206 + (1 - Math.min(1, t / 0.25)) * 10;
+    // nằm trên mặt đất: giữa ván không che gà, khe hay bẫy đang được nhắc tới
+    const y = GROUND_Y + 40 + (1 - Math.min(1, t / 0.25)) * 10;
     c.save();
     c.globalAlpha = a;
     c.font = `900 15px ${FONT}`;
@@ -451,7 +452,7 @@ export class Game implements DebugControls {
     const w1 = c.measureText(title).width;
     c.font = `700 11px ${FONT}`;
     const w = Math.min(WORLD.W - 24, Math.max(w1, h.sub ? c.measureText(h.sub).width : 0) + 32);
-    c.fillStyle = 'rgba(14,16,36,0.72)';
+    c.fillStyle = 'rgba(14,16,36,0.86)';
     c.beginPath();
     c.roundRect(WORLD.W / 2 - w / 2, y - 20, w, h.sub ? 46 : 32, 14);
     c.fill();

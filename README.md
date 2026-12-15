@@ -166,6 +166,13 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Rà soát sau khi đổi hình (v1.8.1)
+
+- **Ống tàng hình khi quay lại app**: ống và cảnh nền là ảnh dựng sẵn trong canvas phụ; điện thoại có thể xoá trắng chúng lúc app nằm nền. `rebuildArt()` (main.ts) dựng lại khi trang hiện trở lại, khi canvas báo `contextrestored` và khi về từ bộ nhớ đệm trang. Có bài kiểm trong `npm run e2e`.
+- **Gợi ý lần đầu** (bẫy, mồi nhử, vật phẩm) vẽ trên mặt đất, không còn che gà và khe giữa ván.
+- **Máy rất chậm** (dưới ~36 fps) được nhận ra sau khoảng 5–6 giây chơi, trước đây có thể tới 14 giây.
+- **Cửa hàng**: hình xem trước thu nhỏ lại, và vệt bay (cả trong ván) bắt đầu từ sau đuôi (`TAIL_CLEAR`) để không bị đuôi gà che.
+
 ## Nhân vật & bối cảnh riêng (v1.8.0)
 
 Chỉ đổi hình và chữ: hitbox, vật lý, độ khó, chuỗi ống của từng ngày / link thách đấu **giữ nguyên**.

@@ -82,6 +82,22 @@ export async function runInteract(c, base) {
   await c.key('KeyP', 'p', 80);
   ok(await c.waitFor('game.paused === true', 1000), 'phím P → tạm dừng');
 
+  // Điện thoại có thể xoá trắng canvas phụ (ảnh ống / cảnh dựng sẵn) lúc app nằm nền → quay lại phải dựng lại, không thì ống tàng hình.
+  await c.ev(`(() => {
+    const P = CanvasRenderingContext2D.prototype, di = P.drawImage;
+    window.__src = new Set();
+    P.drawImage = function (img, ...a) { if (img instanceof HTMLCanvasElement) window.__src.add(img); return di.call(this, img, ...a); };
+    window.__empty = () => [...window.__src].filter((v) => !v.getContext('2d').getImageData(0, 0, v.width, v.height).data.some((x) => x)).length;
+    window.__frames = async () => { window.__src.clear(); for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); return window.__src.size; };
+  })()`);
+  const before = await c.ev('window.__frames()');
+  await c.ev(`window.__src.forEach((v) => v.getContext('2d').clearRect(0, 0, 1e4, 1e4))`);
+  await c.ev('window.__frames()');
+  const blanked = await c.ev('window.__empty()');
+  await c.ev(`document.dispatchEvent(new Event('visibilitychange'))`); // trang đang ở trạng thái 'visible' = vừa quay lại
+  await c.ev('window.__frames()');
+  ok(before >= 3 && blanked >= 3 && (await c.ev('window.__empty()')) === 0, 'quay lại app: ống + cảnh nền bị xoá trắng được dựng lại', `${before} ảnh, ${blanked} trắng`);
+
   // ── D. Thua: tap dồn ngay lúc chết không bấm nhầm nút phụ, không chơi lại ngay ──
   await fresh('?seed=5');
   await c.tap(180, 330);

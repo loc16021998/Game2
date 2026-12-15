@@ -17,6 +17,8 @@ type C = CanvasRenderingContext2D;
 export const sceneIndex = (t: StageConfig): number => Math.max(0, STAGES.findIndex((s) => s.id === t.id));
 
 const cache = new Map<string, HTMLCanvasElement>();
+/** Bỏ ảnh cảnh dựng sẵn → lần vẽ sau tự dựng lại (xem dropTubes). */
+export const dropScenery = (): void => cache.clear();
 export function sceneStrip(scene: number, layer: Layer): HTMLCanvasElement {
   const key = `${scene}:${layer}`;
   let cv = cache.get(key);

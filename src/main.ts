@@ -15,7 +15,8 @@ import { activePacks, isPackUnlocked, loadVoice, nextPack, recordFullDay, saveVo
 import { loadStats, recordRun, resetStats, topRank, type PlayerStats, type RunResult } from './meta/stats';
 import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareText, type ShareResult } from './share/share';
 import { BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
-import { warmScenery } from './game/scenery';
+import { dropScenery, warmScenery } from './game/scenery';
+import { dropTubes } from './game/obstacles/Obstacle';
 import { canvasToBlob, renderResultCard } from './share/resultCard';
 import { storage } from './utils/storage';
 import { strList } from './utils/validate';
@@ -1785,10 +1786,10 @@ function shopPreview(skin: Skin, trail: TrailDef): HTMLCanvasElement {
   cv.width = 160;
   cv.height = 100;
   const c = cv.getContext('2d')!;
-  const s = 1.25;
+  const s = 1;
   c.scale(s, s);
-  const bx = 97;
-  const by = 42;
+  const bx = 122;
+  const by = 52;
   const n = BIRD.TRAIL_LEN * 2;
   const pts = Array.from({ length: n }, (_, i) => ({ x: bx - i * 4.2, y: by + Math.sin(i * 0.32) * 9 - i * 0.3 }));
   drawTrail(c, trail.style, pts, skin.palette.trail, 1, 0, BIRD.RADIUS, 0.4);
@@ -2933,7 +2934,7 @@ if (import.meta.env.DEV) {
  */
 const MAX_DPR = 2;
 /** trạng thái phát hiện máy yếu (watchPerf bên dưới) — khai báo trước resize() vì resize chạy ngay khi tải */
-const perf = { frames: 0, slow: 0, strikes: 0, lite: false };
+const perf = { frames: 0, ms: 0, slow: 0, strikes: 0, lite: false };
 /**
  * Máy yếu (tự phát hiện khung chậm kéo dài, xem watchPerf): hạ tiếp còn 1,5 → ít hơn ~44% pixel phải tô mỗi khung
  * so với 2x. Hình vẫn nét ở cỡ chữ / nét vẽ của game; chỉ áp dụng khi máy thật sự không kịp 60 fps.
@@ -2955,6 +2956,18 @@ new ResizeObserver(resize).observe(app);
 resize();
 // dựng sẵn cảnh các stage sau lúc rảnh → lên stage lần đầu không khựng
 warmScenery((fn) => void setTimeout(fn, 250));
+
+/**
+ * Ống và cảnh nền là ảnh dựng sẵn trong canvas phụ. Khi app nằm nền, điện thoại có thể thu hồi bộ nhớ đồ hoạ và trả lại
+ * canvas TRẮNG mà không báo (iOS), hoặc báo contextrestored (Android) → ống tàng hình. Quay lại thì dựng mới hết, chỉ vài chục ms.
+ */
+function rebuildArt(): void {
+  dropTubes();
+  dropScenery();
+  warmScenery((fn) => void setTimeout(fn, 250));
+}
+canvas.addEventListener('contextrestored', rebuildArt);
+window.addEventListener('pageshow', (e) => e.persisted && rebuildArt());
 
 // ───────── Input ─────────
 
@@ -3217,15 +3230,17 @@ let lastT = performance.now();
 let acc = 0;
 /**
  * Phát hiện máy yếu: trong lúc đang chơi, nếu ≥ 1/2 số khung chậm hơn 25ms (< 40fps) ở 2 đợt đo liên tiếp
- * (mỗi đợt 90 khung ≈ 1,5–4s) → bật chế độ nhẹ cho hiệu ứng rung. Chỉ bật một chiều trong phiên (không bật/tắt qua lại).
+ * (mỗi đợt 90 khung, hoặc 2,5s nếu máy chậm tới mức chưa đủ 90 khung) → bật chế độ nhẹ cho hiệu ứng rung. Chỉ bật một chiều trong phiên (không bật/tắt qua lại).
  */
 function watchPerf(gapMs: number): void {
   if (perf.lite || game.state !== 'playing' || game.paused || gapMs > 250) return; // khung > 250ms = vừa quay lại app, không tính
   perf.frames++;
   if (gapMs > 25) perf.slow++;
-  if (perf.frames < 90) return;
-  perf.strikes = perf.slow * 2 >= perf.frames ? perf.strikes + 1 : 0;
-  perf.frames = perf.slow = 0;
+  perf.ms += gapMs;
+  if (perf.frames < 90 && perf.ms < 2500) return;
+  // khung nhanh / chậm xen kẽ (trình duyệt vẽ dồn) làm số khung chậm chưa tới một nửa → xét thêm trung bình (> 28ms ≈ dưới 36 fps)
+  perf.strikes = perf.slow * 2 >= perf.frames || perf.ms / perf.frames > 28 ? perf.strikes + 1 : 0;
+  perf.frames = perf.slow = perf.ms = 0;
   if (perf.strikes >= 2) {
     perf.lite = true;
     game.screen.lite = true;
@@ -3286,7 +3301,10 @@ document.addEventListener('visibilitychange', () => {
   lastT = performance.now();
   acc = 0;
   if (document.visibilityState === 'hidden') onLeave();
-  else sfx.allowResume();
+  else {
+    rebuildArt();
+    sfx.allowResume();
+  }
 });
 window.addEventListener('blur', () => game.pause());
 // điện thoại xoay ngang → lớp nhắc xoay dọc che game → tạm dừng cho khỏi chết oan

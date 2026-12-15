@@ -32,6 +32,9 @@ function star(c: CanvasRenderingContext2D, x: number, y: number, s: number, rot:
  * @param glow  0..1 — độ đậm sau cú vỗ cánh (vệt mặc định chỉ hiện khi vừa vỗ)
  * @param speed tốc độ cuộn thế giới (dời điểm cũ sang trái)
  */
+/** Vệt bắt đầu phía sau thân (px) — nếu không, phần đậm nhất của vệt bị đuôi gà che mất. */
+const TAIL_CLEAR = 22;
+
 export function drawTrail(
   c: CanvasRenderingContext2D,
   style: TrailStyle,
@@ -50,7 +53,7 @@ export function drawTrail(
   for (let i = 1; i < n; i++) {
     const p = pts[i];
     const k = 1 - i / n;
-    const x = p.x - i * speed * (1 / 60);
+    const x = p.x - TAIL_CLEAR - i * speed * (1 / 60);
     const y = p.y;
     switch (style) {
       case 'skin':

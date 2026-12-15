@@ -567,6 +567,8 @@ const NODE_GAP = 52;
 const TUBE_H = GROUND_Y + 24;
 const TUBE_PAD = OH + 4;
 const tubes = new Map<string, HTMLCanvasElement>();
+/** Bỏ ảnh ống dựng sẵn → lần vẽ sau tự dựng lại (điện thoại có thể xoá trắng ảnh khi app nằm nền). */
+export const dropTubes = (): void => tubes.clear();
 
 /**
  * Mọi chi tiết của ống neo theo MIỆNG ống → mỗi loại (màu × trên / dưới) chỉ cần vẽ 1 lần thành ảnh đúng độ nét
