@@ -90,3 +90,30 @@ export async function connect(debugPort, { newTab = false } = {}) {
   };
   return { send, ev, key, tap, mash, layoutCenter, waitFor, nav, shot, errors, close };
 }
+
+/** Nối tới service worker theo URL file của nó (tiến trình riêng, không chịu lệnh mạng của tab). Không có → null. */
+export async function connectWorker(debugPort, url) {
+  const list = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
+  const t = list.find((x) => x.type === 'service_worker' && x.url === url);
+  if (!t) return null;
+  const ws = new WebSocket(t.webSocketDebuggerUrl);
+  await new Promise((res, rej) => {
+    ws.onopen = res;
+    ws.onerror = rej;
+  });
+  let id = 0;
+  const waiting = new Map();
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    waiting.get(d.id)?.(d);
+    waiting.delete(d.id);
+  };
+  const send = (method, params = {}) =>
+    new Promise((res) => {
+      waiting.set(++id, res);
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  const ev = async (expression) =>
+    (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
+  return { send, ev, close: () => ws.close() };
+}

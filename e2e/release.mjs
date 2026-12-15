@@ -4,7 +4,7 @@
 // luồng chơi chính bằng chạm thật, Back đóng bảng, không có lỗi JS.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { connect } from './cdp.mjs';
+import { connect, connectWorker } from './cdp.mjs';
 import { flag, runMain, startChrome, startServer } from './harness.mjs';
 
 const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -54,7 +54,8 @@ await runMain(async () => {
   ok((await fetch(base + 'sw.js')).ok, 'sw.js tải được');
 
   // ── 2. trang chạy trên Chrome giả lập điện thoại ──
-  const c = await connect(await startChrome());
+  const chromePort = await startChrome();
+  const c = await connect(chromePort);
   await c.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await c.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 2, mobile: true });
   const rect = (sel) =>
@@ -66,15 +67,34 @@ await runMain(async () => {
   ok(await c.ev(`typeof window.debug === 'undefined' && typeof window.meta === 'undefined' && !(window.game && !(window.game instanceof HTMLElement))`), 'không lộ biến debug (game / debug / meta) ra window');
   ok(!(await c.ev(`!!document.querySelector('.debug-toggle, .debug-panel')`)), 'không có nút / bảng debug trên trang');
 
-  // service worker điều khiển trang → tải lại khi mất mạng vẫn chơi được
-  ok(await c.waitFor(`navigator.serviceWorker.getRegistration().then((r) => !!r?.active)`, 10000), 'service worker đã đăng ký và chạy');
+  // service worker điều khiển trang → tải lại khi mất mạng vẫn chơi được.
+  // Ngay sau khi đăng bản mới, CDN có thể trả file chậm hoặc 404 tạm: cài SW lâu, hoặc hỏng và chỉ thử lại ở lần mở trang sau.
+  const swActive = `navigator.serviceWorker.getRegistration().then((r) => r?.active?.state === 'activated')`;
+  const t0 = Date.now();
+  let active = await c.waitFor(swActive, 30000);
+  if (!active) {
+    console.log('… service worker chưa cài xong sau 30s, mở lại trang và chờ thêm');
+    await c.nav(base);
+    active = await c.waitFor(swActive, 30000);
+  }
+  ok(active, 'service worker đã đăng ký và chạy', `${((Date.now() - t0) / 1000).toFixed(1)}s`);
   await c.nav(base);
   ok(await c.waitFor('!!navigator.serviceWorker.controller', 5000), 'service worker điều khiển trang');
+  // Mất mạng THẬT: ngắt cả tab lẫn service worker (tiến trình riêng, không theo lệnh của tab), và xoá bộ nhớ đệm HTTP
+  // để trang chỉ có thể đến từ kho offline của service worker.
+  const OFFLINE = { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 };
+  const sw = await connectWorker(chromePort, new URL('sw.js', base).href);
   await c.send('Network.enable');
-  await c.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await c.send('Network.clearBrowserCache');
+  await c.send('Network.emulateNetworkConditions', OFFLINE);
+  await sw?.send('Network.enable');
+  await sw?.send('Network.emulateNetworkConditions', OFFLINE);
+  const swCut = sw && (await sw.ev(`fetch('./sw.js?t=' + Date.now(), { cache: 'no-store' }).then(() => false, () => true)`));
+  ok(swCut === true, 'đã ngắt mạng cả service worker');
   await c.nav(base);
   ok((await c.ev('document.documentElement.dataset.booted')) === '1', 'mất mạng: tải lại vẫn mở được game (offline)');
-  await c.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  sw?.close(); // đóng phiên → service worker có mạng lại
+  await c.send('Network.emulateNetworkConditions', { ...OFFLINE, offline: false });
 
   // ── 3. luồng chơi chính bằng chạm thật ──
   await c.nav(base);
