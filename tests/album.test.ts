@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALBUM_COINS, CHAPTERS, LINE_INDEX, RARE_LINES, TOTAL_LINES, albumText, chapterById, lineId } from '../src/data/album.ts';
+import { ALBUM_COINS, CHAPTERS, LINE_INDEX, RARE_LINES, RENAMED_LINES, TOTAL_LINES, albumText, chapterById, lineId } from '../src/data/album.ts';
 import { ALBUM_KEY, chapterProgress, collectLine, isFav, loadAlbum, rarePool, toggleFav, type AlbumState } from '../src/meta/album.ts';
 import { STORAGE_KEYS } from '../src/game/config.ts';
 import { LINES } from '../src/data/excuses.ts';
@@ -68,4 +68,18 @@ test('lần đầu có sổ tay: nhận các câu gần đây; dữ liệu hỏn
   assert.deepEqual(st.seen, [lineId(RARE_LINES[2])]);
   assert.deepEqual(st.fav, []);
   assert.deepEqual(st.claimed, ['rare']);
+});
+
+test('v1.8.0: câu đổi chữ (chim → gà) vẫn giữ trong sổ của người chơi cũ', () => {
+  const olds = Object.keys(RENAMED_LINES);
+  assert.ok(olds.length > 10);
+  for (const [old, now] of Object.entries(RENAMED_LINES)) {
+    assert.equal(LINE_INDEX.has(old), false, `${old} vẫn còn là câu đang dùng`);
+    assert.ok(LINE_INDEX.has(now), `${now} không có trong game`);
+  }
+  // câu cũ thật: "Con chim nhớ đất mẹ…" → "Con gà nhớ đất mẹ…"
+  const old = lineId('Con chim nhớ đất mẹ, mình không nỡ cản.');
+  const now = lineId('Con gà nhớ đất mẹ, mình không nỡ cản.');
+  localStorage.setItem(ALBUM_KEY, JSON.stringify({ seen: [old, now, 'constructor'], fav: [old], claimed: ['rare'] }));
+  assert.deepEqual(loadAlbum(), { seen: [now], fav: [now], claimed: ['rare'] });
 });

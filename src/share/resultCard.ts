@@ -1,6 +1,7 @@
 import { SHARE, displayUrl } from '../config/share';
 import { FONT } from '../game/config';
 import { Bird } from '../game/Bird';
+import { drawStrip } from '../game/scenery';
 import { quoted, type ShareResult } from './share';
 
 const INK = '#2b1d0e';
@@ -16,18 +17,13 @@ export function renderResultCard(d: ShareResult): HTMLCanvasElement {
   const c = cv.getContext('2d')!;
   const font = (w: number, px: number) => `${w} ${px}px ${FONT}`;
 
-  // ── nền: trời theo stage + đồi + đất ──
+  // ── nền: trời + làng / phố theo stage ──
   const sky = c.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, d.stageColors[0]);
   sky.addColorStop(1, d.stageColors[1]);
   c.fillStyle = sky;
   c.fillRect(0, 0, W, H);
-  hills(c, W, H - 150, 70, 0.006, d.hills[0], 0);
-  hills(c, W, H - 110, 50, 0.009, d.hills[1], 2);
-  c.fillStyle = '#e9c46a';
-  c.fillRect(0, H - 80, W, 80);
-  c.fillStyle = '#d4a843';
-  c.fillRect(0, H - 80, W, 12);
+  sceneBase(c, W, H, d.scene);
   c.fillStyle = 'rgba(255,255,255,0.35)';
   for (let i = 0; i < 26; i++) {
     const x = (i * 397) % W;
@@ -37,7 +33,7 @@ export function renderResultCard(d: ShareResult): HTMLCanvasElement {
     c.fill();
   }
 
-  // ── tiêu đề + chim ──
+  // ── tiêu đề + gà ──
   c.save();
   c.translate(110, 150);
   c.rotate(-0.06);
@@ -226,14 +222,18 @@ function pill(
   c.fillText(text, x + w / 2, y + h / 2 + 2, w - 30);
 }
 
-export function hills(c: CanvasRenderingContext2D, W: number, base: number, amp: number, k: number, color: string, ph: number): void {
-  c.fillStyle = color;
-  c.beginPath();
-  c.moveTo(0, base + 200);
-  for (let x = 0; x <= W; x += 20) c.lineTo(x, base - Math.abs(Math.sin(x * k + ph)) * amp);
-  c.lineTo(W, base + 200);
-  c.closePath();
-  c.fill();
+/** Làng / phố của stage + mặt đường gạch ở đáy thẻ. */
+export function sceneBase(c: CanvasRenderingContext2D, W: number, H: number, scene: number): void {
+  drawStrip(c, scene, 'far', W, H - 80, 0, 1.9);
+  drawStrip(c, scene, 'near', W, H - 78, 60, 1.6);
+  c.fillStyle = '#d9b389';
+  c.fillRect(0, H - 80, W, 80);
+  c.fillStyle = '#b4532f';
+  c.fillRect(0, H - 80, W, 30);
+  c.fillStyle = '#cc6a41';
+  for (let x = 4; x < W; x += 72) c.fillRect(x, H - 70, 66, 16);
+  c.fillStyle = '#f0cfa0';
+  c.fillRect(0, H - 80, W, 7);
 }
 
 export function wrap(c: CanvasRenderingContext2D, text: string, maxW: number): string[] {

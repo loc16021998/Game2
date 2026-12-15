@@ -38,7 +38,7 @@ src/
   ui/roasts.ts             bộ sinh câu theo ngữ cảnh + chống lặp 10 câu gần nhất
   share/share.ts           Web Share API → clipboard → execCommand → copy tay
   share/resultCard.ts      vẽ thẻ kết quả PNG 1080×1350
-  data/skins.ts            ★ 8 skin chim (màu + phụ kiện) và điều kiện mở khóa
+  data/skins.ts            ★ skin gà (màu + phụ kiện) và điều kiện mở khóa
   data/hints.ts            ★ chữ gợi ý lần đầu
   meta/daily.ts            Thử thách ngày: seed theo ngày, best hôm nay, chuỗi ngày
   meta/skins.ts            skin đã mở / đang mặc
@@ -165,6 +165,17 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Kết quả (250 ván/bot): bot trung bình 26% → ~16%, bot mới chơi 22% → ~14% (phần còn lại chủ yếu là ăn mồi nhử / đâm mép ống ngay cạnh đồng xu); bot cố tình đuổi đồ vẫn bị nhận ra ~64–70%.
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
+
+## Nhân vật & bối cảnh riêng (v1.8.0)
+
+Chỉ đổi hình và chữ: hitbox, vật lý, độ khó, chuỗi ống của từng ngày / link thách đấu **giữ nguyên**.
+
+- **Gà trống lì đòn** (`src/game/Bird.ts`): mào, yếm, đuôi 3 lông, chân, mỏ quặp, mi mắt sụp và miếng băng cá nhân. Hitbox vẫn là vòng tròn quanh thân, nên đuôi / mào / chân quẹt vào ống không tính là thua. 16 skin giữ nguyên `id`; `SkinPalette` có thêm `comb` (màu mào) và `tail` (3 màu đuôi), bỏ trống thì tự lấy màu mặc định. Mũ che đỉnh đầu thì giấu mào (`HIDES_COMB`).
+- **Ống tre** (`src/game/obstacles/Obstacle.ts`): vàng tre = đứng yên (và bẫy *chưa lộ*, cố ý giống hệt), xanh ngọc = lên xuống, đỏ = bẫy đã lộ. Dấu hiệu nhẹ của bẫy chưa lộ: nút dây lạt ở miệng ống bị tuột. Mỗi loại ống được vẽ sẵn thành một ảnh đúng độ nét của canvas (`drawSegment` chỉ dán ảnh; muốn đổi nét vẽ thì sửa `paintTube`).
+- **Bối cảnh theo stage** (`src/game/scenery.ts`): làng buổi sáng → làng hoàng hôn → phố cổ đèn lồng → phố đêm nhà ống. Mỗi cảnh 2 lớp, vẽ sẵn một lần thành dải ảnh 720px lặp ngang; mỗi khung chỉ `drawImage`. Màu lấy theo `hills` / `sky` trong `STAGES`. Thẻ kết quả và bản tin tuần dùng chung các dải này.
+- **Màu đất** `GROUND_BOTTOM` (Background.ts) phải trùng màu nền `html` trong `styles.css` (màn hình dài).
+- **Sổ tay**: câu đổi chữ (chim → gà, ống nước → ống tre) thì đổi id; `RENAMED_LINES` trong `src/data/album.ts` chuyển id cũ sang id mới để người chơi cũ không mất câu đã sưu tầm.
+- Icon và ảnh xem trước link: sửa SVG trong `public/` rồi chạy `npm run icons`.
 
 ## Thống kê ẩn danh & nhận góp ý (v1.7.0)
 Chỉ hoạt động khi đã cấu hình máy chủ (`src/config/leaderboard.ts`); để trống → game không gửi gì đi đâu, như trước. Máy chủ đang dùng: `https://flap-roast-lb.flaproast.workers.dev`. `npm run dev` không nối máy chủ thật trừ khi đặt `VITE_LB_URL`. Mã vào `/admin` nằm ở `server/.admin-key.txt` trên máy người phát triển (không vào git).
@@ -386,7 +397,7 @@ Nút **🗺️** ở màn chờ (cạnh 🐢) mở danh sách **12 ải**:
 Tự bật theo **ngày trên máy người chơi**, không cần server:
 | Sự kiện | Thời gian | Hiệu ứng | Đồ giới hạn (🛒 tab 🎁 Sự kiện) |
 |---|---|---|---|
-| 🎄 Giáng Sinh Ống Nước | 1–31/12 hằng năm | tuyết rơi, tuyết đọng trên nắp ống | vệt Bông Tuyết (300), skin Chim Ông Già Noel — mũ Noel (600) |
+| 🎄 Giáng Sinh Ống Tre | 1–31/12 hằng năm | tuyết rơi, tuyết đọng trên nắp ống | vệt Bông Tuyết (300), skin Chim Ông Già Noel — mũ Noel (600) |
 | 🧧 Tết Bay Lên | ~1 tuần quanh mùng 1 Tết (ghi sẵn 2027–2030) | cánh mai rơi, ruy băng vàng trên ống | vệt Cánh Mai (300), skin Thần Tài Lì Xì (600) |
 
 - Trong sự kiện: **xu ×1.5** mỗi ván; chip sự kiện ở màn chờ (chạm → tab Sự kiện), thông báo 1 lần khi sự kiện bắt đầu.

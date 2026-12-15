@@ -63,7 +63,7 @@ test('thắng khi điểm > mục tiêu (hoà = thua), "thắng lần đầu" ch
 test('chữ chia sẻ kèm link thách đấu', () => {
   const d: ShareResult = {
     score: 18, best: 18, isNewBest: true, rank: RANKS[2], deathLabel: '🧱 Đâm ống', greedLabel: null,
-    line: 'abc', lineKind: 'roast', maxCombo: 2, stageColors: ['#000', '#fff'], hills: ['#000', '#fff'],
+    line: 'abc', lineKind: 'roast', maxCombo: 2, stageColors: ['#000', '#fff'], scene: 0,
     dailyLabel: null, skin: SKINS[0], challengeUrl: 'https://x.test/?vs=1.s.18.classic&n=A',
     vs: { name: 'Bé', target: 15, win: true },
   };

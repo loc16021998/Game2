@@ -15,6 +15,7 @@ import { activePacks, isPackUnlocked, loadVoice, nextPack, recordFullDay, saveVo
 import { loadStats, recordRun, resetStats, topRank, type PlayerStats, type RunResult } from './meta/stats';
 import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareText, type ShareResult } from './share/share';
 import { BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
+import { warmScenery } from './game/scenery';
 import { canvasToBlob, renderResultCard } from './share/resultCard';
 import { storage } from './utils/storage';
 import { strList } from './utils/validate';
@@ -1630,7 +1631,7 @@ function shareData(): ShareResult | null {
     lineRare: el.roastTag.dataset.kind === 'rare',
     maxCombo: r.maxCombo,
     stageColors: stage.sky,
-    hills: stage.hills,
+    scene: STAGES.indexOf(stage),
     dailyLabel: last.mode === 'daily' ? `Thử thách ngày ${dateLabel(last.daily?.state.date ?? daily.date)}` : null,
     skin: equippedSkin(stats, daily),
     challengeUrl:
@@ -1786,8 +1787,8 @@ function shopPreview(skin: Skin, trail: TrailDef): HTMLCanvasElement {
   const c = cv.getContext('2d')!;
   const s = 1.25;
   c.scale(s, s);
-  const bx = 98;
-  const by = 40;
+  const bx = 97;
+  const by = 42;
   const n = BIRD.TRAIL_LEN * 2;
   const pts = Array.from({ length: n }, (_, i) => ({ x: bx - i * 4.2, y: by + Math.sin(i * 0.32) * 9 - i * 0.3 }));
   drawTrail(c, trail.style, pts, skin.palette.trail, 1, 0, BIRD.RADIUS, 0.4);
@@ -2425,8 +2426,9 @@ function skinPreview(skin: Skin): HTMLCanvasElement {
   b.x = 0;
   b.y = 0;
   b.rot = -0.15;
-  c.translate(58, 66);
-  c.scale(2.6, 2.6);
+  // canh giữa cả đuôi + mào + chân (dáng gà lệch về sau so với tâm hitbox)
+  c.translate(68, 67);
+  c.scale(1.68, 1.68);
   b.render(c, false);
   return cv;
 }
@@ -2951,6 +2953,8 @@ function resize(): void {
 }
 new ResizeObserver(resize).observe(app);
 resize();
+// dựng sẵn cảnh các stage sau lúc rảnh → lên stage lần đầu không khựng
+warmScenery((fn) => void setTimeout(fn, 250));
 
 // ───────── Input ─────────
 

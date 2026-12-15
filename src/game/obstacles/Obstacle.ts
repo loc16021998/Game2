@@ -3,6 +3,7 @@ import { FONT, GROUND_Y, WORLD } from '../config';
 import { fakeoutLeadTime, type Envelope } from '../safety';
 import { A11Y } from '../a11y';
 import { DECOR } from '../decor';
+import { QUALITY } from '../quality';
 import { TRAP_CUE } from '../../config/effects';
 
 type FakePhase = 'idle' | 'warning' | 'moving' | 'done';
@@ -24,10 +25,17 @@ export interface ObstacleInit {
   env: Envelope;
 }
 
-interface Palette { light: string; base: string; dark: string; line: string }
-const GREEN: Palette = { light: '#9be15d', base: '#5ec639', dark: '#3d8f22', line: '#1f4d12' };
-const TEAL: Palette = { light: '#7fe0c4', base: '#34b89a', dark: '#1f7f6b', line: '#10443a' };
-const RED: Palette = { light: '#ff9a9a', base: '#ff4d6d', dark: '#b3203f', line: '#5c0d1f' };
+interface Palette {
+  light: string; base: string; dark: string; line: string;
+  /** màu dây lạt buộc ở miệng ống + màu lá (không có = không vẽ lá) */
+  rope: string; leaf?: string;
+}
+/** Tre già vàng: ống đứng yên — và bẫy CHƯA lộ (cố ý giống hệt). */
+const TRE: Palette = { light: '#f6dc93', base: '#dcae55', dark: '#a3742c', line: '#4a2f10', rope: '#8a4b22', leaf: '#5d9a3c' };
+/** Tre ngọc: ống lên xuống. */
+const TEAL: Palette = { light: '#7fe0c4', base: '#34b89a', dark: '#1f7f6b', line: '#10443a', rope: '#f3e3b0', leaf: '#1f7f6b' };
+/** Đỏ: bẫy đã lộ. */
+const RED: Palette = { light: '#ff9a9a', base: '#ff4d6d', dark: '#b3203f', line: '#5c0d1f', rope: '#ffd9a0' };
 
 const W = OBSTACLE.WIDTH;
 const OH = OBSTACLE.CAP_OVERHANG;
@@ -185,7 +193,7 @@ export class Obstacle {
 
   /** Màu mảnh vỡ khi chim đâm vào ống này (theo màu đang hiện). */
   shardColors(): readonly string[] {
-    const p = this.kind === 'moving_vertical' ? TEAL : this.fake !== 'idle' ? RED : GREEN;
+    const p = this.kind === 'moving_vertical' ? TEAL : this.fake !== 'idle' ? RED : TRE;
     return [p.light, p.base, p.dark];
   }
 
@@ -216,7 +224,7 @@ export class Obstacle {
     // fakeout & decoy trông y hệt ống thường cho tới lúc cảnh báo — đó là cú lừa (giữ nguyên luật chơi).
     // Từ lúc bẫy LỘ (cảnh báo) trở đi: phần ống dịch chuyển mang "nhận diện bẫy" nhất quán —
     // đỏ (cảnh báo: đỏ ↔ màu cũ nhấp nháy; đang dịch / đã dịch: đỏ cố định) + sọc chéo + ký hiệu ⚠ trên nắp.
-    const pal = this.kind === 'moving_vertical' ? TEAL : GREEN;
+    const pal = this.kind === 'moving_vertical' ? TEAL : TRE;
     const topMoves = this.toTop !== this.top0;
     const botMoves = this.toBot !== this.bot0;
     const revealed = this.fake !== 'idle';
@@ -229,10 +237,10 @@ export class Obstacle {
     drawSegment(c, x, -4, topY, true, trapPal(topMoves));
     drawSegment(c, x, botY, GROUND_Y + 2, false, trapPal(botMoves));
     if (this.fake === 'idle' && this.kind === 'fakeout_gap' && TRAP_CUE.TELL_ALPHA > 0) {
-      // dấu hiệu nhận biết nhẹ: nắp ống bẫy có ốc vít lỏng (1 con lệch) — để ý mới thấy, không lộ đích dịch
+      // dấu hiệu nhận biết nhẹ: dây lạt ở miệng ống bẫy bị tuột nút — để ý mới thấy, không lộ đích dịch
       const a = A11Y.clear ? Math.min(1, TRAP_CUE.TELL_ALPHA * 1.8) : TRAP_CUE.TELL_ALPHA;
-      if (topMoves) drawLooseBolts(c, x, this.topY - OBSTACLE.CAP_H / 2, a);
-      if (botMoves) drawLooseBolts(c, x, this.botY + OBSTACLE.CAP_H / 2, a);
+      if (topMoves) drawLooseRope(c, x, this.topY - OBSTACLE.CAP_H / 2, a);
+      if (botMoves) drawLooseRope(c, x, this.botY + OBSTACLE.CAP_H / 2, a);
     }
     if (DECOR.pipes) drawDecor(c, x, this.topY, this.botY, DECOR.pipes);
     if (this.kind === 'moving_vertical' && this.amp > 4) this.renderMotionCue(c, x);
@@ -433,27 +441,29 @@ function drawChevrons(c: CanvasRenderingContext2D, x: number, y1: number, y2: nu
   c.restore();
 }
 
-/** Dấu hiệu bẫy chưa lộ: 2 ốc vít trên nắp, con bên phải lỏng (lệch + nghiêng rãnh). Chỉ là gợi ý nhẹ. */
-function drawLooseBolts(c: CanvasRenderingContext2D, x: number, cy: number, alpha: number): void {
+/** Dấu hiệu bẫy chưa lộ: nút lạt ở miệng ống bị tuột, thả 2 đầu dây. Chỉ là gợi ý nhẹ. */
+function drawLooseRope(c: CanvasRenderingContext2D, x: number, cy: number, alpha: number): void {
+  const kx = x + W + OH - 13;
   c.save();
   c.globalAlpha = alpha;
-  c.fillStyle = '#e8f5d0';
-  c.strokeStyle = '#1f4d12';
-  c.lineWidth = 1.2;
-  const pts: [number, number, number][] = [
-    [x - OH + 5, cy, 0.3],
-    [x + W + OH - 5, cy + 2, 1.2], // ốc lỏng: tụt xuống 2px, rãnh nghiêng
-  ];
-  for (const [bx, by, rot] of pts) {
+  c.lineCap = 'round';
+  for (const [color, w] of [[TRE.line, 4.2], ['#f3e3b0', 2]] as const) {
+    c.strokeStyle = color;
+    c.lineWidth = w;
     c.beginPath();
-    c.arc(bx, by, 2.6, 0, Math.PI * 2);
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.moveTo(bx - Math.cos(rot) * 2, by - Math.sin(rot) * 2);
-    c.lineTo(bx + Math.cos(rot) * 2, by + Math.sin(rot) * 2);
+    c.moveTo(kx, cy);
+    c.quadraticCurveTo(kx - 7, cy + 2, kx - 5, cy + 9);
+    c.moveTo(kx, cy);
+    c.quadraticCurveTo(kx + 7, cy + 1, kx + 7, cy + 8);
     c.stroke();
   }
+  c.fillStyle = '#f3e3b0';
+  c.strokeStyle = TRE.line;
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.arc(kx, cy, 2.8, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
   c.restore();
 }
 
@@ -550,61 +560,144 @@ function drawDecor(c: CanvasRenderingContext2D, x: number, topY: number, botY: n
   c.restore();
 }
 
-/** capAtEnd = true → nắp ở đáy đoạn (ống trên); false → nắp ở đỉnh (ống dưới). */
+/** Khoảng cách giữa 2 đốt tre (px), đếm từ miệng ống → đốt đi theo ống khi ống dịch. */
+const NODE_GAP = 52;
+
+/** Chiều dài ống dựng sẵn: dài hơn mọi đoạn ống trên màn (phần thừa nằm ngoài khung / dưới mặt đất vẽ sau). */
+const TUBE_H = GROUND_Y + 24;
+const TUBE_PAD = OH + 4;
+const tubes = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Mọi chi tiết của ống neo theo MIỆNG ống → mỗi loại (màu × trên / dưới) chỉ cần vẽ 1 lần thành ảnh đúng độ nét
+ * của canvas, mỗi khung dán 1 ảnh thay cho ~30 lệnh tô / viền.
+ */
 function drawSegment(c: CanvasRenderingContext2D, x: number, y1: number, y2: number, capAtEnd: boolean, pal: Palette): void {
+  if (y2 - y1 <= 0) return;
+  const scale = Math.max(1, Math.min(4, c.canvas.width / WORLD.W));
+  const key = `${pal.base}${capAtEnd ? 't' : 'b'}${A11Y.clear ? 'c' : ''}${QUALITY.lite ? 'l' : ''}${scale.toFixed(3)}`;
+  let img = tubes.get(key);
+  if (!img) {
+    if (tubes.size >= 24) tubes.clear(); // đổi cỡ cửa sổ nhiều lần → không giữ ảnh cỡ cũ mãi
+    img = document.createElement('canvas');
+    img.width = Math.ceil((W + TUBE_PAD * 2) * scale);
+    img.height = Math.ceil((TUBE_H + 4) * scale);
+    const g = img.getContext('2d')!;
+    g.scale(scale, scale);
+    paintTube(g, TUBE_PAD, capAtEnd ? -4 : 2, capAtEnd ? TUBE_H + 2 : TUBE_H + 8, capAtEnd, pal);
+    tubes.set(key, img);
+  }
+  // toạ độ miệng ống trong ảnh: TUBE_H + 2 (ống trên) hoặc 2 (ống dưới)
+  c.drawImage(img, x - TUBE_PAD, capAtEnd ? y2 - TUBE_H - 2 : y1 - 2, img.width / scale, img.height / scale);
+}
+
+/**
+ * Ống tre: thân có đốt, miệng ống buộc dây lạt. capAtEnd = true → miệng ở đáy đoạn (ống trên); false → ở đỉnh (ống dưới).
+ * Kích thước thân / miệng giữ đúng WIDTH, CAP_H, CAP_OVERHANG (khớp hitbox); lá chỉ nằm trong bề ngang thân.
+ */
+function paintTube(c: CanvasRenderingContext2D, x: number, y1: number, y2: number, capAtEnd: boolean, pal: Palette): void {
   const h = y2 - y1;
   if (h <= 0) return;
-  const grad = pipeGradient(c, pal);
-  // gradient dựng ở toạ độ 0 → dời gốc tới x (cùng hình ảnh, không tạo gradient mới mỗi khung)
   c.save();
   c.translate(x, 0);
-  x = 0;
+  const grad = c.createLinearGradient(-OH, 0, W + OH, 0);
+  grad.addColorStop(0, pal.light);
+  grad.addColorStop(0.45, pal.base);
+  grad.addColorStop(1, pal.dark);
 
+  const line = A11Y.clear ? '#000000' : pal.line;
   c.lineWidth = A11Y.clear ? 4 : 2.5;
-  c.strokeStyle = A11Y.clear ? '#000000' : pal.line;
+  c.strokeStyle = line;
   c.fillStyle = grad;
-  c.fillRect(x, y1, W, h);
-  c.strokeRect(x, y1, W, h);
-  // khối 3D: vệt sáng chính + vệt mảnh, mép phải tối
-  c.fillStyle = 'rgba(255,255,255,0.28)';
-  c.fillRect(x + 7, y1, 5, h);
-  c.fillStyle = 'rgba(255,255,255,0.16)';
-  c.fillRect(x + 15, y1, 2, h);
-  c.fillStyle = 'rgba(0,0,0,0.13)';
-  c.fillRect(x + W - 9, y1, 6, h);
+  c.fillRect(0, y1, W, h);
+  c.strokeRect(0, y1, W, h);
+  // khối tròn: vệt sáng + mép phải tối + vài thớ tre dọc
+  c.fillStyle = 'rgba(255,255,255,0.3)';
+  c.fillRect(8, y1, 5, h);
+  c.fillStyle = 'rgba(0,0,0,0.12)';
+  c.fillRect(W - 10, y1, 7, h);
+  c.fillStyle = 'rgba(0,0,0,0.07)';
+  c.fillRect(24, y1, 1.5, h);
+  c.fillRect(38, y1, 1.5, h);
 
   const CH = OBSTACLE.CAP_H;
   const capY = capAtEnd ? y2 - CH : y1;
-  // bóng nắp đổ lên thân ống (phía thân)
-  c.fillStyle = 'rgba(0,0,0,0.2)';
-  if (capAtEnd) c.fillRect(x + 1, Math.max(y1, capY - 5), W - 2, Math.min(5, capY - y1));
-  else c.fillRect(x + 1, capY + CH, W - 2, Math.min(5, y2 - capY - CH));
+  const dir = capAtEnd ? -1 : 1;
+  const from = capAtEnd ? capY : capY + CH;
+  const room = h - CH;
 
+  // đốt tre: gờ phồng ra 2px mỗi bên, vạch tối dưới gờ, vạch sáng trên gờ (gộp mỗi màu 1 path)
+  const n = Math.floor((room - 10) / NODE_GAP);
+  if (n > 0) {
+    c.beginPath();
+    for (let i = 1; i <= n; i++) c.roundRect(-2, from + dir * i * NODE_GAP - 4, W + 4, 8, 4);
+    c.fillStyle = grad;
+    c.fill();
+    c.lineWidth = A11Y.clear ? 3 : 1.8;
+    c.stroke();
+    c.beginPath();
+    for (let i = 1; i <= n; i++) c.rect(1, from + dir * i * NODE_GAP - 2.5, W - 2, 2);
+    c.fillStyle = 'rgba(255,255,255,0.42)';
+    c.fill();
+    c.beginPath();
+    for (let i = 1; i <= n; i++) c.rect(1, from + dir * i * NODE_GAP + 5, W - 2, 3.5);
+    c.fillStyle = 'rgba(0,0,0,0.16)';
+    c.fill();
+    if (pal.leaf && !QUALITY.lite) {
+      // nhánh lá mọc ở đốt 2, 5, 8… nằm gọn trong bề ngang thân
+      c.beginPath();
+      for (let i = 2; i <= n; i += 3) {
+        const ly = from + dir * i * NODE_GAP - 3;
+        const s = i % 2 ? 1 : -1;
+        const lx = W / 2 + s * 9;
+        leaf(c, lx, ly, -s * 21, -15);
+        leaf(c, lx, ly, -s * 25, -1);
+        leaf(c, lx, ly, -s * 13, -24);
+      }
+      c.fillStyle = pal.leaf;
+      c.fill();
+      c.lineWidth = 1.2;
+      c.stroke();
+    }
+  }
+
+  // bóng miệng ống đổ lên thân
+  c.fillStyle = 'rgba(0,0,0,0.2)';
+  if (capAtEnd) c.fillRect(1, Math.max(y1, capY - 5), W - 2, Math.min(5, capY - y1));
+  else c.fillRect(1, capY + CH, W - 2, Math.min(5, y2 - capY - CH));
+
+  // miệng ống: khúc tre to hơn, vành cắt sáng sát khe, buộc 3 vòng lạt
+  const cw = W + OH * 2;
+  c.lineWidth = A11Y.clear ? 4 : 2.5;
+  c.beginPath();
+  c.roundRect(-OH, capY, cw, CH, 4);
   c.fillStyle = grad;
-  c.fillRect(x - OH, capY, W + OH * 2, CH);
+  c.fill();
   c.fillStyle = 'rgba(255,255,255,0.3)';
-  c.fillRect(x - OH + 6, capY + 3, 6, CH - 6);
+  c.fillRect(-OH + 7, capY + 2, 6, CH - 4);
+  c.fillStyle = 'rgba(0,0,0,0.14)';
+  c.fillRect(W + OH - 10, capY + 2, 8, CH - 4);
+  c.fillStyle = 'rgba(255,250,225,0.75)';
+  c.fillRect(-OH + 2, capAtEnd ? y2 - 5 : y1 + 1.5, cw - 4, 3.5);
+  const ry = capAtEnd ? capY + 3 : capY + 9;
+  c.fillStyle = pal.rope;
+  c.fillRect(-OH, ry, cw, 12);
+  c.fillStyle = 'rgba(0,0,0,0.3)';
+  c.fillRect(-OH, ry + 3.4, cw, 1.2);
+  c.fillRect(-OH, ry + 7.4, cw, 1.2);
   c.fillStyle = 'rgba(255,255,255,0.22)';
-  c.fillRect(x - OH + 1, capY + 1, W + OH * 2 - 2, 2);
-  c.fillStyle = 'rgba(0,0,0,0.16)';
-  c.fillRect(x - OH + 1, capY + CH - 4, W + OH * 2 - 2, 3);
-  c.fillRect(x + W + OH - 8, capY + 1, 6, CH - 2);
-  c.strokeRect(x - OH, capY, W + OH * 2, CH);
+  c.fillRect(-OH + 6, ry, 8, 12);
+  c.beginPath();
+  c.roundRect(-OH, capY, cw, CH, 4);
+  c.stroke();
   c.restore();
 }
 
-/** Gradient thân ống theo từng canvas (màn chơi / canvas quay clip) và bảng màu. */
-const gradCache = new WeakMap<CanvasRenderingContext2D, Map<Palette, CanvasGradient>>();
-function pipeGradient(c: CanvasRenderingContext2D, pal: Palette): CanvasGradient {
-  let byPal = gradCache.get(c);
-  if (!byPal) gradCache.set(c, (byPal = new Map()));
-  let g = byPal.get(pal);
-  if (!g) {
-    g = c.createLinearGradient(-OH, 0, W + OH, 0);
-    g.addColorStop(0, pal.light);
-    g.addColorStop(0.45, pal.base);
-    g.addColorStop(1, pal.dark);
-    byPal.set(pal, g);
-  }
-  return g;
+/** Một lá tre thon từ (x, y) tới (x+dx, y+dy) — thêm vào path hiện tại. */
+function leaf(c: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number): void {
+  const px = -dy * 0.2;
+  const py = dx * 0.2;
+  c.moveTo(x, y);
+  c.quadraticCurveTo(x + dx * 0.4 + px, y + dy * 0.4 + py, x + dx, y + dy);
+  c.quadraticCurveTo(x + dx * 0.4 - px, y + dy * 0.4 - py, x, y);
 }

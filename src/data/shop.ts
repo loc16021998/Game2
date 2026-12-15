@@ -19,7 +19,7 @@ export const TRAILS: readonly TrailDef[] = [
   { id: 'skin', name: 'Mặc định', price: 0, style: 'skin' },
   { id: 'bubble', name: 'Bong Bóng Xà Phòng', price: 150, style: 'bubble' },
   { id: 'pixel', name: 'Pixel Hoài Cổ', price: 220, style: 'pixel' },
-  { id: 'heart', name: 'Thả Tim Ống Nước', price: 320, style: 'heart' },
+  { id: 'heart', name: 'Thả Tim Ống Tre', price: 320, style: 'heart' },
   { id: 'spark', name: 'Sao Lấp Lánh', price: 450, style: 'spark' },
   { id: 'fire', name: 'Đuôi Lửa Cháy Túi', price: 650, style: 'fire' },
   { id: 'rainbow', name: 'Cầu Vồng Khoe Mẽ', price: 900, style: 'rainbow' },

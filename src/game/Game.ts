@@ -126,7 +126,7 @@ const HIT_STOP = FEEL.HIT_STOP;
 const COIN_FX =['#ffd23f', '#fff3c4', '#ffb703', '#ffffff'] as const;
 const STAR_FX = ['#ff6ad5', '#7af0ff', '#ffffff'] as const;
 /** mảnh vỡ khi đâm đất / trần */
-const IMPACT_GROUND = ['#ded895', '#c9a96b', '#ffffff'] as const;
+const IMPACT_GROUND = ['#d9b389', '#cc6a41', '#ffffff'] as const;
 /** màu nhãn combo x2 → x5+: nóng dần */
 const COMBO_COLORS = ['#ffffff', '#ffe37a', '#ffb347', '#ff7a59'] as const;
 /** Tâm khe THẬT của ống (ống đổi khe → khe đích) — dùng cho đường bay an toàn khi xét "tham". */

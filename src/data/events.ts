@@ -29,7 +29,7 @@ export interface SeasonEvent {
 export const EVENTS: readonly SeasonEvent[] = [
   {
     id: 'xmas',
-    name: 'Giáng Sinh Ống Nước',
+    name: 'Giáng Sinh Ống Tre',
     icon: '🎄',
     tagline: 'Tuyết rơi, ống vẫn cứng như thường',
     windows: [{ from: '12-01', to: '12-31' }],

@@ -16,7 +16,7 @@ export const TAUNT_SUGGESTIONS: readonly string[] = [
   'Thua thì đổi avatar thành con gà nhé 🐔',
   'Mình chơi bằng một tay đó nha',
   'Đừng khóc khi thấy điểm của mình 😭',
-  'Chim của mình bay, chim của bạn rơi 🪂',
+  'Gà của mình bay, gà của bạn rơi 🪂',
 ];
 
 export interface TauntState {

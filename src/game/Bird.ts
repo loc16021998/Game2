@@ -5,6 +5,37 @@ import type { TrailStyle } from '../data/shop';
 import { drawTrail } from './trails';
 import { EXPRESSION, MOTION_FX } from '../config/effects';
 
+/**
+ * Dáng CHÚ GÀ TRỐNG LÌ ĐÒN (toạ độ logic, gốc = tâm hitbox, R = 16). Chỉ là hình: hitbox vẫn là vòng tròn quanh gốc.
+ * Đuôi / mào / chân nằm NGOÀI hitbox → chạm nhẹ bằng đuôi không tính là thua.
+ * Path2D dựng 1 lần ở lần vẽ đầu (không cấp phát mỗi khung).
+ */
+interface Shapes { body: Path2D; comb: Path2D; tail: readonly Path2D[]; legs: Path2D; rim: Path2D; rimNoComb: Path2D }
+let shapes: Shapes | null = null;
+function roosterShapes(): Shapes {
+  if (shapes) return shapes;
+  const R = BIRD.RADIUS;
+  const body = new Path2D();
+  body.ellipse(0, 0, R * 1.12, R * 0.95, 0, 0, Math.PI * 2);
+  body.closePath();
+  body.moveTo(18, -7);
+  body.arc(7, -7, 11, 0, Math.PI * 2); // đầu nhô lên phía trước
+  const comb = new Path2D('M-1 -15 C-6 -24 1 -27 3.5 -20.5 C3.5 -30 12 -29.5 11 -20.5 C14.5 -27 20.5 -22 15.5 -13 Z');
+  const tail = [
+    new Path2D('M-11 4 C-20 0 -29 4 -30 12 C-24 8.5 -17 10 -9 10 Z'),
+    new Path2D('M-12 -2 C-21 -12 -34 -11 -36 0 C-29 -4.5 -21 -1 -11 7 Z'),
+    new Path2D('M-9 -7 C-15 -23 -29 -27 -35 -16 C-28 -18 -21 -12 -13 2 Z'),
+  ];
+  const legs = new Path2D('M-3 13 L-8 19 M-8 19 L-14 18 M-8 19 L-12 22 M4 13 L0 19.5 M0 19.5 L-6 19 M0 19.5 L-4 23');
+  const rim = new Path2D();
+  rim.addPath(body);
+  rim.addPath(comb);
+  return (shapes = { body, comb, tail, legs, rim, rimNoComb: body });
+}
+/** Phụ kiện che đỉnh đầu → giấu mào. */
+const HIDES_COMB: ReadonlySet<Accessory> = new Set<Accessory>(['helmet', 'crown', 'tophat', 'santa', 'flame']);
+const COMB_RED = '#e5383b';
+
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /**
@@ -237,23 +268,60 @@ export class Bird {
       c.scale(1 + s, 1 - s);
     }
     const P = this.skin.palette;
+    const S = roosterShapes();
+    const combed = !HIDES_COMB.has(this.skin.accessory);
+    const rim = this.rim && !dead;
     if (this.skin.alpha !== undefined) c.globalAlpha *= this.skin.alpha;
-    c.lineWidth = 2.5;
-    c.strokeStyle = P.outline;
+    c.lineJoin = 'round';
 
-    // thân — viền sáng mờ bên ngoài nét viền ("sticker") để chim luôn tách khỏi nền tối / trùng màu
-    c.beginPath();
-    c.ellipse(0, 0, R * 1.12, R * 0.95, 0, 0, Math.PI * 2);
-    if (this.rim && !dead) {
-      c.strokeStyle = 'rgba(255,255,255,0.55)';
-      c.lineWidth = 6;
-      c.stroke();
-      c.strokeStyle = P.outline;
-      c.lineWidth = 2.5;
+    // đuôi: 3 lông cong, phất theo nhịp vỗ và theo hướng bay (lên: cụp xuống, rơi: dựng lên)
+    c.save();
+    c.translate(-10, 2);
+    c.rotate((dead ? 0.15 : Math.sin(this.wing * 0.5) * 0.06 + clamp(this.vy / 900, -0.35, 0.4)) - 0.05);
+    c.translate(10, -2);
+    if (rim) {
+      c.strokeStyle = 'rgba(255,255,255,0.5)';
+      c.lineWidth = 5.5;
+      for (const f of S.tail) c.stroke(f);
     }
+    c.strokeStyle = P.outline;
+    c.lineWidth = 2.2;
+    const tailColors = P.tail;
+    for (let i = 0; i < S.tail.length; i++) {
+      c.fillStyle = tailColors ? tailColors[i] : i === 1 ? P.belly : P.wing;
+      c.fill(S.tail[i]);
+      c.stroke(S.tail[i]);
+    }
+    c.restore();
+
+    // thân + đầu + mào — viền sáng mờ bên ngoài nét viền ("sticker") để gà luôn tách khỏi nền tối / trùng màu.
+    // Nét viền vẽ TRƯỚC (dày gấp đôi) rồi tô đè → đầu và thân liền một khối, không lộ đường giao.
+    if (rim) {
+      c.strokeStyle = 'rgba(255,255,255,0.55)';
+      c.lineWidth = 8;
+      c.stroke(combed ? S.rim : S.rimNoComb);
+    }
+    // chân co ra sau
+    c.lineCap = 'round';
+    c.strokeStyle = P.outline;
+    c.lineWidth = 4.4;
+    c.stroke(S.legs);
+    c.strokeStyle = P.beak;
+    c.lineWidth = 2;
+    c.stroke(S.legs);
+    c.lineCap = 'butt';
+    c.strokeStyle = P.outline;
+    if (combed) {
+      c.lineWidth = 4.6;
+      c.stroke(S.comb);
+      c.fillStyle = P.comb ?? COMB_RED;
+      c.fill(S.comb);
+    }
+    c.lineWidth = 5;
+    c.stroke(S.body);
     c.fillStyle = P.body;
-    c.fill();
-    c.stroke();
+    c.fill(S.body);
+    c.lineWidth = 2.5;
 
     // bụng
     c.fillStyle = P.belly;
@@ -272,31 +340,36 @@ export class Bird {
 
     // mỏ — há ra khi vừa vỗ cánh / đang sợ / choáng
     const open = dead ? (this.bonkT > 0 ? 4 : 3) : mood === 'panic' ? 3.5 : mood === 'excited' ? 3 : mood === 'falling' ? 1.6 : this.squash > 0.35 ? 3 * this.squash : 0;
+    // yếm đỏ dưới mỏ: đung đưa ngược chiều rơi / bay
+    const dangle = dead ? 0 : clamp(this.vy / 260, -1.6, 1.6);
+    c.fillStyle = P.comb ?? COMB_RED;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(13, 4);
+    c.bezierCurveTo(9.5 - dangle, 9 - dangle, 11 - dangle, 15.5 - dangle, 15 - dangle, 15 - dangle);
+    c.bezierCurveTo(19.5 - dangle, 14.5 - dangle, 19 - dangle * 0.5, 8, 18, 4);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // mỏ gà: ngắn, quặp xuống
+    c.lineWidth = 2.4;
     c.fillStyle = P.beak;
     if (open > 0.4) {
       c.beginPath();
-      c.moveTo(R * 0.85, -2 - open * 0.3);
-      c.lineTo(R * 1.6, 2 - open * 0.6);
-      c.lineTo(R * 0.85, 3);
-      c.closePath();
-      c.fill();
-      c.stroke();
-      c.beginPath();
-      c.moveTo(R * 0.85, 3.5);
-      c.lineTo(R * 1.45, 4 + open * 0.7);
-      c.lineTo(R * 0.85, 7 + open * 0.3);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    } else {
-      c.beginPath();
-      c.moveTo(R * 0.85, -2);
-      c.lineTo(R * 1.6, 2.5);
-      c.lineTo(R * 0.85, 7);
+      c.moveTo(16, 3.5);
+      c.lineTo(23.5, 4.5 + open * 0.8);
+      c.lineTo(15, 7.5 + open * 0.3);
       c.closePath();
       c.fill();
       c.stroke();
     }
+    c.beginPath();
+    c.moveTo(16.5, -5.5 - open * 0.3);
+    c.quadraticCurveTo(26, -5 - open * 0.7, 27.5, 4 - open * 0.5);
+    c.quadraticCurveTo(22, 2.5 - open * 0.3, 16, open > 0.4 ? 3 : 5);
+    c.closePath();
+    c.fill();
+    c.stroke();
 
     // mắt
     drawEye(c, dead ? (this.bonkT > 0 ? 'x' : 'spiral') : eyeKind(mood, this.squash), P.eye, P.body, this.t);
@@ -338,7 +411,7 @@ export class Bird {
   /** Choáng sau va chạm: 3 ngôi sao nhỏ quay quanh đầu (toạ độ màn hình, không xoay theo thân). */
   private renderDizzy(c: CanvasRenderingContext2D): void {
     const cx = this.x;
-    const cy = this.y - BIRD.RADIUS - 6;
+    const cy = this.y - BIRD.RADIUS - 13;
     c.save();
     c.fillStyle = '#ffd23f';
     c.strokeStyle = '#2b1d0e';
@@ -494,8 +567,16 @@ function drawEye(c: CanvasRenderingContext2D, k: EyeKind, pupil: string, body: s
       brow(2.5, -14, 13, -10.5); // chau xuống phía mỏ = quyết tâm
       return;
     default:
+      // mặc định: mi trên hơi sụp = mặt lì, không sợ ai
       white(6);
-      dot(9.5, -6, 2.8);
+      dot(9.5, -5.2, 2.8);
+      c.fillStyle = body;
+      c.beginPath();
+      c.arc(EX, EY, 6, Math.PI * 1.14, Math.PI * 1.78);
+      c.closePath();
+      c.fill();
+      c.lineWidth = 2;
+      c.stroke();
   }
 }
 
@@ -506,7 +587,23 @@ function drawAccessory(c: CanvasRenderingContext2D, a: Accessory, R: number, dea
   c.lineWidth = 2;
   c.strokeStyle = ink;
   c.lineJoin = 'round';
+  if (HIDES_COMB.has(a)) c.translate(4, -3.5);
+  else if (a === 'halo') c.translate(6, -11);
+  else if (a === 'bandana') c.translate(3, -5.5); // đầu gà nhô lên phía trước
   switch (a) {
+    case 'bandaid':
+      // băng cá nhân sau đầu — dấu hiệu "lì đòn"
+      c.translate(-5, -9.5);
+      c.rotate(-0.5);
+      c.lineWidth = 1.4;
+      c.fillStyle = '#f2b27c';
+      c.beginPath();
+      c.roundRect(-5.5, -2.4, 11, 4.8, 2.4);
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#ffe3c4';
+      c.fillRect(-1.8, -1.6, 3.6, 3.2);
+      break;
     case 'helmet':
       c.fillStyle = '#5b7a3a';
       c.beginPath();

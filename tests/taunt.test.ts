@@ -84,7 +84,7 @@ test('lượt thua lẻ hiện lời thách, lượt chẵn câu có sẵn', () 
 test('văn bản chia sẻ thách đấu kèm lời thách trước link', () => {
   const d: ShareResult = {
     score: 21, best: 21, isNewBest: false, rank: RANKS[0], deathLabel: '🧱 Đâm ống', greedLabel: null, line: 'câu', lineKind: 'roast', maxCombo: 1,
-    stageColors: ['#000', '#fff'], hills: ['#000', '#fff'], dailyLabel: null, skin: SKINS[0], challengeUrl: enc('Bao trà sữa 🧋'), taunt: 'Bao trà sữa 🧋',
+    stageColors: ['#000', '#fff'], scene: 0, dailyLabel: null, skin: SKINS[0], challengeUrl: enc('Bao trà sữa 🧋'), taunt: 'Bao trà sữa 🧋',
   };
   const lines = buildShareText(d, true).split('\n');
   const i = lines.indexOf('💬 “Bao trà sữa 🧋”');

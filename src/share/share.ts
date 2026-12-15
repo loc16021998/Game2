@@ -18,7 +18,8 @@ export interface ShareResult {
   lineRare?: boolean;
   maxCombo: number;
   stageColors: readonly [string, string];
-  hills: readonly [string, string];
+  /** số thứ tự stage → cảnh nền của thẻ */
+  scene: number;
   /** 'Thử thách ngày 09/12' nếu là ván daily */
   dailyLabel: string | null;
   skin: Skin;
@@ -42,7 +43,7 @@ export function buildShareText(d: ShareResult, withUrl: boolean): string {
   const lines = [
     d.dailyLabel
       ? `📅 ${SHARE.GAME_NAME} — ${d.dailyLabel}: ${d.score} điểm (best hôm nay ${d.best})`
-      : `🐦 ${SHARE.GAME_NAME}: ${d.score} điểm${d.isNewBest ? ' — KỶ LỤC MỚI! 🏆' : ` (Best ${d.best})`}`,
+      : `🐔 ${SHARE.GAME_NAME}: ${d.score} điểm${d.isNewBest ? ' — KỶ LỤC MỚI! 🏆' : ` (Best ${d.best})`}`,
     `${d.rank.icon} Danh hiệu: ${d.rank.name}`,
     `💀 ${stripEmoji(d.deathLabel)}${d.greedLabel ? ` · ${stripEmoji(d.greedLabel)}` : ''}`,
     quoted(d.line),

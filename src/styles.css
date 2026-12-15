@@ -71,7 +71,7 @@ body {
    → trông như tràn màn hình thay vì 2 dải tối. Chạm vào đó cũng vỗ cánh (main.ts). */
 @media (max-aspect-ratio: 9/16) {
   html {
-    background: #ded895;
+    background: #d9b389;
   }
   body {
     background: transparent;

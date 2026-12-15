@@ -88,7 +88,7 @@ function causeTip(c: Share<DeathContext>): Tip {
         id: 'moving',
         icon: '↕️',
         title: 'Ống di động khó chịu',
-        text: `${share} pha thua vì ống lên xuống. Canh lúc khe đang đi về phía chim rồi mới vào.`,
+        text: `${share} pha thua vì ống lên xuống. Canh lúc khe đang đi về phía gà rồi mới vào.`,
         action: { kind: 'practice', stage: stageFor('moving_vertical'), speed: 0.75 },
       };
     case 'fell_bottom':
@@ -96,7 +96,7 @@ function causeTip(c: Share<DeathContext>): Tip {
         id: 'fall',
         icon: '⬇️',
         title: 'Hay rơi tự do',
-        text: `${share} pha thua do rơi xuống đất. Vỗ sớm hơn một nhịp, đừng đợi chim chúi hẳn.`,
+        text: `${share} pha thua do rơi xuống đất. Vỗ sớm hơn một nhịp, đừng đợi gà chúi hẳn.`,
         action: { kind: 'practice', stage: 0, speed: 0.75 },
       };
     case 'hit_ceiling':

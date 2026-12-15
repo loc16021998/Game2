@@ -5,7 +5,7 @@ import { Bird } from '../game/Bird';
 import { CONTEXT_LABEL } from '../game/death';
 import type { Skin } from '../data/skins';
 import type { Recap } from '../meta/weekly';
-import { hills, outlined, rr, wrap } from './resultCard';
+import { outlined, rr, sceneBase, wrap } from './resultCard';
 
 const INK = '#2b1d0e';
 const PAPER = '#fff8e1';
@@ -60,12 +60,7 @@ export function renderWeeklyCard(r: Recap, skin: Skin): HTMLCanvasElement {
   sky.addColorStop(1, st.sky[1]);
   c.fillStyle = sky;
   c.fillRect(0, 0, W, H);
-  hills(c, W, H - 150, 70, 0.006, st.hills[0], 0);
-  hills(c, W, H - 110, 50, 0.009, st.hills[1], 2);
-  c.fillStyle = '#e9c46a';
-  c.fillRect(0, H - 80, W, 80);
-  c.fillStyle = '#d4a843';
-  c.fillRect(0, H - 80, W, 12);
+  sceneBase(c, W, H, STAGES.indexOf(st));
 
   // tiêu đề
   c.save();

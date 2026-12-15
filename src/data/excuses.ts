@@ -75,7 +75,7 @@ export const LINES: Record<DeathContext, LinePool> = {
   fell_bottom: {
     excuse: [
       'Mình chỉ muốn đáp xuống nghỉ chân một chút thôi.',
-      'Con chim nhớ đất mẹ, mình không nỡ cản.',
+      'Con gà nhớ đất mẹ, mình không nỡ cản.',
       'Mình đang suy nghĩ chiến thuật, quên mất phải bay.',
       'Ngón tay mình đang đi họp. Nó sẽ quay lại sau.',
       'Mình kiểm tra trọng lực còn hoạt động không. Còn.',
@@ -83,11 +83,11 @@ export const LINES: Record<DeathContext, LinePool> = {
     roast: [
       'Trọng lực: 1 — Bạn: 0.',
       'Bạn chọn mặt đất. Mặt đất cũng chọn bạn.',
-      'Nhấn nút đi chứ! Chim chứ có phải gà luộc đâu.',
+      'Nhấn nút đi chứ! Gà trống chứ có phải gà luộc đâu.',
       'Quên đập cánh là lỗi phổ biến của… cục đá.',
       'Bạn mải suy nghĩ về cuộc đời. Cuộc đời thì rơi tự do.',
       'Newton nhìn bạn và gật gù: "Đúng như tôi tính."',
-      'Con chim tự hỏi: "Ủa, chủ mình đi đâu rồi?"',
+      'Con gà tự hỏi: "Ủa, chủ mình đi đâu rồi?"',
     ],
   },
   hit_ceiling: {
@@ -100,12 +100,12 @@ export const LINES: Record<DeathContext, LinePool> = {
     ],
     roast: [
       'Bay cao quá rồi đó Icarus.',
-      'Tap ít thôi, đây là chim chứ không phải tên lửa.',
+      'Tap ít thôi, đây là gà chứ không phải tên lửa.',
       'Bạn spam nút như đang săn sale 12.12.',
       'Trần nhà không có điểm thưởng đâu, đừng tìm nữa.',
       'Bạn có biết là không cần bấm 8 lần một giây không?',
       'Tham vọng cao. Kiểm soát thấp. Kết quả: đụng trần.',
-      'Con chim xin được đập cánh nhẹ nhàng hơn, cảm ơn.',
+      'Con gà xin được đập cánh nhẹ nhàng hơn, cảm ơn.',
     ],
   },
   greedy_fail: {
@@ -144,7 +144,7 @@ export const GREED_LINES: Record<GreedTag, LinePool> = {
   },
   lost_streak: {
     excuse: ['Mất combo làm mình sốc tâm lý. Hoàn toàn hợp lý.'],
-    roast: ['Đứt combo xong là đứt luôn. Tâm lý yếu quá bạn ơi.', 'Combo x{combo} bay màu, kéo theo luôn con chim.'],
+    roast: ['Đứt combo xong là đứt luôn. Tâm lý yếu quá bạn ơi.', 'Combo x{combo} bay màu, kéo theo luôn con gà.'],
   },
 };
 
@@ -174,7 +174,7 @@ export const SITUATION_LINES = {
     'Best {best}. Bạn {score}. Toán học không biết nói dối.',
   ],
   high: [
-    '{score} điểm! Ống nước bắt đầu thấy sợ bạn rồi đó.',
+    '{score} điểm! Ống tre bắt đầu thấy sợ bạn rồi đó.',
     'Bạn chơi hay tới mức thua cũng có phong cách.',
   ],
 } as const;

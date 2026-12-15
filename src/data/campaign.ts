@@ -19,7 +19,7 @@ export const QUESTS: readonly QuestDef[] = [
   { id: 'q1', name: 'Khởi động', icon: '🐣', seed: 0x51a01, diff: 0, stars: [5, 10, 15], tip: 'Làm quen nhịp vỗ' },
   { id: 'q2', name: 'Gió lên', icon: '🍃', seed: 0x51a02, diff: 3, stars: [6, 12, 18], tip: 'Sắp sang tăng tốc' },
   { id: 'q3', name: 'Tăng tốc', icon: '⚡', seed: 0x51a03, diff: 5, stars: [6, 12, 20], tip: 'Vào thẳng stage 2' },
-  { id: 'q4', name: 'Chim lì', icon: '🦤', seed: 0x51a04, diff: 8, stars: [8, 14, 22], tip: 'Ống lắc nhiều hơn' },
+  { id: 'q4', name: 'Gà lì', icon: '🐓', seed: 0x51a04, diff: 8, stars: [8, 14, 22], tip: 'Ống lắc nhiều hơn' },
   { id: 'q5', name: 'Bẫy đầu tiên', icon: '🪤', seed: 0x51a05, diff: 12, stars: [5, 10, 16], tip: 'Mở màn bằng bẫy tâm lý' },
   { id: 'q6', name: 'Tâm lý chiến', icon: '🧠', seed: 0x51a06, diff: 14, stars: [6, 12, 20], tip: 'Đừng tin ống nào' },
   { id: 'q7', name: 'Ống lắc lư', icon: '🎢', seed: 0x51a07, diff: 17, stars: [8, 15, 24], tip: 'Bền bỉ là thắng' },

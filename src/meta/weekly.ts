@@ -177,7 +177,7 @@ export function weekTitle(w: WeekAgg, prev: WeekAgg | null): WeekTitle {
   const avg = w.runs ? w.pipes / w.runs : 0;
   const prevAvg = prev && prev.runs ? prev.pipes / prev.runs : 0;
   if (w.pb >= 2) return { id: 'pb', icon: '🚀', name: 'Kẻ phá kỷ lục', text: `Phá kỷ lục ${w.pb} lần trong một tuần. Kỷ lục cũ chưa kịp quen chỗ đã bị đuổi.` };
-  if (days >= 7) return { id: 'everyday', icon: '🗓️', name: 'Chuyên cần không nghỉ', text: 'Bay đủ 7/7 ngày. Ống nước còn phải nghỉ cuối tuần, bạn thì không.' };
+  if (days >= 7) return { id: 'everyday', icon: '🗓️', name: 'Chuyên cần không nghỉ', text: 'Bay đủ 7/7 ngày. Ống tre còn phải nghỉ cuối tuần, bạn thì không.' };
   if (prev && prev.runs >= RECAP_MIN_RUNS && prevAvg > 0 && avg >= prevAvg * 1.25 && w.runs >= RECAP_MIN_RUNS)
     return { id: 'up', icon: '📈', name: 'Lên tay thấy rõ', text: 'Trung bình mỗi ván qua nhiều ống hơn hẳn tuần trước. Ống bắt đầu sợ rồi đó.' };
   if (top && top.pct >= 0.35 && w.runs >= 5) {
@@ -197,7 +197,7 @@ export function weekTitle(w: WeekAgg, prev: WeekAgg | null): WeekTitle {
     }
   }
   if (w.runs >= 100) return { id: 'grind', icon: '🔁', name: 'Cày không biết mệt', text: `${w.runs} ván một tuần. Ngón tay ổn không đó?` };
-  return { id: 'flyer', icon: '🐦', name: 'Chim chăm bay', text: 'Tuần này vẫn đều tay. Chưa ai cà khịa được — tuần sau thì chưa chắc.' };
+  return { id: 'flyer', icon: '🐓', name: 'Gà chăm bay', text: 'Tuần này vẫn đều tay. Chưa ai cà khịa được — tuần sau thì chưa chắc.' };
 }
 
 function topCauseOf(w: WeekAgg): Recap['topCause'] {

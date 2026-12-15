@@ -1,4 +1,4 @@
-import { ALBUM_COINS, CHAPTERS, LINE_INDEX, RARE_LINES, TOTAL_LINES, lineId, type Chapter } from '../data/album';
+import { ALBUM_COINS, CHAPTERS, LINE_INDEX, RARE_LINES, RENAMED_LINES, TOTAL_LINES, lineId, type Chapter } from '../data/album';
 import { STORAGE_KEYS } from '../game/config';
 import { storage } from '../utils/storage';
 import { isObj, strList } from '../utils/validate';
@@ -16,7 +16,7 @@ export interface AlbumState {
   claimed: string[];
 }
 
-const known = (ids: string[]) => ids.filter((id) => LINE_INDEX.has(id));
+const known = (ids: string[]) => [...new Set(ids.map((id) => (Object.hasOwn(RENAMED_LINES, id) ? RENAMED_LINES[id] : id)))].filter((id) => LINE_INDEX.has(id));
 
 export function loadAlbum(): AlbumState {
   const raw = storage.getJSON<unknown>(ALBUM_KEY);
