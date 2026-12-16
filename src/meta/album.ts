@@ -16,7 +16,7 @@ export interface AlbumState {
   claimed: string[];
 }
 
-const known = (ids: string[]) => [...new Set(ids.map((id) => (Object.hasOwn(RENAMED_LINES, id) ? RENAMED_LINES[id] : id)))].filter((id) => LINE_INDEX.has(id));
+const known = (ids: string[]) => [...new Set(ids.map((id) => (Object.prototype.hasOwnProperty.call(RENAMED_LINES, id) ? RENAMED_LINES[id] : id)))].filter((id) => LINE_INDEX.has(id));
 
 export function loadAlbum(): AlbumState {
   const raw = storage.getJSON<unknown>(ALBUM_KEY);

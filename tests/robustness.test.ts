@@ -67,3 +67,12 @@ test('xoá dữ liệu: xoá mọi khóa flapRoast.* (kể cả tính năng mớ
   for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)!);
   assert.deepEqual(keys.sort(), ['flapRoast.eventSeen', 'flapRoast.installSnoozeUntil', 'flapRoast.muted', 'otherApp.data']);
 });
+
+test('máy cũ: CSS cqw / cqh / @container được viết lại đúng', async () => {
+  const { rewriteContainerCss } = await import('../src/compat.ts');
+  const r = (css: string) => rewriteContainerCss(css, 320, 568);
+  assert.equal(r('a{width:2.4cqw;margin:-.8cqh 0}'), 'a{width:calc(2.4 * var(--cqw));margin:calc(-.8 * var(--cqh)) 0}');
+  assert.equal(r('a{top:calc(1px + 3cqw)}'), 'a{top:calc(1px + calc(3 * var(--cqw)))}');
+  assert.equal(r('@container (width<=340px){a{b:c}}'), '@media all{a{b:c}}');
+  assert.equal(r('@container (max-height: 520px) {a{b:c}}'), '@media not all {a{b:c}}');
+});

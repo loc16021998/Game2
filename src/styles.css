@@ -1965,8 +1965,11 @@ textarea {
 .event-chip:active {
   transform: translateY(0.4cqw);
 }
-.seg.shop-tabs:has(#shop-tab-event:not([hidden])) {
-  grid-template-columns: repeat(3, 1fr);
+.seg.shop-tabs {
+  /* 2 hay 3 tab (có sự kiện) đều chia đều 1 hàng — không dùng :has() để chạy được trên WebView cũ */
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
 }
 .seg.shop-tabs button[hidden] {
   display: none;
@@ -1986,7 +1989,8 @@ textarea {
   font-weight: 900;
 }
 /* đã có chip chế độ (thử thách ngày / thách đấu / luyện tập) → nhường chỗ, sự kiện vẫn vào được qua 🪙 */
-.ready-bottom:has(.daily-chip:not([hidden]), .vs-chip:not([hidden])) .event-chip {
+#app:not([data-mode='normal']) .event-chip,
+#app[data-practice='1'] .event-chip {
   display: none;
 }
 
@@ -2325,9 +2329,6 @@ textarea {
 }
 .quest-chip .vs-row {
   gap: 0;
-}
-.ready-bottom:has(.quest-chip:not([hidden])) .event-chip {
-  display: none;
 }
 .quest-total {
   margin: 0;

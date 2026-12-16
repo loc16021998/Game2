@@ -31,7 +31,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 export default defineConfig(({ mode }) => ({
   base: './',
   // `npm run build:debug` → bản có công cụ test, ra thư mục riêng để không lẫn với bản phát hành
-  build: { target: 'es2020', outDir: mode === 'debug' ? 'dist-debug' : 'dist' },
+  build: { target: 'es2020', cssTarget: ['chrome90', 'safari15'], outDir: mode === 'debug' ? 'dist-debug' : 'dist' },
   plugins: [swPlugin(), ogPlugin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL || SHARE.GAME_URL)],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version + (mode === 'debug' ? '-debug' : '')),

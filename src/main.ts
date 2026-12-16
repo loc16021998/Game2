@@ -1,4 +1,5 @@
 import './styles.css';
+import { installContainerUnits } from './compat';
 import { Game, RETRY_LOCK, type GameState } from './game/Game';
 import { STORAGE_KEYS, WORLD } from './game/config';
 import { PHYSICS, STAGES } from './config/balance';
@@ -81,6 +82,7 @@ import {
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const app = $('app');
+installContainerUnits(app); // máy cũ (iOS 15, WebView cũ): trước mọi phép đo khung
 const canvas = $<HTMLCanvasElement>('game');
 const btnMute = $<HTMLButtonElement>('btn-mute');
 const btnBadges = $<HTMLButtonElement>('btn-badges');
@@ -3276,17 +3278,17 @@ function meterFrame(now: number, gapMs: number): void {
 }
 
 function frame(now: number): void {
+  requestAnimationFrame(frame); // hẹn khung sau TRƯỚC khi chạy: một lỗi lẻ không làm game đứng hình vĩnh viễn
   if (debug.enabled) meterFrame(now, now - lastT);
   watchPerf(now - lastT);
   const dt = Math.min(PHYSICS.MAX_FRAME_DT, Math.max(0, now - lastT) / 1000) * debug.timeScale * (game.isPractice ? practice.speed : 1);
   lastT = now;
   acc += dt;
   while (acc >= PHYSICS.STEP) {
-    game.update(PHYSICS.STEP);
     acc -= PHYSICS.STEP;
+    game.update(PHYSICS.STEP);
   }
   game.render(acc); // vẽ bù phần thời gian lẻ → cuộn mượt ở màn 90/120/144 Hz
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

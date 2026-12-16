@@ -166,6 +166,15 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Chạy được trên máy cũ (v1.8.3)
+
+Trước bản này, iPhone dừng ở iOS 15 (6s, 7, SE đời đầu) và WebView / Chrome trước 105 mở game ra giao diện vỡ và chạm không chơi được, vì thiếu đơn vị `cqw` và lệnh `roundRect`.
+
+- `src/compat.ts`: bổ sung `roundRect`; thiếu `cqw` thì viết lại CSS thành `calc()` theo cỡ khung game, kèm `@container`. Trình duyệt mới không chạy phần này.
+- Bỏ `:has()` và `Object.hasOwn`. Khi viết mã mới, tránh API / cú pháp CSS ra sau năm 2021, hoặc bổ sung vào `compat.ts`.
+- Vòng lặp game hẹn khung sau trước khi chạy khung này → một lỗi lẻ không làm game đứng hình.
+- Đã chơi thử trên Chromium 97 và WebKit 15.4. `npm run e2e:compat` giữ cho không hỏng lại.
+
 ## Rà soát sau khi đổi hình (v1.8.1)
 
 - **Ống tàng hình khi quay lại app**: ống và cảnh nền là ảnh dựng sẵn trong canvas phụ; điện thoại có thể xoá trắng chúng lúc app nằm nền. `rebuildArt()` (main.ts) dựng lại khi trang hiện trở lại, khi canvas báo `contextrestored` và khi về từ bộ nhớ đệm trang. Có bài kiểm trong `npm run e2e`.
@@ -221,6 +230,7 @@ Sáu bài, đều tự bật server + Chrome headless (hồ sơ tạm ngoài rep
 | `npm run e2e:release` (`-- --no-build`) | **Bản build thật**: `npm run build` → `vite preview` → không lộ debug, đúng version, manifest + icon + `sw.js`, service worker điều khiển trang, **tải lại khi mất mạng vẫn chơi được** (ngắt mạng cả service worker, xoá bộ nhớ đệm HTTP), luồng chơi bằng chạm thật, nút Back đóng bảng, không lỗi JS (29 kiểm tra) | ~15s + build |
 | `npm run e2e:notebook` | **Thông báo thưởng sổ tay** ("📖 Đủ chương / ĐỦ CẢ SỔ TAY!"): dựng sổ tay thiếu đúng câu ván sẽ ra (cố định `Math.random` + `?seed`) → mở bảng ngay khi thua thì thông báo không đè, đóng bảng mới hiện; bấm Chơi lại ngay thì không hiện giữa ván và vẫn hiện ở màn thua sau (7 kiểm tra) | ~20s |
 | `npm run e2e:midnight` | **Qua nửa đêm khi game đang mở**: dịch đồng hồ của trang (không đụng giờ máy) sang hôm sau lúc ở màn chờ, màn thua và giữa ván → đúng đề, đúng ngày ghi điểm, chuỗi ngày không gãy ; không chạm gì thì chip ngày, đề, bảng nhiệm vụ tự đổi (16 kiểm tra) | ~40s |
+| `npm run e2e:compat` | **Máy cũ** (iOS 15, WebView / Chrome trước 105): tắt `roundRect` + `cqw` trong Chrome mới, so vị trí từng phần tử với bản bình thường ở 3 cỡ máy, chơi hết 1 ván | ~20s |
 | `npm run e2e:online` | **Phần online** với máy chủ chạy thử (dữ liệu tạm ngoài repo): lên bảng xếp hạng, đổi tên, đếm lượt vào / số ván, tắt thống kê, gửi góp ý, trang `/admin`, máy chủ sập vẫn chơi được (20 kiểm tra) | ~30s |
 
 - Mỗi tình huống chạy ở ván riêng và chờ đúng trạng thái (không ngủ cố định); vị trí nút đo theo bố cục cuối (bỏ qua hoạt ảnh đang chạy) → kết quả ổn định giữa các lần chạy.
