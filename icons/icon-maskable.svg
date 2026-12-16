@@ -1,0 +1,35 @@
+<!-- Maskable: nền tràn viền, hình chính nằm trong vùng an toàn (vòng tròn bán kính 40% ở giữa) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fb6ff"/><stop offset="1" stop-color="#9fe3ff"/></linearGradient>
+    <linearGradient id="tre" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6dc93"/><stop offset="0.45" stop-color="#dcae55"/><stop offset="1" stop-color="#a3742c"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <g stroke="#4a2f10" stroke-width="8" fill="url(#tre)"><rect x="348" y="-20" width="84" height="188"/><rect x="358.92" y="-20" width="6.72" height="188" fill="#fff" opacity="0.3" stroke="none"/><rect x="345.3" y="59.2" width="89.5" height="10.9" rx="5.5"/><rect x="345.3" y="-11.3" width="89.5" height="10.9" rx="5.5"/><rect x="342.5" y="135.2" width="94.9" height="32.8" rx="5.9"/><rect x="346.5" y="139.8" width="86.9" height="16.4" fill="#8a4b22" stroke="none"/></g>
+  <g stroke="#4a2f10" stroke-width="8" fill="url(#tre)"><rect x="348" y="356" width="84" height="84"/><rect x="358.92" y="356" width="6.72" height="84" fill="#fff" opacity="0.3" stroke="none"/><rect x="342.5" y="356.0" width="94.9" height="32.8" rx="5.9"/><rect x="346.5" y="367.8" width="86.9" height="16.4" fill="#8a4b22" stroke="none"/></g>
+  <rect y="428" width="512" height="84" fill="#cc6a41"/>
+  <rect y="428" width="512" height="10" fill="#f0cfa0"/>
+  <g transform="translate(262 264) scale(4.7)" stroke="#2b1d0e" stroke-linejoin="round">
+    <g stroke-width="2.4">
+      <path d="M-11 4 C-20 0 -29 4 -30 12 C-24 8.5 -17 10 -9 10 Z" fill="#d9622b"/>
+      <path d="M-12 -2 C-21 -12 -34 -11 -36 0 C-29 -4.5 -21 -1 -11 7 Z" fill="#1f7a6d"/>
+      <path d="M-9 -7 C-15 -23 -29 -27 -35 -16 C-28 -18 -21 -12 -13 2 Z" fill="#1d4e6b"/>
+    </g>
+    <g fill="none" stroke-linecap="round">
+      <path d="M-3 13 L-8 19 M-8 19 L-14 18 M-8 19 L-12 22 M4 13 L0 19.5 M0 19.5 L-6 19 M0 19.5 L-4 23" stroke-width="4.6"/>
+      <path d="M-3 13 L-8 19 M-8 19 L-14 18 M-8 19 L-12 22 M4 13 L0 19.5 M0 19.5 L-6 19 M0 19.5 L-4 23" stroke-width="2" stroke="#ffb31a"/>
+    </g>
+    <path d="M-1 -15 C-6 -24 1 -27 3.5 -20.5 C3.5 -30 12 -29.5 11 -20.5 C14.5 -27 20.5 -22 15.5 -13 Z" fill="#e5383b" stroke-width="2.4"/>
+    <g stroke-width="5" fill="#2b1d0e"><ellipse rx="17.9" ry="15.2"/><circle cx="7" cy="-7" r="11"/></g>
+    <g stroke="none" fill="#fff1d6"><ellipse rx="17.9" ry="15.2"/><circle cx="7" cy="-7" r="11"/></g>
+    <ellipse cx="-2" cy="5" rx="11.2" ry="7.2" fill="#fff" stroke="none"/>
+    <ellipse cx="5" cy="4" rx="3.5" ry="2.2" fill="#ff6e6e" opacity="0.55" stroke="none"/>
+    <path d="M13 4 C9.5 9 11 15.5 15 15 C19.5 14.5 19 8 18 4 Z" fill="#e5383b" stroke-width="2"/>
+    <path d="M16.5 -5.5 Q26 -5 27.5 4 Q22 2.5 16 5 Z" fill="#ffb31a" stroke-width="2.4"/>
+    <circle cx="7.5" cy="-6" r="6" fill="#fff" stroke-width="2"/>
+    <circle cx="9.5" cy="-5.2" r="2.8" fill="#2b1d0e" stroke="none"/>
+    <path d="M2.1 -8.6 A6 6 0 0 1 12.1 -9.8 Z" fill="#fff1d6" stroke-width="2"/>
+    <g transform="translate(-5 -9.5) rotate(-28)"><rect x="-5.5" y="-2.4" width="11" height="4.8" rx="2.4" fill="#f2b27c" stroke-width="1.4"/><rect x="-1.8" y="-1.6" width="3.6" height="3.2" fill="#ffe3c4" stroke="none"/></g>
+    <ellipse cx="-8" cy="2" rx="9.5" ry="5.5" transform="rotate(-11 -6 2)" fill="#d9622b" stroke-width="2.2"/>
+  </g>
+</svg>
