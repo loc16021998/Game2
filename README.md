@@ -172,6 +172,7 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - **Gợi ý lần đầu** (bẫy, mồi nhử, vật phẩm) vẽ trên mặt đất, không còn che gà và khe giữa ván.
 - **Máy rất chậm** (dưới ~36 fps) được nhận ra sau khoảng 5–6 giây chơi, trước đây có thể tới 14 giây.
 - **Cửa hàng**: hình xem trước thu nhỏ lại, và vệt bay (cả trong ván) bắt đầu từ sau đuôi (`TAIL_CLEAR`) để không bị đuôi gà che.
+- **v1.8.2**: chữ trên nút vàng một dòng (Bật luyện tập, Thẻ ảnh để khoe…) nằm đúng giữa nút.
 
 ## Nhân vật & bối cảnh riêng (v1.8.0)
 

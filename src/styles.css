@@ -333,6 +333,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center; /* nút 1 dòng: chữ nằm giữa theo chiều dọc */
   width: 100%;
   min-height: 14cqw;
   padding: 2.4cqw;
