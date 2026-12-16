@@ -3,6 +3,8 @@
  * Safari (iOS 14.5+) ra mp4, Chrome/Android ra webm. Không hỗ trợ → nút ẩn.
  */
 
+import { quoted } from './share';
+
 const MIMES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
 
 export const CLIP = {
@@ -132,7 +134,7 @@ export function drawClipCaption(c: CanvasRenderingContext2D, cap: ClipCaption, f
   c.textAlign = 'center';
   c.font = `800 13px ${font}`;
   c.fillStyle = '#ffffff';
-  const lines = wrap(c, `“${cap.line}”`, w - 28, 3);
+  const lines = wrap(c, quoted(cap.line), w - 28, 3);
   const lh = 17;
   const y0 = groundY + 6 + (h - groundY - 6 - 16 - lines.length * lh) / 2 + lh / 2;
   lines.forEach((l, i) => c.fillText(l, w / 2, y0 + i * lh));

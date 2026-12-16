@@ -2971,7 +2971,21 @@ function resize(): void {
   game.setScale(canvas.width / WORLD.W);
   game.render();
 }
-new ResizeObserver(resize).observe(app);
+/** Máy để cỡ chữ hệ thống lớn (WebView của Zalo… phóng mọi chữ) → tên game 1 dòng tràn hai bên: co lại cho vừa khung. */
+const titleEl = screenReady.querySelector<HTMLElement>('.title')!;
+function fitTitle(): void {
+  titleEl.style.fontSize = '';
+  const max = app.clientWidth * 0.94;
+  const range = document.createRange();
+  range.selectNodeContents(titleEl);
+  const spans = [titleEl.scrollWidth, range.getBoundingClientRect().width]; // khối bị bó theo khung thì bề rộng chữ mới là thật
+  const w = Math.max(...spans);
+  if (max > 0 && w > max) titleEl.style.fontSize = `${((parseFloat(getComputedStyle(titleEl).fontSize) * max) / w).toFixed(2)}px`;
+}
+new ResizeObserver(() => {
+  resize();
+  fitTitle();
+}).observe(app);
 resize();
 // dựng sẵn cảnh các stage sau lúc rảnh → lên stage lần đầu không khựng
 warmScenery((fn) => void setTimeout(fn, 250));
@@ -3049,7 +3063,27 @@ document.addEventListener(
   { passive: false },
 );
 
+/** Phím Tab chạy vòng trong bảng đang mở, không rơi ra các nút nằm khuất phía sau. */
+function trapTab(e: KeyboardEvent): void {
+  const sheet = ALL_SHEETS.find((s) => !s.hidden);
+  if (!sheet) return;
+  const stops = [...sheet.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, video[controls], [tabindex="0"]')].filter(
+    (x) => !(x as HTMLButtonElement).disabled && x.tabIndex >= 0 && x.getClientRects().length > 0,
+  );
+  if (!stops.length) return;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const cur = document.activeElement;
+  const inside = !!cur && sheet.contains(cur);
+  if (inside && cur !== (e.shiftKey ? first : last)) return; // còn ở giữa → để trình duyệt tự chuyển
+  e.preventDefault();
+  (e.shiftKey ? last : first).focus();
+}
+
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Tab') return trapTab(e);
+  // phím tắt của trình duyệt (Ctrl+R tải lại, Ctrl+P in…) không phải phím của game
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   // đang gõ tên / góp ý → không coi phím là điều khiển game (Space, M, P…); riêng Esc vẫn đóng bảng
   if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) {
     if (e.code === 'Escape' && isSheetOpen()) closeSheets();

@@ -225,6 +225,7 @@ export function installDebugUI(app: HTMLElement, game: DebugControls, s: DebugSt
   };
   window.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R… là của trình duyệt
     const fn = KEYS[e.code];
     if (fn && !e.repeat) {
       e.preventDefault();

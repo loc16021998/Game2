@@ -116,6 +116,21 @@ export async function runInteract(c, base) {
   await c.tap(r.cx, r.cy);
   ok(await c.waitFor(`game.state === 'playing'`, 2000), 'bấm Chơi lại → vào ván mới');
 
+  // ── Bàn phím: Ctrl+R không bị game nuốt, Tab chạy vòng trong bảng ──
+  await fresh('?seed=5');
+  await c.tap(180, 330);
+  await c.waitFor(`game.state === 'over' && game.canReplay`, 12000);
+  const combo = await c.ev(`['ctrlKey', 'metaKey'].map((m) => { const e = new KeyboardEvent('keydown', { code: 'KeyR', [m]: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented || game.replaying; })`);
+  ok(combo.every((x) => x === false), 'Ctrl+R / Cmd+R ở màn thua → trình duyệt tải lại, không mở Xem lại', combo.join());
+  await click('#btn-lb');
+  await c.waitFor(`!${SHEETS_CLOSED}`);
+  let escaped = 0;
+  for (let i = 0; i < 15; i++) {
+    for (const type of ['keyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', { type, code: 'Tab', key: 'Tab', windowsVirtualKeyCode: 9, modifiers: i > 9 ? 8 : 0 });
+    if (!(await c.ev(`document.getElementById('sheet-lb').contains(document.activeElement)`))) escaped++;
+  }
+  ok(escaped === 0, 'Tab / Shift+Tab không rơi ra ngoài bảng đang mở', String(escaped));
+
   // ── E. Hai tab: tab khác (giả bằng iframe cùng trang gốc) ghi tiến độ → ván ở tab này không được ghi đè ──
   await fresh('?seed=5');
   await c.ev(`(() => {
