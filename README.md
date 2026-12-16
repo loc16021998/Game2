@@ -166,6 +166,12 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Rà soát trợ năng, sao lưu và bảng xếp hạng (v1.8.4)
+
+- **Bảng xếp hạng (server, deploy riêng bằng `wrangler deploy`)**: không còn từ chối ván ăn vật phẩm rồi thua trước ống đầu tiên; từ cấm ngắn (`BAD_ALONE`) chỉ chặn khi đứng riêng thành một từ, nên "Gà Đụng Ống", "Đĩa Bay" dùng được.
+- **Trợ năng**: công tắc trong Cài đặt có tên cho trình đọc màn hình; tab bảng xếp hạng là `radiogroup`; chữ phụ đạt tương phản 4,5:1 ở các màn đã quét bằng axe-core.
+- **Sao lưu**: mã dài hơn `CODE_LONG` thì khuyên tải file thay vì nhắn tin; mã dán kèm chữ phía trước vẫn đọc được.
+
 ## Chạy được trên máy cũ (v1.8.3)
 
 Trước bản này, iPhone dừng ở iOS 15 (6s, 7, SE đời đầu) và WebView / Chrome trước 105 mở game ra giao diện vỡ và chạm không chơi được, vì thiếu đơn vị `cqw` và lệnh `roundRect`.

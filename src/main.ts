@@ -15,7 +15,7 @@ import { chapterProgress, collectLine, isFav, loadAlbum, rarePool, saveAlbum, to
 import { activePacks, isPackUnlocked, loadVoice, nextPack, recordFullDay, saveVoice, togglePack } from './meta/voice';
 import { loadStats, recordRun, resetStats, topRank, type PlayerStats, type RunResult } from './meta/stats';
 import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareText, type ShareResult } from './share/share';
-import { BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
+import { CODE_LONG, BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
 import { dropScenery, warmScenery } from './game/scenery';
 import { dropTubes } from './game/obstacles/Obstacle';
 import { canvasToBlob, renderResultCard } from './share/resultCard';
@@ -1529,7 +1529,6 @@ async function renderLb(): Promise<void> {
   const online = leaderboardEnabled();
   lbEl.tabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     b.hidden = !online && b.dataset.tab !== 'mine';
-    b.setAttribute('aria-selected', String(b.dataset.tab === lbTab));
     b.setAttribute('aria-checked', String(b.dataset.tab === lbTab));
   });
   lbEl.tabs.hidden = !online;
@@ -2828,7 +2827,11 @@ bk.copy.addEventListener('click', async () => {
   sfx.unlock();
   if (await copyText(bk.code.value)) {
     sfx.pop();
-    toast('📋 Đã sao chép mã — dán vào Ghi chú hoặc tự nhắn cho mình để giữ');
+    toast(
+      bk.code.value.length > CODE_LONG
+        ? '📋 Đã sao chép. Mã khá dài, gửi tin nhắn dễ bị cắt: nên bấm Tải file để giữ'
+        : '📋 Đã sao chép mã — dán vào Ghi chú hoặc tự nhắn cho mình để giữ',
+    );
   } else {
     bk.code.focus();
     bk.code.select();

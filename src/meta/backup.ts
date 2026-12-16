@@ -65,6 +65,9 @@ export function createBackup(now = Date.now()): BackupFile {
 
 export const backupToCode = (b: BackupFile): string => BACKUP_PREFIX + toB64Url(JSON.stringify(b));
 
+/** Mã dài hơn mức này dễ bị app nhắn tin cắt bớt (mất một đoạn là không đọc lại được) → khuyên tải file. */
+export const CODE_LONG = 2000;
+
 export class BackupError extends Error {}
 
 /** Đọc mã (hoặc nội dung file .json). Ném BackupError với lời nhắn dễ hiểu nếu sai. */
@@ -73,7 +76,7 @@ export function parseBackup(input: string): BackupFile {
   if (!text) throw new BackupError('Chưa dán mã sao lưu');
   let raw: unknown;
   try {
-    raw = JSON.parse(text.startsWith('{') ? text : fromB64Url(text.replace(/\s+/g, '').replace(/^FR1\./, '')));
+    raw = JSON.parse(text.startsWith('{') ? text : fromB64Url(text.replace(/^[\s\S]*?FR1\./, '').replace(/\s+/g, '')));
   } catch {
     throw new BackupError('Mã không đọc được — hãy copy lại đầy đủ (bắt đầu bằng FR1.)');
   }

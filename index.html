@@ -312,10 +312,10 @@
       <section id="sheet-lb" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lb-title">
         <div class="sheet-card lb">
           <header><h3 id="lb-title">🏆 Bảng xếp hạng</h3><button class="sheet-close" type="button" data-close aria-label="Đóng">✕</button></header>
-          <div class="seg" role="tablist" id="lb-tabs">
-            <button type="button" role="tab" data-tab="daily">📅 Hôm nay</button>
-            <button type="button" role="tab" data-tab="all">🌐 Mọi lúc</button>
-            <button type="button" role="tab" data-tab="mine">👤 Của tôi</button>
+          <div class="seg" role="radiogroup" aria-label="Chọn bảng xếp hạng" id="lb-tabs">
+            <button type="button" role="radio" data-tab="daily">📅 Hôm nay</button>
+            <button type="button" role="radio" data-tab="all">🌐 Mọi lúc</button>
+            <button type="button" role="radio" data-tab="mine">👤 Của tôi</button>
           </div>
           <div id="lb-body" class="lb-body" aria-live="polite"></div>
           <form id="lb-name-form" class="lb-name" autocomplete="off">
@@ -346,12 +346,12 @@
 
           <div class="set-row inline">
             <span>🔇 Tắt tiếng <small>(phím M)</small></span>
-            <button id="set-mute" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
+            <button id="set-mute" class="switch" type="button" role="switch" aria-checked="false" aria-label="Tắt tiếng"><i></i></button>
           </div>
 
           <div class="set-row inline" id="set-haptics-row">
             <span>📳 Rung khi va chạm / ăn đồ <small id="set-haptics-note"></small></span>
-            <button id="set-haptics" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+            <button id="set-haptics" class="switch" type="button" role="switch" aria-checked="true" aria-label="Rung khi va chạm, ăn đồ"><i></i></button>
           </div>
 
           <div class="set-row">
@@ -366,12 +366,12 @@
 
           <div class="set-row inline">
             <span>👻 Bóng ma Thử thách ngày <small>(đua với ván tốt nhất hôm nay)</small></span>
-            <button id="set-ghost" class="switch" type="button" role="switch" aria-checked="true"><i></i></button>
+            <button id="set-ghost" class="switch" type="button" role="switch" aria-checked="true" aria-label="Bóng ma Thử thách ngày"><i></i></button>
           </div>
 
           <div class="set-row inline">
             <span>♿ Tương phản cao <small>(viền đậm, ống di động có mũi tên ⇕, bẫy có sọc, nền nhạt màu — dễ nhìn & hợp người mù màu)</small></span>
-            <button id="set-clear" class="switch" type="button" role="switch" aria-checked="false"><i></i></button>
+            <button id="set-clear" class="switch" type="button" role="switch" aria-checked="false" aria-label="Tương phản cao"><i></i></button>
           </div>
 
           <div id="set-stats-row" class="set-row inline" hidden>

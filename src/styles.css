@@ -190,7 +190,7 @@ body {
 .hint.dark {
   color: var(--ink);
   -webkit-text-stroke: 0;
-  opacity: 0.55;
+  opacity: 0.8;
 }
 .pulse {
   animation: pulse 1s ease-in-out infinite;
@@ -281,7 +281,7 @@ body {
 .scores small {
   font-size: 3.2cqw;
   font-weight: 800;
-  opacity: 0.6;
+  opacity: 0.8;
 }
 .scores b {
   font-size: 8.4cqw;
@@ -304,10 +304,10 @@ body {
   padding: 0.6cqw 2.5cqw;
   border-radius: 999px;
   color: #fff;
-  background: #ff6b35;
+  background: #cc4a12;
 }
 .tag[data-kind='excuse'] {
-  background: #4d7cff;
+  background: #2f5fe0;
 }
 #roast-text {
   font-size: 4.2cqw;
@@ -324,7 +324,7 @@ body {
   border: none;
   text-decoration: underline;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
 .primary-btn {
@@ -410,7 +410,7 @@ button:focus-visible {
 .run-stats {
   font-size: 2.8cqw;
   font-weight: 700;
-  opacity: 0.6;
+  opacity: 0.75;
   margin-top: -1.2cqw;
 }
 
@@ -515,7 +515,6 @@ button:focus-visible {
 .rank-text small {
   font-size: 2.6cqw;
   font-weight: 800;
-  opacity: 0.75;
 }
 .rank-text b {
   font-size: 4.6cqw;
@@ -526,7 +525,7 @@ button:focus-visible {
   font-size: 2.9cqw;
   font-weight: 700;
   color: var(--ink);
-  opacity: 0.7;
+  opacity: 0.85;
 }
 .rank-chip.up {
   animation: rank-up 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) 0.25s both;
@@ -561,7 +560,7 @@ button:focus-visible {
 .primary-btn small {
   font-size: 2.6cqw;
   font-weight: 700;
-  opacity: 0.6;
+  opacity: 0.75;
 }
 /* Instant restart: khóa ngắn ~380ms có thanh nạp để tránh bấm nhầm ngay lúc vừa thua */
 .primary-btn.locked {
@@ -692,7 +691,7 @@ button:focus-visible {
   margin-top: 1cqw;
   font-size: 3.4cqw;
   font-weight: 900;
-  opacity: 0.6;
+  opacity: 0.78;
   text-transform: uppercase;
 }
 .sheet-close {
@@ -724,7 +723,7 @@ button:focus-visible {
 .stats-grid small {
   font-size: 2.5cqw;
   font-weight: 800;
-  opacity: 0.65;
+  opacity: 0.8;
   text-align: center;
 }
 .badge-list {
@@ -761,7 +760,7 @@ button:focus-visible {
 .badge-list small {
   font-size: 2.8cqw;
   font-weight: 700;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 .death-grid {
   display: grid;
@@ -792,7 +791,7 @@ button:focus-visible {
   font-size: 2.9cqw;
   font-weight: 700;
   text-align: center;
-  opacity: 0.7;
+  opacity: 0.78;
 }
 .manual-copy summary {
   font-size: 3cqw;
@@ -1053,7 +1052,7 @@ button {
 }
 .sheet-card h4 small {
   font-size: 2.8cqw;
-  opacity: 0.8;
+  opacity: 0.95;
   text-transform: none;
 }
 .skin-grid {
@@ -1100,7 +1099,7 @@ button {
   font-size: 2.2cqw;
   font-weight: 700;
   line-height: 1.15;
-  opacity: 0.7;
+  opacity: 0.8;
   text-align: center;
 }
 
@@ -1138,7 +1137,7 @@ button {
   display: block;
   font-size: 2.7cqw;
   font-weight: 700;
-  opacity: 0.65;
+  opacity: 0.8;
 }
 .settings label {
   display: flex;
@@ -1215,7 +1214,7 @@ button {
 .set-note {
   font-size: 2.7cqw;
   font-weight: 700;
-  opacity: 0.65;
+  opacity: 0.78;
 }
 .set-note.center {
   text-align: center;
@@ -1375,7 +1374,7 @@ textarea {
   display: block;
   font-size: 2.6cqw;
   font-weight: 700;
-  opacity: 0.6;
+  opacity: 0.78;
 }
 .lb-state {
   display: flex;
@@ -1517,10 +1516,10 @@ textarea {
   flex: 0 1 22cqw;
 }
 .prog-row .gain-txt {
-  color: #c07a00;
+  color: #8a5600;
 }
 .prog-row .mis {
-  opacity: 0.75;
+  opacity: 0.8;
 }
 .prog-row.lvup .lv {
   animation: rank-up 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
@@ -1560,7 +1559,7 @@ textarea {
 .lv-card p {
   font-size: 3cqw;
   font-weight: 800;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 .mission-list {
   list-style: none;
@@ -1596,13 +1595,13 @@ textarea {
   display: block;
   font-size: 2.5cqw;
   font-weight: 900;
-  opacity: 0.55;
+  opacity: 0.75;
   letter-spacing: 0.04em;
 }
 .mission-list .mx {
   font-size: 3cqw;
   font-weight: 900;
-  color: #c07a00;
+  color: #8a5600;
   text-align: right;
 }
 .mission-list .mp {
@@ -1904,11 +1903,11 @@ textarea {
 }
 .shop-item button.poor {
   background: #e9dcb0;
-  color: rgba(43, 29, 14, 0.6);
+  color: rgba(43, 29, 14, 0.8);
 }
 .shop-item button.armed {
   background: #ff8c42;
-  color: #fff;
+  color: var(--ink);
   animation: pulse-armed 0.6s ease-in-out infinite alternate;
 }
 .shop-item button:disabled {
@@ -2026,7 +2025,7 @@ textarea {
 .an-kpis small {
   font-size: 2.7cqw;
   font-weight: 800;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 .an-kpis b {
   font-size: 6cqw;
@@ -2044,7 +2043,7 @@ textarea {
 }
 .an-sec h4 small {
   font-weight: 700;
-  opacity: 0.6;
+  opacity: 0.95;
 }
 .an-chart {
   position: relative;
@@ -2111,7 +2110,7 @@ textarea {
   justify-content: space-between;
   font-size: 2.5cqw;
   font-weight: 700;
-  opacity: 0.6;
+  opacity: 0.78;
   padding: 0 0.5cqw;
 }
 .an-bars {
@@ -2365,7 +2364,7 @@ textarea {
   left: 1.6cqw;
   font-size: 2.6cqw;
   font-weight: 900;
-  opacity: 0.6;
+  opacity: 0.8;
 }
 .quest-card .qi {
   font-size: 7cqw;
@@ -2385,7 +2384,7 @@ textarea {
 .quest-card small {
   font-size: 2.3cqw;
   font-weight: 700;
-  opacity: 0.7;
+  opacity: 0.8;
   text-align: center;
   line-height: 1.15;
 }
@@ -2736,7 +2735,7 @@ textarea {
 .wk-head small {
   font-size: 3cqw;
   font-weight: 800;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 .wk-icon {
   font-size: 11cqw;
@@ -2952,7 +2951,7 @@ textarea {
 .rival-note {
   font-size: 2.9cqw;
   font-weight: 700;
-  opacity: 0.7;
+  opacity: 0.78;
   text-align: center;
 }
 

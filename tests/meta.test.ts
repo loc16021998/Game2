@@ -72,6 +72,7 @@ test('sao lưu → khôi phục giữ nguyên dữ liệu (kể cả tiếng Vi�
   resetStorage();
   localStorage.setItem('flapRoast.stats', '{"bestScore":1}');
   localStorage.setItem('otherApp.key', 'giữ nguyên');
+  assert.equal(summarize(parseBackup(`Mã của tôi: ${code}`)).best, summarize(parseBackup(code)).best);
   const b = parseBackup(`  ${code}\n`);
   assert.deepEqual(summarize(b), { keys: b ? Object.keys(b.data).length : 0, best: 23, runs: 1, level: 3, at: 1_700_000_000_000 });
   restoreBackup(b);

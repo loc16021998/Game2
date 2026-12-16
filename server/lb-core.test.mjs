@@ -114,3 +114,10 @@ test('góp ý + quản trị: cần đúng mã, xoá người chơi', async () =
   for (let i = 0; i < 6; i++) last = await lb.handle('POST', '/api/feedback', q, { kind: 'bug', text: 'a' }, { ip: '2' });
   assert.equal(last.status, 429);
 });
+
+test('không từ chối nhầm: ăn xu rồi thua trước ống đầu; tên có chữ thường chứa chuỗi cấm', () => {
+  assert.equal(plausible({ score: 2, pipes: 0, durationMs: 2600 }), null);
+  assert.ok(plausible({ score: 8, pipes: 0, durationMs: 2600 }));
+  for (const n of ['Gà Đụng Ống', 'Đĩa Bay', 'Shitake']) assert.equal(sanitizeName(n), n);
+  for (const n of ['đụ', 'đ ụ', 'con đĩ', 'shit_99', 'f.u.c.k']) assert.throws(() => sanitizeName(n), n);
+});

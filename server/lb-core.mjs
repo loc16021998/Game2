@@ -33,7 +33,9 @@ export const LIMITS = {
   KEEP_DAILY_DAYS: 14,
 };
 
-const BAD_WORDS = ['địt', 'đụ', 'lồn', 'cặc', 'buồi', 'đéo', 'đĩ', 'fuck', 'shit', 'bitch', 'dick'];
+const BAD_WORDS = ['địt', 'lồn', 'cặc', 'buồi', 'đéo', 'fuck', 'bitch'];
+/** Chỉ chặn khi đứng riêng thành một từ: nằm trong chữ bình thường thì không sao (Đụng Ống, Đĩa Bay, Shitake). */
+const BAD_ALONE = new Set(['đụ', 'đĩ', 'shit', 'dick']);
 
 export class LbError extends Error {
   constructor(status, message) {
@@ -50,7 +52,10 @@ export function sanitizeName(raw) {
     .trim();
   if (name.length < LIMITS.NAME_MIN || name.length > LIMITS.NAME_MAX) throw new LbError(400, `Tên dài ${LIMITS.NAME_MIN}–${LIMITS.NAME_MAX} ký tự`);
   const flat = name.toLowerCase().replace(/[\s_.\-#]/g, '');
-  if (BAD_WORDS.some((w) => flat.includes(w))) throw new LbError(400, 'Tên không phù hợp');
+  // Tách từ theo hai cách (dấu câu là chỗ ngắt / dấu câu bị bỏ) để bắt cả "shit_99" lẫn "đ.ụ má"
+  const low = name.toLowerCase();
+  const words = [...low.split(/[\s_.\-#\d]+/), ...low.split(/\s+/).map((w) => w.replace(/[_.\-#\d]/g, ''))];
+  if (BAD_ALONE.has(flat) || words.some((w) => BAD_ALONE.has(w)) || BAD_WORDS.some((w) => flat.includes(w))) throw new LbError(400, 'Tên không phù hợp');
   return name;
 }
 
@@ -79,7 +84,8 @@ export function plausible({ score, pipes, durationMs }) {
   const maxPipes = s < LIMITS.FIRST_PIPE_S ? 0 : Math.floor((s - LIMITS.FIRST_PIPE_S) / LIMITS.PIPE_INTERVAL_S) + 1;
   if (pipes > maxPipes) return 'Số ống vượt quá thời gian chơi';
   if (score < pipes) return 'Điểm thấp hơn số ống';
-  if (score > pipes * LIMITS.MAX_POINTS_PER_PIPE) return 'Điểm quá cao so với số ống';
+  // +1: có thể ăn vật phẩm của ống sắp tới rồi thua trước khi vượt qua nó
+  if (score > (pipes + 1) * LIMITS.MAX_POINTS_PER_PIPE) return 'Điểm quá cao so với số ống';
   return null;
 }
 
