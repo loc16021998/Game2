@@ -38,6 +38,11 @@ export function addXp(amount: number): XpGain {
 
 export const xpForRun = (r: DeathRecord): number => runXp(r);
 
+/** Tab khác vừa đổi XP → bỏ bộ nhớ đệm, lần đọc sau lấy từ localStorage. */
+export function forgetXpCache(): void {
+  xpCache = null;
+}
+
 export function resetProgress(): void {
   storage.remove(PROGRESS_KEY);
   xpCache = null;

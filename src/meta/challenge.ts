@@ -50,11 +50,13 @@ export function parseChallenge(search: string): Challenge | null {
   const seed = parseInt(m[1], 36) >>> 0;
   const diffBy: DiffBy = m[2] === 'p' ? 'pipes' : 'score';
   const target = Math.min(9999, parseInt(m[3], 10));
+  // cắt trúng giữa emoji → bỏ nửa còn lại
   const name =
     (q.get('n') ?? '')
       .replace(/[\u0000-\u001f<>]/g, '')
       .trim()
-      .slice(0, NAME_MAX) || 'Bạn bí ẩn';
+      .slice(0, NAME_MAX)
+      .replace(/[\ud800-\udbff]$/, '') || 'Bạn bí ẩn';
   return { seed, diffBy, target, name, skin: m[4], taunt: cleanTaunt(q.get('t')), attempts: 0, best: 0, won: false, key: keyOf(seed, diffBy, target, name) };
 }
 
@@ -102,8 +104,10 @@ export interface ChallengeOutcome {
   diff: number;
 }
 
-export function recordChallenge(score: number): ChallengeOutcome | null {
-  const c = loadChallenge();
+/** `playing` = thách đấu của ván vừa chơi: tab khác có thể vừa mở link mới, không được ghi điểm sang link đó. */
+export function recordChallenge(score: number, playing: Challenge | null = null): ChallengeOutcome | null {
+  const stored = loadChallenge();
+  const c = playing && stored?.key !== playing.key ? playing : stored;
   if (!c) return null;
   const win = score > c.target;
   const next: Challenge = { ...c, attempts: c.attempts + 1, best: Math.max(c.best, score), won: c.won || win };

@@ -1,6 +1,6 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptChallenge, encodeChallenge, loadChallenge, parseChallenge, recordChallenge } from '../src/meta/challenge.ts';
+import { type Challenge, acceptChallenge, encodeChallenge, loadChallenge, parseChallenge, recordChallenge } from '../src/meta/challenge.ts';
 import { buildShareText, type ShareResult } from '../src/share/share.ts';
 import { RANKS } from '../src/data/badges.ts';
 import { SKINS } from '../src/data/skins.ts';
@@ -71,4 +71,18 @@ test('chữ chia sẻ kèm link thách đấu', () => {
   assert.match(t, /Dám vượt 18 điểm/);
   assert.match(t, /https:\/\/x\.test\/\?vs=1\.s\.18\.classic&n=A/);
   assert.match(t, /Đã vượt mặt Bé/);
+});
+
+test('tab khác mở link mới giữa ván → điểm vẫn ghi vào thách đấu đang chơi', () => {
+  localStorage.clear();
+  const a = acceptChallenge(parseChallenge('?vs=abc.s.10.classic&n=An') as Challenge);
+  acceptChallenge(parseChallenge('?vs=xyz.s.3.classic&n=Binh') as Challenge);
+  const r = recordChallenge(5, a)!;
+  assert.equal(r.state.name, 'An');
+  assert.equal(r.win, false);
+});
+
+test('tên trong link bị cắt giữa emoji không để lại ký tự hỏng', () => {
+  const c = parseChallenge('?vs=abc.s.10.classic&n=' + encodeURIComponent('🐔'.repeat(7) + 'a🐔'))!;
+  assert.equal(c.name, '🐔'.repeat(7) + 'a');
 });

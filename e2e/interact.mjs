@@ -116,5 +116,18 @@ export async function runInteract(c, base) {
   await c.tap(r.cx, r.cy);
   ok(await c.waitFor(`game.state === 'playing'`, 2000), 'bấm Chơi lại → vào ván mới');
 
+  // ── E. Hai tab: tab khác (giả bằng iframe cùng trang gốc) ghi tiến độ → ván ở tab này không được ghi đè ──
+  await fresh('?seed=5');
+  await c.ev(`(() => {
+    const f = document.createElement('iframe'); f.style.display = 'none'; document.body.append(f);
+    const s = (k, v) => f.contentWindow.localStorage.setItem('flapRoast.' + k, JSON.stringify({ ...JSON.parse(localStorage.getItem('flapRoast.' + k) || '{}'), ...v }));
+    s('stats', { bestScore: 50, totalRuns: 40 }); s('wallet', { coins: 500, owned: ['trail:fire'] }); s('progress', { xp: 2000 });
+  })()`);
+  ok(await c.waitFor(`document.getElementById('ready-best').textContent === '50'`, 2000), 'tab khác phá kỷ lục → màn chờ tab này cập nhật');
+  await c.tap(180, 330);
+  await c.waitFor(`game.state === 'over'`, 12000);
+  const kept = await c.ev(`(() => { const g = (k) => JSON.parse(localStorage.getItem('flapRoast.' + k)); return [g('stats').bestScore, g('stats').totalRuns, g('wallet').coins >= 500, g('progress').xp > 2000]; })()`);
+  ok(JSON.stringify(kept) === '[50,41,true,true]', 'chơi tiếp ở tab này không làm mất tiến độ của tab kia', JSON.stringify(kept));
+
   return { pass, failed };
 }

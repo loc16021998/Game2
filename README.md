@@ -166,6 +166,12 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Mở hai tab không mất tiến độ (v1.8.5)
+
+- `adoptFromOtherTab` (main.ts) nghe sự kiện `storage`: tab khác ghi dữ liệu thì tab này nạp lại. Thêm dữ liệu mới được giữ trong bộ nhớ ở main.ts thì phải thêm một dòng vào đây.
+- `recordChallenge(score, playing)` ghi điểm vào đúng thách đấu của ván vừa chơi.
+- Service worker không còn chép trang mới vào kho của bản cũ (tránh trắng màn khi mất mạng đúng lúc có bản mới); máy chủ lỗi 5xx thì dùng bản đã lưu.
+
 ## Rà soát trợ năng, sao lưu và bảng xếp hạng (v1.8.4)
 
 - **Bảng xếp hạng (server, deploy riêng bằng `wrangler deploy`)**: không còn từ chối ván ăn vật phẩm rồi thua trước ống đầu tiên; từ cấm ngắn (`BAD_ALONE`) chỉ chặn khi đứng riêng thành một từ, nên "Gà Đụng Ống", "Đĩa Bay" dùng được.

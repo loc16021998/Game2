@@ -45,8 +45,10 @@ async function handleNavigate(req) {
   const cache = await caches.open(CACHE);
   try {
     const res = await Promise.race([fetch(req, { cache: 'no-store' }), timeout(NAV_TIMEOUT)]);
-    if (res.ok) cache.put('./index.html', res.clone());
-    return res;
+    // Không ghi trang mới vào kho của bản này: trang mới trỏ tới file của bản mới, mất mạng giữa chừng là trắng màn.
+    // Bản mới tự cài kho riêng (precache) đủ bộ rồi mới thay bản cũ.
+    if (res.ok) return res;
+    return (await cache.match('./index.html')) || res; // máy chủ lỗi 5xx → vẫn vào được game
   } catch {
     return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error();
   }

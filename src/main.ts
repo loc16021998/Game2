@@ -11,15 +11,15 @@ import { Sfx } from './audio/Sfx';
 import { generateRoast, clearRecentLines, packRoast, recentLines, type Roast } from './ui/roasts';
 import { VOICE_CHANCE, VOICE_PACKS, type VoicePack } from './data/voicePacks';
 import { CHAPTERS, LINE_INDEX, RARE_CHANCE, RARE_TAG, TOTAL_LINES, albumText, lineId } from './data/album';
-import { chapterProgress, collectLine, isFav, loadAlbum, rarePool, saveAlbum, toggleFav, totalSeen, type AlbumState } from './meta/album';
-import { activePacks, isPackUnlocked, loadVoice, nextPack, recordFullDay, saveVoice, togglePack } from './meta/voice';
+import { ALBUM_KEY, chapterProgress, collectLine, isFav, loadAlbum, rarePool, saveAlbum, toggleFav, totalSeen, type AlbumState } from './meta/album';
+import { VOICE_KEY, activePacks, isPackUnlocked, loadVoice, nextPack, recordFullDay, saveVoice, togglePack } from './meta/voice';
 import { loadStats, recordRun, resetStats, topRank, type PlayerStats, type RunResult } from './meta/stats';
 import { canShareFile, copyText, downloadBlob, shareFile, shareText, buildShareText, type ShareResult } from './share/share';
 import { CODE_LONG, BackupError, backupToCode, createBackup, parseBackup, restoreBackup, summarize, type BackupFile } from './meta/backup';
 import { dropScenery, warmScenery } from './game/scenery';
 import { dropTubes } from './game/obstacles/Obstacle';
 import { canvasToBlob, renderResultCard } from './share/resultCard';
-import { storage } from './utils/storage';
+import { KEY_PREFIX, storage } from './utils/storage';
 import { strList } from './utils/validate';
 import { createDebugState, DEBUG_ALLOWED, installDebugUI } from './debug/debug';
 import { registerServiceWorker } from './pwa/register';
@@ -42,7 +42,7 @@ import { flushMetrics, privacySignal, setMetricsEnabled, track, trackRun, trackV
 import { cleanName, loadProfile, saveProfile } from './meta/profile';
 import { loadHistory, recordHistory } from './meta/history';
 import { skinById } from './data/skins';
-import { addXp, currentLevelInfo, xpForRun, type XpGain } from './meta/progress';
+import { PROGRESS_KEY, addXp, currentLevelInfo, forgetXpCache, xpForRun, type XpGain } from './meta/progress';
 import { applyRun, doneCount, loadMissions, msUntilReset, rerollMission, slots, type MissionResult } from './meta/missions';
 import { ALL_DONE_XP, TIER_LABEL, missionText } from './data/missions';
 import type { LevelInfo } from './data/levels';
@@ -52,11 +52,11 @@ import { CLIP, clipExt, clipMime, drawClipCaption, startClip, type ClipRecording
 import { FONT, GROUND_Y } from './game/config';
 import { displayUrl } from './config/share';
 import { TRAILS, itemId, type TrailDef } from './data/shop';
-import { buy, coinsForRun, currentTrail, earn, equipTrail, loadWallet, owns, ownsTrail, saveWallet, type WalletState } from './meta/wallet';
+import { WALLET_KEY, buy, coinsForRun, currentTrail, earn, equipTrail, loadWallet, owns, ownsTrail, saveWallet, type WalletState } from './meta/wallet';
 import { drawTrail } from './game/trails';
 import { appendRun, entryOf, loadRunLog } from './meta/runlog';
 import { RIVALS_MAX, loadRivals, removeRival, summarize as summarizeRivals, syncRival, toChallenge } from './meta/rivals';
-import { TAUNT_MAX, TAUNT_SUGGESTIONS, cleanTaunt, loadTaunt, saveTaunt, tauntLength, tauntTurn, type TauntState } from './meta/taunt';
+import { TAUNT_KEY, TAUNT_MAX, TAUNT_SUGGESTIONS, cleanTaunt, loadTaunt, saveTaunt, tauntLength, tauntTurn, type TauntState } from './meta/taunt';
 import { loadWeekly, markRecapShown, recapToShow, recaps, recordWeekRun, type Recap } from './meta/weekly';
 import { WEEKLY_FILENAME, buildWeeklyText, fmtMinutes, renderWeeklyCard, vsLine } from './share/weeklyCard';
 import { INSIGHTS, analyze, stageIndexOf, type TipAction } from './meta/insights';
@@ -65,8 +65,9 @@ import { BIRD } from './config/balance';
 import { PRACTICE_SPEEDS, loadPractice, practiceLabel, savePractice } from './meta/practice';
 import { CHALLENGE_LINES } from './data/excuses';
 import { MAX_STARS, QUESTS, questById, questIndex, type QuestDef } from './data/campaign';
-import { isUnlocked, loadCampaign, nextQuest, recordQuest, saveCampaign, selectQuest, starText, starsFor, suggestQuest, totalStars, type QuestResult } from './meta/campaign';
+import { CAMPAIGN_KEY, isUnlocked, loadCampaign, nextQuest, recordQuest, saveCampaign, selectQuest, starText, starsFor, suggestQuest, totalStars, type QuestResult } from './meta/campaign';
 import {
+  CHALLENGE_KEY,
   acceptChallenge,
   activateChallenge,
   clearChallenge,
@@ -1210,7 +1211,7 @@ function onGameOver(record: DeathRecord): void {
   const runMode = game.mode;
   if (practiceRun || !cheated) trackRun({ mode: runMode, stage: STAGES.findIndex((s) => s.id === record.stage) + 1, practice: practiceRun, total: stats.totalRuns });
   const dres = runMode === 'daily' && !cheated ? recordDaily(daily, record.score, dailyDay) : null;
-  const vres = runMode === 'challenge' && !cheated ? recordChallenge(record.score) : null;
+  const vres = runMode === 'challenge' && !cheated ? recordChallenge(record.score, challenge) : null;
   if (vres) {
     challenge = vres.state;
     if (vres.state.attempts === 1) track('vs_start');
@@ -3149,6 +3150,36 @@ lbEl.body.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('[data-retry]')) void renderLb();
 });
 lbEl.form.addEventListener('submit', (e) => void onRename(e));
+
+/**
+ * Mở game ở 2 tab (vd. bấm link thách đấu khi tab cũ còn đó): tab này giữ tiến độ trong bộ nhớ, nếu không cập nhật
+ * thì ván kế tiếp sẽ ghi đè kỷ lục / xu / XP vừa kiếm ở tab kia. Sự kiện 'storage' chỉ bắn khi tab KHÁC ghi dữ liệu.
+ */
+let adoptTimer = 0;
+function adoptFromOtherTab(key: string | null): void {
+  const is = (k: string) => key === null || key === k;
+  if (is(STORAGE_KEYS.STATS)) stats = loadStats();
+  if (is(STORAGE_KEYS.DAILY)) daily = loadDaily();
+  if (is(WALLET_KEY)) wallet = loadWallet();
+  if (is(PROGRESS_KEY)) forgetXpCache();
+  if (is(ALBUM_KEY)) album = loadAlbum();
+  if (is(VOICE_KEY)) voice = loadVoice();
+  if (is(TAUNT_KEY)) tauntState = loadTaunt();
+  if (is(CAMPAIGN_KEY)) campaign = { ...loadCampaign(), current: campaign.current }; // giữ ải đang chọn ở tab này
+  if (is(CHALLENGE_KEY)) {
+    const c = loadChallenge();
+    if (c && c.key === challenge?.key) challenge = c; // link khác thì tab này vẫn chơi thách đấu của mình
+  }
+  if (is(STORAGE_KEYS.SETTINGS)) {
+    settings = loadSettings();
+    applySettings();
+  }
+  clearTimeout(adoptTimer);
+  adoptTimer = window.setTimeout(() => game.state === 'ready' && renderReady(), 50);
+}
+window.addEventListener('storage', (e) => {
+  if (e.key === null || e.key.startsWith(KEY_PREFIX)) adoptFromOtherTab(e.key);
+});
 
 // gửi lại điểm đang chờ: lúc mở game, khi có mạng lại, khi quay lại tab
 const tryFlush = () => {
