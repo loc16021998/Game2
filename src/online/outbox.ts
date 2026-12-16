@@ -1,9 +1,12 @@
+import { loadProfile, saveProfile } from '../meta/profile';
 import { storage } from '../utils/storage';
 import { isObj } from '../utils/validate';
 import { api, ApiError, type SubmitBody, type SubmitResponse } from './api';
 
 const KEY = 'flapRoast.lbOutbox';
 const CONFIRMED = 'flapRoast.lbConfirmed';
+/** Đổi tên lúc mất mạng: { old } = tên máy chủ đang giữ (để trả lại nếu tên mới bị từ chối). */
+const RENAME = 'flapRoast.lbRename';
 
 /**
  * Hàng đợi gửi điểm: mỗi bảng chỉ giữ 1 lần gửi (điểm cao nhất). Mất mạng → để lại, gửi khi có mạng / mở game.
@@ -64,6 +67,29 @@ export async function submitNow(body: SubmitBody): Promise<SubmitResponse | { qu
   }
 }
 
+export function queueRename(old: string): void {
+  if (!renamePending()) storage.setJSON(RENAME, { old });
+}
+export const renamePending = (): boolean => isObj(storage.getJSON<unknown>(RENAME));
+export const clearRename = (): void => storage.remove(RENAME);
+
+/** Gửi tên đã đổi lúc mất mạng. 'rejected' = máy chủ không nhận → hồ sơ đã được trả về tên cũ. */
+export async function flushRename(): Promise<'none' | 'ok' | 'later' | 'rejected'> {
+  const q = storage.getJSON<unknown>(RENAME);
+  if (!isObj(q)) return 'none';
+  const p = loadProfile();
+  try {
+    await api.rename(p.id, p.name);
+    clearRename();
+    return 'ok';
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.retryable) return 'later';
+    clearRename();
+    if (typeof q.old === 'string' && q.old) saveProfile({ ...p, name: q.old });
+    return 'rejected';
+  }
+}
+
 let flushing = false;
 const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
@@ -82,7 +108,8 @@ export async function flush(): Promise<number> {
   flushing = true;
   let sent = 0;
   try {
-    for (const body of Object.values(read())) {
+    for (const queued of Object.values(read())) {
+      const body = { ...queued, name: loadProfile().name }; // tên có thể đã đổi sau khi điểm vào hàng đợi
       for (let attempt = 0; ; attempt++) {
         try {
           const r = await api.submit(body);

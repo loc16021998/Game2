@@ -37,9 +37,9 @@ import { isIOS, isInAppBrowser, isStandalone } from './pwa/platform';
 import { FEEDBACK_KINDS, FEEDBACK_MAX, buildFeedback, describeDevice, type FeedbackKind } from './meta/feedback';
 import { leaderboardEnabled } from './config/leaderboard';
 import { api, ApiError, type BoardResponse } from './online/api';
-import { alreadyConfirmed, flush, pendingCount, submitNow } from './online/outbox';
+import { clearRename, flushRename, queueRename, alreadyConfirmed, flush, pendingCount, submitNow } from './online/outbox';
 import { flushMetrics, privacySignal, setMetricsEnabled, track, trackRun, trackVisit } from './online/metrics';
-import { cleanName, loadProfile, saveProfile } from './meta/profile';
+import { PROFILE_KEY, cleanName, loadProfile, saveProfile } from './meta/profile';
 import { loadHistory, recordHistory } from './meta/history';
 import { skinById } from './data/skins';
 import { PROGRESS_KEY, addXp, currentLevelInfo, forgetXpCache, xpForRun, type XpGain } from './meta/progress';
@@ -1332,7 +1332,16 @@ function onGameOver(record: DeathRecord): void {
   newLineKey = '';
   showRoast();
   renderModeUI(); // cập nhật best hôm nay trên nút 📅
+  fitOverCard();
   announce(`Thua: ${CAUSE_LABEL[record.cause].replace(/^\S+\s/, '')}. ${record.score} điểm. ${el.roastText.textContent ?? ''}`);
+}
+
+/** Thẻ thua dài hơn màn (chữ hệ thống lớn, nhiều huy hiệu) → bỏ dòng phụ, ưu tiên câu cà khịa. Lệch vài px thì để nguyên. */
+function fitOverCard(): void {
+  const card = screenOver.querySelector<HTMLElement>('.card')!;
+  card.classList.remove('tight');
+  card.scrollTop = 0;
+  card.classList.toggle('tight', card.scrollHeight - card.clientHeight > 24);
 }
 
 // ───────── Cấp độ & nhiệm vụ (Phase 8) ─────────
@@ -1493,6 +1502,7 @@ function maybeSubmit(record: DeathRecord, isDaily: boolean): void {
     v: __APP_VERSION__,
   };
   void submitNow(body).then((r) => {
+    if ('queued' in r && navigator.onLine !== false) setTimeout(() => void tryFlush(), 5000); // máy chủ bận / gửi dồn → tự thử lại, không đợi mở lại game
     if (last?.record !== record || game.state !== 'over') return;
     if ('queued' in r) showNetChip('📡 Chờ mạng', 'Mất kết nối — điểm sẽ tự gửi khi có mạng');
     else if ('rejected' in r) showNetChip('🌐 Không gửi được', r.rejected);
@@ -1602,16 +1612,19 @@ async function onRename(e: Event): Promise<void> {
   if (!n) return toast('✏️ Tên dài 2–16 ký tự (chữ, số, khoảng trắng, _ . - #)');
   lbEl.name.blur();
   if (n === profile.name) return;
+  let offline = false;
   try {
     await api.rename(profile.id, n);
+    clearRename();
   } catch (err) {
     if (!(err instanceof ApiError) || !err.retryable) return toast(`⚠️ ${(err as Error).message}`);
-    // offline: tên mới sẽ đi kèm lần gửi điểm sau
+    offline = true;
+    queueRename(profile.name); // gửi lại khi có mạng
   }
   profile = { ...profile, name: n };
   saveProfile(profile);
   lbEl.name.value = n;
-  toast(`✅ Tên mới: ${n}`);
+  toast(offline ? `✅ Tên mới: ${n} — sẽ lên bảng khi có mạng` : `✅ Tên mới: ${n}`);
   if (lbTab !== 'mine') void renderLb();
 }
 
@@ -3160,6 +3173,7 @@ function adoptFromOtherTab(key: string | null): void {
   const is = (k: string) => key === null || key === k;
   if (is(STORAGE_KEYS.STATS)) stats = loadStats();
   if (is(STORAGE_KEYS.DAILY)) daily = loadDaily();
+  if (is(PROFILE_KEY)) profile = loadProfile();
   if (is(WALLET_KEY)) wallet = loadWallet();
   if (is(PROGRESS_KEY)) forgetXpCache();
   if (is(ALBUM_KEY)) album = loadAlbum();
@@ -3182,12 +3196,23 @@ window.addEventListener('storage', (e) => {
 });
 
 // gửi lại điểm đang chờ: lúc mở game, khi có mạng lại, khi quay lại tab
-const tryFlush = () => {
-  if (!leaderboardEnabled() || !pendingCount()) return;
-  void flush().then((n) => n > 0 && toast(`🌐 Đã gửi ${n} điểm đang chờ lên bảng xếp hạng`));
+const tryFlush = async () => {
+  if (!leaderboardEnabled()) return;
+  // tên trước, điểm sau: tên bị từ chối thì trả về tên cũ, điểm đang chờ không bị vạ lây
+  const r = await flushRename();
+  if (r === 'later') return;
+  if (r === 'rejected') {
+    const bad = profile.name;
+    profile = loadProfile();
+    lbEl.name.value = profile.name;
+    toast(`⚠️ Tên “${bad}” không được nhận, đã về tên cũ “${profile.name}”`, 3200);
+  }
+  if (!pendingCount()) return;
+  const n = await flush();
+  if (n > 0) toast(`🌐 Đã gửi ${n} điểm đang chờ lên bảng xếp hạng`);
 };
 window.addEventListener('online', tryFlush);
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && tryFlush());
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void tryFlush());
 // sang ngày mới khi game vẫn mở: kiểm trước khi lần chạm / phím kịp bắt đầu ván (window + capture = chạy đầu tiên)
 for (const type of ['pointerdown', 'touchstart', 'keydown', 'focus', 'pageshow'] as const) window.addEventListener(type, syncDay, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && syncDay());

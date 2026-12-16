@@ -1,7 +1,8 @@
 import { storage } from '../utils/storage';
 import { isObj, shortStr } from '../utils/validate';
 
-const KEY = 'flapRoast.profile';
+export const PROFILE_KEY = 'flapRoast.profile';
+const KEY = PROFILE_KEY;
 
 /** Hồ sơ người chơi: mã ngẫu nhiên (không định danh cá nhân) + biệt danh hiển thị trên bảng xếp hạng. */
 export interface Profile {

@@ -706,7 +706,7 @@ button:focus-visible {
 }
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.6cqw;
 }
 .stats-grid div {
@@ -3128,4 +3128,30 @@ textarea {
    (trước đây nút Chơi lại bị ép nên dòng "Chạm ra ngoài cũng được" bị cắt mất nửa) */
 .card > * {
   flex-shrink: 0;
+}
+
+/* v1.8.6: thẻ thua dài hơn màn (ván đầu nhiều huy hiệu, máy để cỡ chữ lớn, mở trong Zalo) → nội dung cuộn,
+   còn Chơi lại + hàng nút phụ luôn ghim ở đáy thẻ. Khung quá thấp thì cuộn như cũ để còn chỗ đọc. */
+.over-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 2.2cqw;
+  width: 100%;
+}
+@media (min-height: 480px) {
+  .over-cta {
+    position: -webkit-sticky;
+    position: sticky;
+    bottom: -4cqw; /* = lề dưới của .card → đáy nút sát đáy thẻ như khi không cuộn */
+    z-index: 1;
+    padding: 1cqw 0 4cqw;
+    margin: -1cqw 0 -4cqw;
+    background: var(--paper);
+  }
+}
+/* thẻ vẫn dài hơn màn → bỏ các dòng phụ để câu cà khịa không nằm khuất sau nút (main.ts: fitOverCard) */
+.card.tight #run-stats,
+.card.tight #rank-next,
+.card.tight #over-prog {
+  display: none;
 }

@@ -137,6 +137,26 @@ await runMain(async () => {
   ok(a.errors.length === 0, 'trang /admin không lỗi JS', a.errors.join(' | '));
   await a.close();
 
+  // ── đổi tên lúc mất mạng, có điểm đang chờ mang tên cũ → có mạng lại: lên bảng bằng tên mới ──
+  const net = (on) => c.send('Network.setBlockedURLs', { urls: on ? [] : ['*localhost:8799*'] });
+  await c.send('Network.enable');
+  const board = async () => (await (await fetch(API + '/api/leaderboard?board=all')).json()).top.map((e) => `${e.name}:${e.score}`);
+  const offlineRename = async (name, score) => {
+    await net(false);
+    await c.ev(`(() => { const p = JSON.parse(localStorage.getItem('flapRoast.profile')); localStorage.setItem('flapRoast.lbOutbox', JSON.stringify({ all: { player: p.id, name: p.name, score: ${score}, pipes: ${score}, durationMs: 200000, board: 'all', skin: 'classic', v: 'x' } })); })()`);
+    await c.ev(`(() => { const i = document.getElementById('lb-name'); i.value = ${JSON.stringify(name)}; i.form.requestSubmit(); })()`);
+    const queued = await c.waitFor(`!!localStorage.getItem('flapRoast.lbRename')`, 9000);
+    await net(true);
+    await sleep(3200); // máy chủ giới hạn 1 lần gửi / 3 giây
+    await c.ev(`window.dispatchEvent(new Event('online'))`);
+    await c.waitFor(`localStorage.getItem('flapRoast.lbOutbox') === '{}'`, 9000);
+    return queued;
+  };
+  ok(await offlineRename('Tên Offline', 90), 'đổi tên lúc mất mạng → xếp hàng gửi sau');
+  ok((await board()).includes('Tên Offline:90'), 'có mạng lại → điểm chờ lên bảng với tên MỚI', (await board()).join());
+  await offlineRename('con đĩ', 95);
+  ok((await board()).includes('Tên Offline:95'), 'tên bị máy chủ từ chối → về tên cũ, điểm không mất', (await board()).join());
+
   // ── máy chủ sập ──
   await c.ev(`localStorage.removeItem('flapRoast.settings')`);
   await stopServer();

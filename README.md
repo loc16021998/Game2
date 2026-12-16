@@ -166,6 +166,12 @@ Bot mô phỏng **không bao giờ đuổi vật phẩm** vẫn bị gắn nhãn
 - Ống, bẫy, điểm, xu, combo không đổi — chỉ đổi cách phân loại cái chết (câu cà khịa, thống kê, chương "Chết vì tham" trong sổ tay).
 - Code: `src/game/greed.ts` (hàm thuần, có test), ngưỡng `PICKUPS.greed.detour / lean` trong `config/balance.ts`.
 
+## Đổi tên khi mất mạng, nút Chơi lại luôn thấy (v1.8.6)
+
+- Đổi tên lúc offline được xếp hàng (`flapRoast.lbRename`) và gửi trước các điểm đang chờ; điểm chờ luôn đi kèm tên hiện tại. Máy chủ từ chối tên → về tên cũ, không mất điểm.
+- Máy chủ bận / gửi dồn (429, 5xx): tự thử lại sau 5 giây thay vì đợi mở lại game.
+- `.over-cta`: Chơi lại + hàng nút phụ ghim ở đáy thẻ thua khi nội dung dài hơn màn.
+
 ## Mở hai tab không mất tiến độ (v1.8.5)
 
 - `adoptFromOtherTab` (main.ts) nghe sự kiện `storage`: tab khác ghi dữ liệu thì tab này nạp lại. Thêm dữ liệu mới được giữ trong bộ nhớ ở main.ts thì phải thêm một dòng vào đây.

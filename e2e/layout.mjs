@@ -63,6 +63,8 @@ const CHECK = `(() => {
     return { w, h };
   };
   const root = document.querySelector('#app > .sheet:not([hidden])') || app;
+  // hàng nút ghim đáy thẻ thua: nội dung cuộn lướt bên dưới là cố ý (cuộn lên là bấm được)
+  const pinned = (a, b) => !!a.closest('.over-cta') !== !!b.closest('.over-cta') && !!a.closest('.card') && !!b.closest('.card');
   const ints = [...root.querySelectorAll('button, a[href], input, select, [role=button], summary')].filter(vis).filter((e) => !e.classList.contains('debug-toggle'));
   for (const e of ints) {
     const r = e.getBoundingClientRect();
@@ -74,7 +76,7 @@ const CHECK = `(() => {
     const cy = Math.min(vh - 1, Math.max(0, r.top + r.height / 2));
     const inView = !sp || (() => { const s = sp.getBoundingClientRect(); return cy > s.top && cy < s.bottom; })();
     const top = document.elementFromPoint(cx, cy);
-    if (inView && top && top !== e && !e.contains(top) && !top.contains(e)) out.push('COVERED ' + name(e) + ' bởi ' + name(top));
+    if (inView && top && top !== e && !e.contains(top) && !top.contains(e) && !pinned(e, top)) out.push('COVERED ' + name(e) + ' bởi ' + name(top));
     // chữ trong nút bị cắt theo chiều dọc (nút bị ép thấp hơn nội dung, overflow: hidden)
     const ocs = getComputedStyle(e);
     if (/(hidden|clip)/.test(ocs.overflowY) && e.scrollHeight > e.clientHeight + 3 && e.textContent.trim()) out.push('CLIP-V ' + name(e) + ' ' + e.scrollHeight + '>' + e.clientHeight);
@@ -90,7 +92,7 @@ const CHECK = `(() => {
   }
   for (let i = 0; i < ints.length; i++)
     for (let j = i + 1; j < ints.length; j++) {
-      if (ints[i].contains(ints[j]) || ints[j].contains(ints[i])) continue;
+      if (ints[i].contains(ints[j]) || ints[j].contains(ints[i]) || pinned(ints[i], ints[j])) continue;
       const a = ints[i].getBoundingClientRect(), b = ints[j].getBoundingClientRect();
       const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
       const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
